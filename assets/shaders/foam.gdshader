@@ -11,6 +11,8 @@ uniform float opacity = 1.0;
 uniform float now = 0.0;
 uniform float wave_scale = 1.0;
 uniform float water_y = 0.0;
+// Wygaszanie piany pojedynczego okrętu (np. gdy idzie na dno).
+instance uniform float fade = 1.0;
 
 float hash(vec2 p) {
 	p = fract(p * vec2(233.34, 851.73));
@@ -64,7 +66,7 @@ void fragment() {
 	float lap = 0.5 + 0.5 * sin(now * 1.3 + UV.x * 9.0);
 	float edge = pow(1.0 - v, 1.3) * (0.75 + 0.25 * lap);
 	float near_hull = 1.0 - smoothstep(0.0, 0.2, v);
-	float a = clamp(edge * (bubbles * 1.1 + near_hull * 0.7 + 0.12), 0.0, 1.0) * s * opacity;
+	float a = clamp(edge * (bubbles * 1.1 + near_hull * 0.7 + 0.12), 0.0, 1.0) * s * opacity * fade;
 	ALBEDO = foam_color.rgb;
 	ALPHA = a;
 }

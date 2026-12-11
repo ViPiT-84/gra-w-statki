@@ -10,6 +10,8 @@ signal new_game_requested
 signal host_requested
 signal join_requested(address: String)
 signal menu_requested
+signal resume_requested
+signal leave_requested
 signal action_pressed
 signal randomize_requested
 signal clear_requested
@@ -50,6 +52,17 @@ var notice_bar: ColorRect
 var feed: Control
 var feed_label: Label
 var menu: Control
+var menu_title: Label
+## Menu otwarte w trakcie bitwy (można do niej wrócić).
+var menu_in_game := false
+var resume_button: Button
+var resume_note: Label
+var new_game_button: Button
+var leave_button: Button
+var settings_done: Button
+var camera_note: Label
+var _main_page: VBoxContainer
+var _settings_page: VBoxContainer
 var net_status: Label
 var address_edit: LineEdit
 var end_screen: Control
@@ -102,6 +115,8 @@ static func section_header(text: String) -> Control:
 
 func _ready() -> void:
 	layer = 10
+	# Interfejs działa też wtedy, gdy gra jest wstrzymana (otwarte menu).
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	root = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -461,8 +476,8 @@ func _build_menu() -> void:
 	style.border_width_right = 1
 	style.content_margin_left = 48
 	style.content_margin_right = 40
-	style.content_margin_top = 56
-	style.content_margin_bottom = 40
+	style.content_margin_top = 48
+	style.content_margin_bottom = 32
 	panel.add_theme_stylebox_override("panel", style)
 	panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	panel.custom_minimum_size.x = 500
@@ -475,37 +490,53 @@ func _build_menu() -> void:
 	cap.theme_type_variation = "Caption"
 	cap.add_theme_color_override("font_color", Palette.ACCENT)
 	box.add_child(cap)
-	var title := Label.new()
-	title.text = "STATKI"
-	title.theme_type_variation = "Title"
-	box.add_child(title)
-	box.add_child(_gap(10))
-	var tab_row := HBoxContainer.new()
-	tab_row.add_theme_constant_override("separation", 4)
-	var tab_group := ButtonGroup.new()
-	var game_tab_btn := _toggle("GRA", tab_group)
-	var view_tab_btn := _toggle("WIDOK", tab_group)
-	game_tab_btn.button_pressed = true
-	for b in [game_tab_btn, view_tab_btn]:
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab_row.add_child(b)
-	box.add_child(tab_row)
-	var game_tab := VBoxContainer.new()
-	game_tab.add_theme_constant_override("separation", 10)
-	box.add_child(game_tab)
-	var view_tab := VBoxContainer.new()
-	view_tab.add_theme_constant_override("separation", 10)
-	view_tab.visible = false
-	box.add_child(view_tab)
-	game_tab_btn.pressed.connect(func():
-		game_tab.visible = true
-		view_tab.visible = false)
-	view_tab_btn.pressed.connect(func():
-		game_tab.visible = false
-		view_tab.visible = true)
-	game_tab.add_child(_gap(18))
+	menu_title = Label.new()
+	menu_title.text = "STATKI"
+	menu_title.theme_type_variation = "Title"
+	box.add_child(menu_title)
+	box.add_child(_gap(6))
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	var pad := MarginContainer.new()
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pad.add_theme_constant_override("margin_right", 14)
+	scroll.add_child(pad)
+	var pages := VBoxContainer.new()
+	pages.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pad.add_child(pages)
+	_main_page = VBoxContainer.new()
+	_main_page.add_theme_constant_override("separation", 10)
+	pages.add_child(_main_page)
+	_settings_page = VBoxContainer.new()
+	_settings_page.add_theme_constant_override("separation", 10)
+	_settings_page.visible = false
+	pages.add_child(_settings_page)
+	_build_main_page(_main_page)
+	_build_settings_page(_settings_page)
+	var keys := Label.new()
+	keys.theme_type_variation = "Mono"
+	keys.add_theme_font_size_override("font_size", 12)
+	keys.add_theme_color_override("font_color", Palette.HOLO_DIM)
+	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	keys.text = "Esc menu i powrót · 1/2 widok · strzałki + Enter celowanie · R obrót · Tab panele"
+	box.add_child(keys)
 
-	game_tab.add_child(_menu_section("Pojedynek z komputerem"))
+
+## Menu główne: powrót do trwającej bitwy, nowa gra, gra sieciowa, ustawienia, wyjście.
+func _build_main_page(page: VBoxContainer) -> void:
+	resume_button = Button.new()
+	resume_button.text = "WRÓĆ DO BITWY"
+	resume_button.theme_type_variation = "ActionButton"
+	resume_button.focus_mode = Control.FOCUS_NONE
+	resume_button.pressed.connect(func(): resume_requested.emit())
+	page.add_child(resume_button)
+	resume_note = _muted("Gra wstrzymana. Esc też wraca do bitwy.")
+	page.add_child(resume_note)
+	page.add_child(_gap(10))
+
+	page.add_child(_menu_section("Pojedynek z komputerem"))
 	var diff_row := HBoxContainer.new()
 	diff_row.add_theme_constant_override("separation", 4)
 	var diff_group := ButtonGroup.new()
@@ -516,19 +547,19 @@ func _build_menu() -> void:
 		b.button_pressed = d == AiOpponent.Difficulty.NORMAL
 		b.pressed.connect(func(): difficulty_selected.emit(d))
 		diff_row.add_child(b)
-	game_tab.add_child(diff_row)
-	var play := Button.new()
-	play.text = "NOWA BITWA"
-	play.theme_type_variation = "ActionButton"
-	play.focus_mode = Control.FOCUS_NONE
-	play.pressed.connect(func(): new_game_requested.emit())
-	game_tab.add_child(play)
-	game_tab.add_child(_gap(18))
+	page.add_child(diff_row)
+	new_game_button = Button.new()
+	new_game_button.text = "NOWA BITWA"
+	new_game_button.theme_type_variation = "ActionButton"
+	new_game_button.focus_mode = Control.FOCUS_NONE
+	new_game_button.pressed.connect(func(): new_game_requested.emit())
+	page.add_child(new_game_button)
+	page.add_child(_gap(10))
 
-	game_tab.add_child(_menu_section("Gra sieciowa"))
+	page.add_child(_menu_section("Gra sieciowa"))
 	var host := _plain("UTWÓRZ GRĘ")
 	host.pressed.connect(func(): host_requested.emit())
-	game_tab.add_child(host)
+	page.add_child(host)
 	var join_row := HBoxContainer.new()
 	join_row.add_theme_constant_override("separation", 4)
 	address_edit = LineEdit.new()
@@ -539,17 +570,33 @@ func _build_menu() -> void:
 	join.pressed.connect(func(): join_requested.emit(address_edit.text))
 	address_edit.text_submitted.connect(func(t: String): join_requested.emit(t))
 	join_row.add_child(join)
-	game_tab.add_child(join_row)
-	net_status = Label.new()
-	net_status.theme_type_variation = "Mono"
-	net_status.add_theme_font_size_override("font_size", 13)
-	net_status.add_theme_color_override("font_color", Palette.TEXT_MUTED)
-	net_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	net_status.text = "LAN lub internet (port UDP %d)." % NetMatch.PORT
-	game_tab.add_child(net_status)
+	page.add_child(join_row)
+	net_status = _muted("LAN lub internet (port UDP %d)." % NetMatch.PORT)
+	page.add_child(net_status)
+	page.add_child(_gap(10))
 
-	game_tab.add_child(_gap(18))
-	game_tab.add_child(_menu_section("Ustawienia"))
+	page.add_child(_menu_section("Opcje"))
+	var settings_btn := _plain("USTAWIENIA")
+	settings_btn.pressed.connect(func(): show_settings(true))
+	page.add_child(settings_btn)
+	leave_button = _plain("ZAKOŃCZ BITWĘ")
+	leave_button.pressed.connect(func(): leave_requested.emit())
+	page.add_child(leave_button)
+	var quit := _plain("WYJŚCIE Z GRY")
+	quit.pressed.connect(func(): quit_requested.emit())
+	page.add_child(quit)
+
+
+## Ekran ustawień: wszystko w jednym miejscu, zmiany działają od razu i są zapisywane.
+func _build_settings_page(page: VBoxContainer) -> void:
+	var back := _plain("←  WSTECZ")
+	back.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	back.pressed.connect(func(): show_settings(false))
+	page.add_child(back)
+	page.add_child(_muted("Zmiany działają od razu i są zapisywane."))
+	page.add_child(_gap(6))
+
+	page.add_child(_menu_section("Dźwięk i ekran"))
 	var vol_row := HBoxContainer.new()
 	vol_row.add_theme_constant_override("separation", 12)
 	var vol_label := Label.new()
@@ -565,33 +612,33 @@ func _build_menu() -> void:
 	volume_slider.focus_mode = Control.FOCUS_NONE
 	volume_slider.value_changed.connect(func(v: float): volume_changed.emit(v))
 	vol_row.add_child(volume_slider)
-	game_tab.add_child(vol_row)
+	page.add_child(vol_row)
 	fullscreen_check = CheckButton.new()
 	fullscreen_check.text = "Pełny ekran"
 	fullscreen_check.focus_mode = Control.FOCUS_NONE
 	fullscreen_check.toggled.connect(func(on: bool): fullscreen_toggled.emit(on))
-	game_tab.add_child(fullscreen_check)
-	exclude_check = CheckButton.new()
-	exclude_check.text = "Wykluczaj pola wokół zatopionych"
-	exclude_check.focus_mode = Control.FOCUS_NONE
-	exclude_check.toggled.connect(func(on: bool): auto_exclude_toggled.emit(on))
-	game_tab.add_child(exclude_check)
+	page.add_child(fullscreen_check)
+	page.add_child(_gap(6))
 
-
-	# ---- zakładka WIDOK: co pokazuje interfejs i jak wygląda strzał ----
-	view_tab.add_child(_gap(8))
-	view_tab.add_child(_menu_section("Kamera dowódcy"))
+	page.add_child(_menu_section("Strzał i kamera"))
+	var cam_label := Label.new()
+	cam_label.text = "Zbliżenie kamery przy strzale"
+	page.add_child(cam_label)
 	var cam_row := HBoxContainer.new()
 	cam_row.add_theme_constant_override("separation", 4)
 	var cam_group := ButtonGroup.new()
-	var cam_labels := {AttackDirector.CameraMode.ALWAYS: "KAŻDY STRZAŁ", AttackDirector.CameraMode.HITS_ONLY: "TYLKO TRAFIENIA", AttackDirector.CameraMode.OFF: "WYŁĄCZONA"}
+	var cam_labels := {AttackDirector.CameraMode.ALWAYS: "ZAWSZE", AttackDirector.CameraMode.HITS_ONLY: "PRZY TRAFIENIU", AttackDirector.CameraMode.OFF: "NIGDY"}
 	for m in cam_labels:
 		var b := _toggle(cam_labels[m], cam_group)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(func(): camera_mode_selected.emit(m))
+		b.pressed.connect(func():
+			_describe_camera(m)
+			camera_mode_selected.emit(m))
 		camera_buttons[m] = b
 		cam_row.add_child(b)
-	view_tab.add_child(cam_row)
+	page.add_child(cam_row)
+	camera_note = _muted("")
+	page.add_child(camera_note)
 	var speed_row := HBoxContainer.new()
 	speed_row.add_theme_constant_override("separation", 4)
 	var speed_label := Label.new()
@@ -605,35 +652,55 @@ func _build_menu() -> void:
 		b.pressed.connect(func(): speed_selected.emit(sp))
 		speed_buttons[sp] = b
 		speed_row.add_child(b)
-	view_tab.add_child(speed_row)
-	view_tab.add_child(_gap(8))
-	view_tab.add_child(_menu_section("Panele w bitwie"))
-	fleets_check = _panel_check("Stan obu flot", func(on: bool): show_fleets = on)
-	view_tab.add_child(fleets_check)
-	log_check = _panel_check("Dziennik ostrzału", func(on: bool): show_log = on)
-	view_tab.add_child(log_check)
-	hints_check = _panel_check("Podpowiedzi sterowania", func(on: bool): show_hints = on)
-	view_tab.add_child(hints_check)
-	var tab_hint := Label.new()
-	tab_hint.theme_type_variation = "Mono"
-	tab_hint.add_theme_font_size_override("font_size", 12)
-	tab_hint.add_theme_color_override("font_color", Palette.TEXT_MUTED)
-	tab_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tab_hint.text = "W bitwie klawisz Tab chowa i przywraca panele boczne."
-	view_tab.add_child(tab_hint)
+	page.add_child(speed_row)
+	page.add_child(_gap(6))
 
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(spacer)
-	var quit := _plain("WYJŚCIE")
-	quit.pressed.connect(func(): quit_requested.emit())
-	box.add_child(quit)
-	var keys := Label.new()
-	keys.theme_type_variation = "Mono"
-	keys.add_theme_font_size_override("font_size", 12)
-	keys.add_theme_color_override("font_color", Palette.HOLO_DIM)
-	keys.text = "1/2 widok · strzałki + Enter celowanie · R obrót · Tab panele"
-	box.add_child(keys)
+	page.add_child(_menu_section("Panele w bitwie"))
+	fleets_check = _panel_check("Stan obu flot", func(on: bool): show_fleets = on)
+	page.add_child(fleets_check)
+	log_check = _panel_check("Dziennik ostrzału", func(on: bool): show_log = on)
+	page.add_child(log_check)
+	hints_check = _panel_check("Podpowiedzi sterowania", func(on: bool): show_hints = on)
+	page.add_child(hints_check)
+	page.add_child(_muted("W bitwie klawisz Tab chowa i przywraca panele boczne."))
+	page.add_child(_gap(6))
+
+	page.add_child(_menu_section("Zasady"))
+	exclude_check = CheckButton.new()
+	exclude_check.text = "Wykluczaj pola wokół zatopionych"
+	exclude_check.focus_mode = Control.FOCUS_NONE
+	exclude_check.toggled.connect(func(on: bool): auto_exclude_toggled.emit(on))
+	page.add_child(exclude_check)
+	page.add_child(_gap(10))
+	settings_done = Button.new()
+	settings_done.theme_type_variation = "ActionButton"
+	settings_done.focus_mode = Control.FOCUS_NONE
+	settings_done.pressed.connect(func():
+		if menu_in_game:
+			resume_requested.emit()
+		else:
+			show_settings(false))
+	page.add_child(settings_done)
+
+
+func _muted(text: String) -> Label:
+	var l := Label.new()
+	l.theme_type_variation = "Mono"
+	l.add_theme_font_size_override("font_size", 13)
+	l.add_theme_color_override("font_color", Palette.TEXT_MUTED)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.text = text
+	return l
+
+
+func _describe_camera(mode: int) -> void:
+	match mode:
+		AttackDirector.CameraMode.ALWAYS:
+			camera_note.text = "Kamera dowódcy podpływa do celu przy każdym strzale."
+		AttackDirector.CameraMode.HITS_ONLY:
+			camera_note.text = "Zbliżenie tylko przy trafieniach; pudła widać od razu na mapie."
+		_:
+			camera_note.text = "Wszystkie strzały oglądasz z widoku mapy."
 
 
 func _panel_check(text: String, apply: Callable) -> CheckButton:
@@ -712,7 +779,7 @@ func _build_end() -> void:
 	end_again = again
 	row.add_child(again)
 	var to_menu := _plain("MENU")
-	to_menu.pressed.connect(func(): menu_requested.emit())
+	to_menu.pressed.connect(func(): leave_requested.emit())
 	row.add_child(to_menu)
 	box.add_child(row)
 	end_screen.visible = false
@@ -727,8 +794,49 @@ func _gap(h: float) -> Control:
 # ---------- API ----------
 
 func show_menu(on: bool) -> void:
-	menu.visible = on
+	if on:
+		open_menu(false)
+	else:
+		close_menu()
+
+
+## Otwiera menu; `in_game` = w trakcie bitwy, więc pokazujemy „Wróć do bitwy”.
+func open_menu(in_game: bool, paused := true) -> void:
+	menu_in_game = in_game
+	resume_button.visible = in_game
+	resume_note.visible = in_game
+	resume_note.text = "Gra wstrzymana. Esc też wraca do bitwy." if paused else "Gra sieciowa toczy się dalej. Esc wraca do bitwy."
+	leave_button.visible = in_game
+	new_game_button.theme_type_variation = "" if in_game else "ActionButton"
+	settings_done.text = "WRÓĆ DO BITWY" if in_game else "GOTOWE"
+	show_settings(false)
+	menu.visible = true
 	_refresh_layout()
+
+
+func close_menu() -> void:
+	menu.visible = false
+	menu_in_game = false
+	_refresh_layout()
+
+
+func show_settings(on: bool) -> void:
+	_main_page.visible = not on
+	_settings_page.visible = on
+	menu_title.text = "USTAWIENIA" if on else "STATKI"
+
+
+## Esc w menu: z ustawień wraca do menu, z menu w trakcie bitwy wraca do gry.
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not menu.visible or not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if (event as InputEventKey).keycode != KEY_ESCAPE:
+		return
+	if _settings_page.visible:
+		show_settings(false)
+	elif menu_in_game:
+		resume_requested.emit()
+	get_viewport().set_input_as_handled()
 
 
 ## Jedno miejsce, które decyduje, co widać w bitwie (menu, ujęcie kamery, zakładka Widok, Tab).
@@ -833,6 +941,7 @@ func apply_settings(settings: GameSettings) -> void:
 		(speed_buttons[sp] as Button).set_pressed_no_signal(is_equal_approx(sp, settings.anim_speed))
 	for m in camera_buttons:
 		(camera_buttons[m] as Button).set_pressed_no_signal(m == settings.camera_mode)
+	_describe_camera(settings.camera_mode)
 	show_fleets = settings.show_fleets
 	show_log = settings.show_log
 	show_hints = settings.show_hints

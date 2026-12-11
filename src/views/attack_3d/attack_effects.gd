@@ -235,6 +235,69 @@ static func bubbles(at: Vector3, length: int) -> Node3D:
 	return root
 
 
+const OIL_SHADER := preload("res://assets/shaders/wreck_oil.gdshader")
+static var _oil_mat: ShaderMaterial
+
+
+## Wspólny materiał plam ropy; Ocean aktualizuje w nim czas fal.
+static func oil_material() -> ShaderMaterial:
+	if _oil_mat == null:
+		_oil_mat = ShaderMaterial.new()
+		_oil_mat.shader = OIL_SHADER
+	return _oil_mat
+
+
+## Miejsce zatonięcia (decyzja 007): plama ropy ze szczątkami, która rozlewa się
+## przez kilka sekund, i kłęby ciemnego dymu, które z czasem rzedną do cienkiej smugi.
+## `along_x` mówi, czy okręt leżał wzdłuż osi X planszy.
+static func wreck_site(at: Vector3, length: int, along_x: bool, seed: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Wrak"
+	root.position = at
+	var oil := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(length * 1.05 + 0.5, 1.1) if along_x else Vector2(1.1, length * 1.05 + 0.5)
+	plane.subdivide_width = 12
+	plane.subdivide_depth = 12
+	oil.mesh = plane
+	oil.material_override = oil_material()
+	oil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	oil.set_instance_shader_parameter("seed", seed)
+	oil.set_instance_shader_parameter("spread", 0.0)
+	root.add_child(oil)
+	var ext := Vector3(length * 0.4, 0.05, 0.15) if along_x else Vector3(0.15, 0.05, length * 0.4)
+	# Gęsty dym zaraz po zatonięciu.
+	var heavy := _particles(14 * length, 3.5, false, _ramp([Color(0.08, 0.075, 0.07, 0.0), Color(0.1, 0.095, 0.09, 0.75), Color(0.3, 0.3, 0.32, 0.0)]), 0.7, false, true)
+	_smoke_setup(heavy, ext, 0.5, 1.0)
+	root.add_child(heavy)
+	# Cienka smuga, która zostaje do końca bitwy.
+	var wisp := _particles(4 * length, 5.0, false, _ramp([Color(0.2, 0.2, 0.2, 0.0), Color(0.25, 0.25, 0.26, 0.45), Color(0.5, 0.5, 0.52, 0.0)]), 0.5, false, true)
+	_smoke_setup(wisp, ext * 0.6, 0.25, 0.5)
+	root.add_child(wisp)
+	root.ready.connect(func():
+		var tw := root.create_tween()
+		tw.tween_method(func(v: float): oil.set_instance_shader_parameter("spread", v), 0.0, 1.0, 4.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		root.get_tree().create_timer(9.0).timeout.connect(func():
+			if is_instance_valid(heavy):
+				heavy.emitting = false))
+	return root
+
+
+static func _smoke_setup(p: GPUParticles3D, ext: Vector3, v_min: float, v_max: float) -> void:
+	var pm: ParticleProcessMaterial = p.process_material
+	pm.direction = Vector3.UP
+	pm.spread = 14.0
+	pm.initial_velocity_min = v_min
+	pm.initial_velocity_max = v_max
+	pm.gravity = Vector3(0.1, 0.25, 0.03)
+	pm.scale_min = 1.0
+	pm.scale_max = 3.2
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = ext
+	p.position.y = 0.1
+	p.emitting = true
+
+
 static func _auto_free(node: Node, seconds: float) -> void:
 	node.ready.connect(func():
 		node.get_tree().create_timer(seconds).timeout.connect(node.queue_free))

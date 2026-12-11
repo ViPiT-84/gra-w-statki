@@ -97,7 +97,9 @@ func _ready() -> void:
 	hud.new_game_requested.connect(_new_game)
 	hud.host_requested.connect(_host_game)
 	hud.join_requested.connect(_join_game)
-	hud.menu_requested.connect(_back_to_menu)
+	hud.menu_requested.connect(_open_menu)
+	hud.resume_requested.connect(_resume)
+	hud.leave_requested.connect(_back_to_menu)
 	hud.action_pressed.connect(_on_action)
 	hud.randomize_requested.connect(_randomize_fleet)
 	hud.clear_requested.connect(_clear_fleet)
@@ -207,7 +209,32 @@ func _prepare_session() -> void:
 	_refresh_cards()
 
 
+## Menu w trakcie bitwy: gra z komputerem jest wstrzymana, sieciowa toczy się dalej.
+func _open_menu() -> void:
+	if state == State.MENU or hud.menu.visible:
+		return
+	hud.open_menu(true, not online)
+	if not online:
+		get_tree().paused = true
+
+
+func _resume() -> void:
+	get_tree().paused = false
+	hud.close_menu()
+
+
+## Porzuca bieżącą bitwę przed rozpoczęciem nowej z menu.
+func _abandon() -> void:
+	get_tree().paused = false
+	director.cancel()
+	hud.show_feed(false)
+	if state != State.MENU:
+		state = State.MENU
+		hud.open_menu(false)
+
+
 func _new_game() -> void:
+	_abandon()
 	net.leave()
 	online = false
 	hud.hide_end()
@@ -217,6 +244,7 @@ func _new_game() -> void:
 
 
 func _host_game() -> void:
+	_abandon()
 	net.leave()
 	online = true
 	_prepare_session()
@@ -227,6 +255,7 @@ func _join_game(address: String) -> void:
 	if address.strip_edges() == "":
 		hud.set_net_status("Wpisz adres IP gospodarza")
 		return
+	_abandon()
 	net.leave()
 	online = true
 	_prepare_session()
@@ -289,6 +318,8 @@ func _show_verdict() -> void:
 
 
 func _back_to_menu() -> void:
+	get_tree().paused = false
+	director.cancel()
 	net.leave()
 	hud.set_net_status("")
 	online = false
@@ -299,7 +330,11 @@ func _back_to_menu() -> void:
 
 func _enter(new_state: State) -> void:
 	state = new_state
-	hud.show_menu(state == State.MENU)
+	if state == State.MENU:
+		hud.open_menu(false)
+	elif not hud.menu_in_game:
+		# Menu otwarte w trakcie bitwy zostaje (np. gdy w sieci przyjdzie strzał przeciwnika).
+		hud.close_menu()
 	hud.set_again_visible(not online)
 	var fleet_done := _remaining_fleet().is_empty()
 	hud.set_placement(state == State.PLACEMENT or state == State.WAITING, session.player_board.ships.size())
@@ -560,6 +595,8 @@ func _refresh_cursor() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if hud.menu.visible:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_1:
@@ -574,7 +611,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				if state == State.ANIMATING:
 					director.skip_all()
-					return
+				else:
+					_open_menu()
+				get_viewport().set_input_as_handled()
+				return
 			KEY_R:
 				if state == State.PLACEMENT:
 					_horizontal = not _horizontal
