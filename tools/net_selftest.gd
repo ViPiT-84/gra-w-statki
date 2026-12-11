@@ -28,8 +28,12 @@ func _initialize() -> void:
 	net.match_started.connect(func(mine): print("[%s] start, mój ruch: %s" % [role, mine]); _try_fire())
 	net.outgoing_resolved.connect(_on_event)
 	net.incoming_resolved.connect(_on_event)
-	net.verified.connect(func(ok, reason): print("[%s] WERYFIKACJA: %s %s" % [role, "OK" if ok else "BŁĄD", reason]); quit(0 if ok else 4))
-	net.peer_left.connect(func(): print("[%s] przeciwnik wyszedł" % role); quit(2))
+	net.verified.connect(func(ok, reason): print("[%s] WERYFIKACJA: %s %s" % [role, "OK" if ok else "BŁĄD", reason]); create_timer(0.7).timeout.connect(func(): quit(0 if ok else 4)))
+	net.peer_left.connect(func():
+		if net.was_checked():
+			return
+		print("[%s] przeciwnik wyszedł" % role)
+		quit(2))
 	if role == "host":
 		net.host.call_deferred()
 	else:

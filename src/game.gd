@@ -336,8 +336,15 @@ func _enter(new_state: State) -> void:
 			hud.set_action("KONIEC BITWY", false)
 			var acc := 0.0 if session.player_shots == 0 else 100.0 * session.player_hits / session.player_shots
 			var opponent := "Przeciwnik: gracz sieciowy" if online else "Poziom: %s" % DIFFICULTY_NAMES[session.ai.difficulty]
-			hud.set_end_note("Sprawdzam flotę przeciwnika…" if online else "", Palette.TEXT_MUTED)
+			hud.set_end_note("Sprawdzam flotę przeciwnika…" if online and _verdict.is_empty() else "", Palette.TEXT_MUTED)
 			hud.show_end(session.player_won(), "Tury  %d\nStrzały  %d\nTrafienia  %d\nCelność  %d%%\n%s" % [_turn, session.player_shots, session.player_hits, roundi(acc), opponent])
+			_show_verdict()
+			if online and _verdict.is_empty():
+				# Przeciwnik, który nie ujawni floty w 10 s, nie dostaje potwierdzenia wyniku.
+				get_tree().create_timer(10.0).timeout.connect(func():
+					if state == State.OVER and online and _verdict.is_empty():
+						_verdict = {"ok": false, "reason": "przeciwnik nie ujawnił swojej floty"}
+						_show_verdict())
 
 
 func _count_turn(shooter: int) -> void:
@@ -465,16 +472,17 @@ func _on_event_presented(event: ShotEvent) -> void:
 
 
 func _exclude_around(ship: Ship) -> void:
-	if not auto_exclude:
-		return
 	for cell in session.enemy_board.neighbours_of(ship):
 		if session.enemy_board.cell_state(cell) == BoardModel.CellState.UNKNOWN:
 			_excluded[cell] = true
-			enemy_grid.show_excluded(cell)
+			if auto_exclude:
+				enemy_grid.show_excluded(cell)
 
 
+## W sieci kropki są tylko podpowiedzią: zgłoszenia zatopień przychodzą od przeciwnika
+## i są sprawdzane dopiero po partii, więc fałszywe nie mogą zablokować strzału.
 func _is_excluded(cell: Vector2i) -> bool:
-	return auto_exclude and _excluded.has(cell)
+	return auto_exclude and not online and _excluded.has(cell)
 
 
 func _refresh_cards() -> void:
