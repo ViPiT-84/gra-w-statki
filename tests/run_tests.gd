@@ -182,3 +182,62 @@ func test_density_map_prefers_cells_next_to_hit() -> void:
 	var ai := AiOpponent.new(1, AiOpponent.Difficulty.HARD)
 	var target := ai.choose_target(board)
 	check(target in [Vector2i(4, 4), Vector2i(6, 4), Vector2i(5, 3), Vector2i(5, 5)], "trudne AI dobija obok trafienia, wybrało %s" % target)
+
+
+## Gra sieciowa bez sieci: dwie sesje "zdalne" wymieniają strzały tak jak NetMatch.
+func test_network_sessions_stay_in_sync() -> void:
+	var a := GameSession.new(11, AiOpponent.Difficulty.NORMAL, true)
+	var b := GameSession.new(22, AiOpponent.Difficulty.NORMAL, true)
+	a.randomize_player_fleet()
+	b.randomize_player_fleet()
+	check(a.enemy_board.ships.is_empty(), "w grze sieciowej flota wroga nie jest losowana lokalnie")
+	var shooter := a
+	var target := b
+	var guard := 0
+	var next := {a: 0, b: 0}
+	while not a.is_over() and not b.is_over() and guard < 400:
+		guard += 1
+		var i: int = next[shooter]
+		next[shooter] = i + 1
+		var cell := Vector2i(i % 10, i / 10)
+		var incoming := target.resolve_incoming(cell)
+		check(incoming != null, "strzał sieciowy w nowe pole jest przyjmowany")
+		var cells: Array = incoming.ship.cells() if incoming.result == BoardModel.ShotResult.SUNK else []
+		var outgoing := shooter.apply_outgoing(cell, incoming.result, cells)
+		check(outgoing.result == incoming.result, "obie strony widzą ten sam wynik")
+		check(shooter.enemy_board.cell_state(cell) == target.player_board.cell_state(cell), "plansza-cień zgadza się z planszą przeciwnika")
+		if incoming.result == BoardModel.ShotResult.MISS:
+			var t := shooter
+			shooter = target
+			target = t
+	check(a.is_over() and b.is_over(), "obie strony wiedzą, że partia się skończyła")
+	check(a.player_won() != b.player_won(), "dokładnie jedna strona wygrywa")
+	check(b.resolve_incoming(Vector2i(0, 0)) == null, "po końcu partii strzały są odrzucane")
+
+
+func test_game_flow_reaches_battle() -> void:
+	var game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	check(game.state == game.State.MENU, "gra startuje w menu")
+	game._new_game()
+	check(game.state == game.State.PLACEMENT, "nowa gra przechodzi do rozstawienia")
+	check(game.hud.action_button.disabled, "bitwy nie da się zacząć bez floty")
+	game._randomize_fleet()
+	check(not game.hud.action_button.disabled, "po wylosowaniu floty można zacząć bitwę")
+	game._on_action()
+	check(game.state == game.State.PLAYER_TURN, "przycisk akcji rozpoczyna bitwę")
+	check(game.hud.action_button.text.begins_with("OGNIA"), "w turze gracza przycisk akcji to OGNIA")
+	game.queue_free()
+
+
+func test_network_rejects_malformed_results() -> void:
+	var net := NetMatch.new()
+	net.session = GameSession.new(3, AiOpponent.Difficulty.NORMAL, true)
+	var c := Vector2i(2, 2)
+	check(net._valid_result(c, BoardModel.ShotResult.MISS, []), "zwykłe pudło jest przyjmowane")
+	check(net._valid_result(c, BoardModel.ShotResult.SUNK, [Vector2i(2, 2), Vector2i(3, 2)]), "poprawne zatopienie jest przyjmowane")
+	check(not net._valid_result(c, 7, []), "nieznany wynik jest odrzucany")
+	check(not net._valid_result(c, BoardModel.ShotResult.SUNK, [Vector2i(5, 5)]), "zatopienie bez ostrzelanego pola jest odrzucane")
+	check(not net._valid_result(c, BoardModel.ShotResult.SUNK, [Vector2i(2, 2), Vector2i(4, 2)]), "nieciągły okręt jest odrzucany")
+	check(not net._valid_result(c, BoardModel.ShotResult.SUNK, ["x"]), "zły typ danych jest odrzucany")
+	net.free()

@@ -3,17 +3,16 @@ extends Node3D
 ## Jedna plansza na stole operacyjnym. Rysuje to, co już zostało POKAZANE graczowi
 ## (stan prezentacji), a nie stan logiki, bo logika wyprzedza animacje.
 
-const BOARD_SHADER := preload("res://assets/shaders/holo_board.gdshader")
 const COLUMNS := "ABCDEFGHIJ"
-## Woda leży nieco nad blatem, żeby fale nie chowały się pod stołem.
-const WATER_LEVEL := 0.06
 
 var board: BoardModel
+## Wspólne morze, na którym shader rysuje siatkę tej planszy.
+var ocean: Ocean
+## 0 = plansza gracza, 1 = plansza przeciwnika (sloty w shaderze morza).
+var index := 0
 var reveal_ships := false
 var size := FleetRules.BOARD_SIZE
 
-var _plane: MeshInstance3D
-var _plane_mat: ShaderMaterial
 var _ships_root: Node3D
 var _markers_root: Node3D
 var _ghost: Node3D
@@ -22,8 +21,6 @@ var _markers: Dictionary = {}  # Vector2i -> Node3D
 var _fires: Dictionary = {}  # Vector2i -> Node3D
 var _mask: Image
 var _mask_tex: ImageTexture
-var _ripples: Array[Vector4] = []
-var _ripple_slot := 0
 
 
 func setup(p_board: BoardModel, p_reveal: bool, title: String) -> void:
@@ -36,26 +33,11 @@ func setup(p_board: BoardModel, p_reveal: bool, title: String) -> void:
 	_fires.clear()
 	_ghost = null
 
-	_plane = MeshInstance3D.new()
-	var plane_mesh := PlaneMesh.new()
-	plane_mesh.size = Vector2(size, size)
-	plane_mesh.subdivide_width = 60
-	plane_mesh.subdivide_depth = 60
-	_plane.mesh = plane_mesh
-	_plane_mat = ShaderMaterial.new()
-	_plane_mat.shader = BOARD_SHADER
-	_plane_mat.set_shader_parameter("line_color", Palette.HOLO)
-	_plane_mat.set_shader_parameter("hover_color", Palette.HOLO)
-	_plane.material_override = _plane_mat
-	_plane.position.y = WATER_LEVEL
-	add_child(_plane)
 	_mask = Image.create(size, size, false, Image.FORMAT_RGB8)
 	_mask_tex = ImageTexture.create_from_image(_mask)
-	_plane_mat.set_shader_parameter("cell_mask", _mask_tex)
-	_ripples.clear()
-	for i in 8:
-		_ripples.append(Vector4.ZERO)
-	_plane_mat.set_shader_parameter("ripples", _ripples)
+	if ocean:
+		ocean.configure_board(index, global_position, _mask_tex)
+		ocean.set_hover(index, Vector2i(-1, -1), Palette.HOLO)
 
 	_ships_root = Node3D.new()
 	add_child(_ships_root)
@@ -66,8 +48,17 @@ func setup(p_board: BoardModel, p_reveal: bool, title: String) -> void:
 
 
 func _process(_delta: float) -> void:
-	if _plane_mat:
-		_plane_mat.set_shader_parameter("now", Time.get_ticks_msec() / 1000.0)
+	# Delikatne kołysanie okrętów na fali (bez tych, które właśnie toną).
+	var t := Time.get_ticks_msec() / 1000.0
+	for ship in _ship_nodes:
+		var node: Node3D = _ship_nodes[ship]
+		if node.has_meta("sinking") or not node.has_meta("base_y"):
+			continue
+		var phase: float = node.get_meta("phase")
+		node.position.y = node.get_meta("base_y") + sin(t * 1.1 + phase) * 0.018
+		var roll := sin(t * 0.8 + phase * 1.7) * 0.035
+		var pitch := sin(t * 0.6 + phase) * 0.012
+		node.rotation = Vector3(roll, node.get_meta("yaw"), pitch) if ship.horizontal else Vector3(pitch, node.get_meta("yaw"), roll)
 
 
 func cell_local(cell: Vector2i) -> Vector3:
@@ -89,10 +80,8 @@ static func cell_name(cell: Vector2i) -> String:
 
 
 func set_hover(cell: Vector2i, color: Color = Palette.HOLO) -> void:
-	if _plane_mat == null:
-		return
-	_plane_mat.set_shader_parameter("hover_cell", Vector2(cell) if cell.x >= 0 else Vector2(-10, -10))
-	_plane_mat.set_shader_parameter("hover_color", color)
+	if ocean:
+		ocean.set_hover(index, cell, color)
 
 
 func rebuild_ships() -> void:
@@ -105,16 +94,13 @@ func rebuild_ships() -> void:
 	_mask_tex.update(_mask)
 	if reveal_ships:
 		for ship in board.ships:
-			_add_ship_node(ship, Palette.OWN_SHIP)
+			_add_ship_node(ship, Color.WHITE)
 
 
 ## Pierścień fali na wodzie w miejscu strzału.
 func add_ripple(cell: Vector2i, strength := 1.0) -> void:
-	var uv := (Vector2(cell) + Vector2(0.5, 0.5)) / size
-	var now := Time.get_ticks_msec() / 1000.0
-	_ripples[_ripple_slot] = Vector4(uv.x, uv.y, now, strength)
-	_ripple_slot = (_ripple_slot + 1) % _ripples.size()
-	_plane_mat.set_shader_parameter("ripples", _ripples)
+	if ocean:
+		ocean.add_ripple(cell_center(cell), strength)
 
 
 func _set_mask(cell: Vector2i, channel: int, value: float, upload := true) -> void:
@@ -147,6 +133,9 @@ func _add_ship_node(ship: Ship, color: Color) -> void:
 	node.position = (cell_local(cells[0]) + cell_local(cells[-1])) * 0.5
 	if not ship.horizontal:
 		node.rotation.y = -PI / 2
+	node.set_meta("base_y", node.position.y)
+	node.set_meta("yaw", node.rotation.y)
+	node.set_meta("phase", float(cells[0].x * 3 + cells[0].y * 7))
 	_ships_root.add_child(node)
 	_ship_nodes[ship] = node
 	for c in cells:
@@ -157,8 +146,9 @@ func _add_ship_node(ship: Ship, color: Color) -> void:
 func show_ghost(origin: Vector2i, length: int, horizontal: bool, valid: bool) -> void:
 	hide_ghost()
 	_ghost = ShipMeshFactory.build(length, Palette.VALID if valid else Palette.INVALID)
+	_ghost.position.y = 0.05
 	var last := origin + (Vector2i(length - 1, 0) if horizontal else Vector2i(0, length - 1))
-	_ghost.position = (cell_local(origin) + cell_local(last)) * 0.5 + Vector3(0, 0.05, 0)
+	_ghost.position = (cell_local(origin) + cell_local(last)) * 0.5 + Vector3(0, 0.04, 0)
 	if not horizontal:
 		_ghost.rotation.y = -PI / 2
 	add_child(_ghost)
@@ -185,7 +175,7 @@ func show_marker(cell: Vector2i, state: BoardModel.CellState) -> Node3D:
 			torus.outer_radius = 0.28
 			ring.mesh = torus
 			ring.material_override = _glow_mat(Palette.MISS, 2.2)
-			ring.position.y = 0.11
+			ring.position.y = 0.12
 			ring.scale.y = 0.4
 			marker.add_child(ring)
 		BoardModel.CellState.HIT:
@@ -202,6 +192,8 @@ func show_marker(cell: Vector2i, state: BoardModel.CellState) -> Node3D:
 			tile.position.y = 0.1
 			marker.add_child(tile)
 			_add_cross(marker, Palette.SUNK.lightened(0.25), 0.14)
+	for g in marker.get_children():
+		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_markers_root.add_child(marker)
 	_markers[cell] = marker
 	match state:
@@ -249,16 +241,16 @@ func _glow_mat(color: Color, energy: float) -> StandardMaterial3D:
 
 
 func _build_labels(title: String) -> void:
-	var font := UiTheme.font(600, true)
+	var font := UiTheme.mono()
 	for i in size:
 		var col := _flat_label(COLUMNS[i], font, 48)
-		col.position = cell_local(Vector2i(i, 0)) + Vector3(0, 0.01, -0.85)
+		col.position = cell_local(Vector2i(i, 0)) + Vector3(0, 0.15, -0.85)
 		add_child(col)
 		var row := _flat_label(str(i + 1), font, 48)
-		row.position = cell_local(Vector2i(0, i)) + Vector3(-0.9, 0.01, 0)
+		row.position = cell_local(Vector2i(0, i)) + Vector3(-0.9, 0.15, 0)
 		add_child(row)
-	var heading := _flat_label(title, UiTheme.font(700), 64)
-	heading.position = Vector3(-size * 0.5, 0.01, size * 0.5 + 0.9)
+	var heading := _flat_label(title, UiTheme.display(true, 4), 72)
+	heading.position = Vector3(-size * 0.5, 0.15, size * 0.5 + 0.9)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	heading.modulate = Palette.HOLO
 	add_child(heading)
@@ -270,8 +262,9 @@ func _flat_label(text: String, font: Font, font_size: int) -> Label3D:
 	label.font = font
 	label.font_size = font_size
 	label.pixel_size = 0.006
-	label.modulate = Palette.TEXT_MUTED
-	label.outline_size = 0
+	label.modulate = Palette.HOLO
+	label.outline_size = 10
+	label.outline_modulate = Color(0, 0, 0, 0.55)
 	label.rotation_degrees.x = -90
 	label.shaded = false
 	label.double_sided = false

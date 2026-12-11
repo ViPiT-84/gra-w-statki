@@ -76,6 +76,39 @@ func shoot(cell: Vector2i) -> ShotResult:
 	return ShotResult.HIT
 
 
+func sunk_count() -> int:
+	var n := 0
+	for ship in ships:
+		if ship.is_sunk():
+			n += 1
+	return n
+
+
+## Plansza-cień przeciwnika w grze sieciowej: znamy tylko wyniki strzałów,
+## a statek poznajemy dopiero po zatopieniu (dostajemy jego pola).
+func record_result(cell: Vector2i, result: ShotResult, ship_cells: Array) -> Ship:
+	match result:
+		ShotResult.MISS:
+			_shots[cell] = CellState.MISS
+		ShotResult.HIT:
+			_shots[cell] = CellState.HIT
+		ShotResult.SUNK:
+			var cells: Array[Vector2i] = []
+			for c in ship_cells:
+				cells.append(c)
+			if cells.is_empty():
+				cells.append(cell)
+			cells.sort()
+			var horizontal := cells.size() == 1 or cells[0].y == cells[1].y
+			var ship := Ship.new(cells[0], cells.size(), horizontal)
+			for c in cells:
+				ship.register_hit(c)
+				_shots[c] = CellState.SUNK
+			ships.append(ship)
+			return ship
+	return null
+
+
 func all_sunk() -> bool:
 	if ships.is_empty():
 		return false

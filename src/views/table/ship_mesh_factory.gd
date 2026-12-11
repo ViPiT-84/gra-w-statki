@@ -1,67 +1,201 @@
 class_name ShipMeshFactory
 extends RefCounted
-## Proste, czytelne sylwetki low-poly z obrysem (bez zewnętrznych modeli).
+## Proceduralne modele okrętów (decyzja 003): kadłub budowany z przekrojów
+## (ostry dziób, pawęż na rufie, linia wodna w kolorze antyporostowym),
+## nadbudówki, wieże artyleryjskie z lufami, kominy i maszty.
+## Klasy wg długości: 4 = pancernik, 3 = krążownik, 2 = niszczyciel, 1 = okręt podwodny.
 
-const OUTLINE_SHADER := preload("res://assets/shaders/outline.gdshader")
+const CLASS_NAMES := {4: "Pancernik", 3: "Krążownik", 2: "Niszczyciel", 1: "Okręt podwodny"}
+
+const HULL_GREY := Color("#6d7782")
+const DECK_GREY := Color("#4f5862")
+const DECK_WOOD := Color("#6f6352")
+const ANTIFOUL := Color("#7c2f25")
+const BOOT_TOP := Color("#1c1f22")
+const STEEL_DARK := Color("#3b4148")
+const SUB_BLACK := Color("#24282c")
 
 
-static func material(color: Color, emission := 0.0) -> StandardMaterial3D:
+static func _mat(color: Color, roughness := 0.65, metallic := 0.35) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
-	m.roughness = 0.55
-	m.metallic = 0.1
-	if emission > 0.0:
-		m.emission_enabled = true
-		m.emission = color
-		m.emission_energy_multiplier = emission
-	var outline := ShaderMaterial.new()
-	outline.shader = OUTLINE_SHADER
-	m.next_pass = outline
+	m.roughness = roughness
+	m.metallic = metallic
 	return m
 
 
-## Buduje statek wzdłuż osi X, wyśrodkowany w (0,0,0). Długość w polach.
-static func build(length: int, color: Color) -> Node3D:
+static func _hull_mat(tint: Color) -> StandardMaterial3D:
+	var m := _mat(Color.WHITE, 0.6, 0.3)
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = tint
+	return m
+
+
+## Kadłub: przekroje wzdłuż osi X. half_w(t) daje połowę szerokości, t w [-1, 1] (rufa → dziób).
+static func _hull(length: float, beam: float, freeboard: float, draft: float, rings := 28, sub := false) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var section := 9
+	var rows: Array = []
+	for i in rings + 1:
+		var t := lerpf(-1.0, 1.0, float(i) / rings)
+		var w: float
+		if sub:
+			w = beam * 0.5 * sqrt(maxf(0.0, 1.0 - pow(absf(t), 2.6)))
+		elif t > 0.0:
+			w = beam * 0.5 * (1.0 - pow(t, 2.2))  # ostry dziób
+		else:
+			w = beam * 0.5 * (1.0 - pow(-t, 5.0) * 0.55)  # pełna rufa z pawężą
+		var sheer := freeboard + (pow(maxf(t, 0.0), 2.0) * freeboard * 0.6 if not sub else 0.0)
+		var x := t * length * 0.5
+		var ring: Array = []
+		for j in section + 1:
+			var a := float(j) / section  # 0 = pokład, 1 = stępka
+			var y := lerpf(sheer, -draft, a)
+			var shape := cos(a * PI * 0.5) if not sub else sin((1.0 - a) * PI * 0.5 + 0.0001)
+			var z := w * (0.35 + 0.65 * shape) if not sub else w * sin(a * PI)
+			if sub:
+				y = lerpf(sheer, -draft, 0.5 - 0.5 * cos(a * PI))
+			ring.append(Vector3(x, y, z))
+		rows.append(ring)
+
+	for side in [1.0, -1.0]:
+		for i in rings:
+			for j in section:
+				var quad := [rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1]]
+				var pts: Array[Vector3] = []
+				for p in quad:
+					pts.append(Vector3(p.x, p.y, p.z * side))
+				var order := [0, 1, 2, 0, 2, 3] if side > 0 else [0, 2, 1, 0, 3, 2]
+				for k in order:
+					var p: Vector3 = pts[k]
+					var c := HULL_GREY
+					if sub:
+						c = SUB_BLACK
+					elif p.y < -0.005:
+						c = ANTIFOUL
+					elif p.y < 0.02:
+						c = BOOT_TOP
+					st.set_color(c)
+					st.add_vertex(p)
+	# Pawęż (płaska rufa) i pokład.
+	if not sub:
+		var stern: Array = rows[0]
+		for j in section:
+			for tri in [[Vector3(stern[j].x, stern[j].y, stern[j].z), Vector3(stern[j + 1].x, stern[j + 1].y, stern[j + 1].z), Vector3(stern[j].x, stern[j].y, -stern[j].z)],
+					[Vector3(stern[j + 1].x, stern[j + 1].y, stern[j + 1].z), Vector3(stern[j + 1].x, stern[j + 1].y, -stern[j + 1].z), Vector3(stern[j].x, stern[j].y, -stern[j].z)]]:
+				for p in tri:
+					st.set_color(HULL_GREY if p.y > 0.02 else ANTIFOUL)
+					st.add_vertex(p)
+	st.generate_normals()
+	var mesh := st.commit()
+
+	var deck := SurfaceTool.new()
+	deck.begin(Mesh.PRIMITIVE_TRIANGLES)
+	deck.set_color(DECK_WOOD if not sub else SUB_BLACK)
+	for i in rings:
+		var a: Vector3 = rows[i][0]
+		var b: Vector3 = rows[i + 1][0]
+		var lift := Vector3(0, 0.002, 0)
+		for p in [Vector3(a.x, a.y, -a.z), Vector3(b.x, b.y, -b.z), Vector3(b.x, b.y, b.z), Vector3(a.x, a.y, -a.z), Vector3(b.x, b.y, b.z), Vector3(a.x, a.y, a.z)]:
+			deck.set_normal(Vector3.UP)
+			deck.add_vertex(p + lift)
+	deck.commit(mesh)
+	return mesh
+
+
+static func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = size
+	mi.mesh = b
+	mi.material_override = mat
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+
+static func _cyl(parent: Node3D, r_top: float, r_bot: float, h: float, pos: Vector3, mat: Material, rot := Vector3.ZERO, segments := 12) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = r_top
+	c.bottom_radius = r_bot
+	c.height = h
+	c.radial_segments = segments
+	c.rings = 1
+	mi.mesh = c
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation_degrees = rot
+	parent.add_child(mi)
+	return mi
+
+
+## Wieża artyleryjska z lufami skierowanymi w stronę `facing` (+1 dziób, -1 rufa).
+static func _turret(parent: Node3D, pos: Vector3, scale: float, barrels: int, facing: float, mat: Material, dark: Material) -> void:
+	var t := Node3D.new()
+	t.position = pos
+	parent.add_child(t)
+	_cyl(t, 0.07 * scale, 0.085 * scale, 0.05 * scale, Vector3(0, 0.025 * scale, 0), mat, Vector3.ZERO, 16)
+	_box(t, Vector3(0.1 * scale, 0.05 * scale, 0.11 * scale), Vector3(0.03 * scale * facing, 0.045 * scale, 0), mat)
+	for i in barrels:
+		var z := (float(i) - (barrels - 1) * 0.5) * 0.035 * scale
+		_cyl(t, 0.009 * scale, 0.012 * scale, 0.2 * scale, Vector3(facing * 0.16 * scale, 0.05 * scale, z), dark, Vector3(0, 0, -90.0 * facing + 4.0 * facing), 8)
+
+
+static func build(length: int, tint: Color = Color.WHITE) -> Node3D:
 	var root := Node3D.new()
-	root.name = "Ship%d" % length
-	var hull_mat := material(color, 0.08)
-	var deck_mat := material(color.darkened(0.25))
-	var hull_len := length * 0.92 - 0.52
-
+	root.name = CLASS_NAMES.get(length, "Okret")
+	var hull_mat := _hull_mat(tint)
+	var grey := _mat(HULL_GREY * tint)
+	var deck_grey := _mat(DECK_GREY * tint)
+	var dark := _mat(STEEL_DARK * tint, 0.5, 0.6)
+	var L := length * 0.94
 	var hull := MeshInstance3D.new()
-	var hull_mesh := BoxMesh.new()
-	hull_mesh.size = Vector3(hull_len, 0.26, 0.56)
-	hull.mesh = hull_mesh
+	match length:
+		4:
+			hull.mesh = _hull(L, 0.56, 0.12, 0.12)
+			root.add_child(hull)
+			_turret(root, Vector3(L * 0.30, 0.13, 0), 1.25, 3, 1.0, grey, dark)
+			_turret(root, Vector3(L * 0.17, 0.17, 0), 1.25, 3, 1.0, grey, dark)
+			_turret(root, Vector3(-L * 0.30, 0.13, 0), 1.25, 3, -1.0, grey, dark)
+			_box(root, Vector3(L * 0.22, 0.12, 0.3), Vector3(-L * 0.01, 0.18, 0), deck_grey)
+			_box(root, Vector3(L * 0.1, 0.12, 0.2), Vector3(L * 0.05, 0.3, 0), grey)
+			_box(root, Vector3(0.12, 0.06, 0.26), Vector3(L * 0.08, 0.39, 0), dark)
+			_cyl(root, 0.06, 0.07, 0.26, Vector3(-L * 0.08, 0.36, 0), deck_grey, Vector3(0, 0, 8))
+			_cyl(root, 0.012, 0.016, 0.42, Vector3(L * 0.04, 0.6, 0), dark)
+			_box(root, Vector3(0.012, 0.012, 0.22), Vector3(L * 0.04, 0.7, 0), dark)
+			_box(root, Vector3(L * 0.12, 0.08, 0.2), Vector3(-L * 0.17, 0.18, 0), deck_grey)
+		3:
+			hull.mesh = _hull(L, 0.46, 0.11, 0.1)
+			root.add_child(hull)
+			_turret(root, Vector3(L * 0.28, 0.12, 0), 1.0, 3, 1.0, grey, dark)
+			_turret(root, Vector3(-L * 0.30, 0.12, 0), 1.0, 3, -1.0, grey, dark)
+			_box(root, Vector3(L * 0.2, 0.1, 0.24), Vector3(L * 0.08, 0.16, 0), deck_grey)
+			_box(root, Vector3(0.12, 0.1, 0.16), Vector3(L * 0.13, 0.26, 0), grey)
+			_cyl(root, 0.045, 0.05, 0.2, Vector3(-L * 0.02, 0.28, 0), deck_grey, Vector3(0, 0, 6))
+			_cyl(root, 0.045, 0.05, 0.2, Vector3(-L * 0.12, 0.28, 0), deck_grey, Vector3(0, 0, 6))
+			_cyl(root, 0.01, 0.013, 0.36, Vector3(L * 0.1, 0.48, 0), dark)
+		2:
+			hull.mesh = _hull(L, 0.32, 0.09, 0.08)
+			root.add_child(hull)
+			_turret(root, Vector3(L * 0.27, 0.1, 0), 0.75, 1, 1.0, grey, dark)
+			_turret(root, Vector3(-L * 0.32, 0.1, 0), 0.75, 1, -1.0, grey, dark)
+			_box(root, Vector3(L * 0.16, 0.09, 0.18), Vector3(L * 0.12, 0.14, 0), deck_grey)
+			_box(root, Vector3(0.08, 0.06, 0.13), Vector3(L * 0.15, 0.21, 0), grey)
+			_cyl(root, 0.035, 0.04, 0.16, Vector3(-L * 0.02, 0.2, 0), deck_grey, Vector3(0, 0, 8))
+			for side in [-1.0, 1.0]:
+				_cyl(root, 0.012, 0.012, 0.16, Vector3(-L * 0.14, 0.12, side * 0.06), dark, Vector3(0, 0, 90), 8)
+			_cyl(root, 0.008, 0.01, 0.28, Vector3(L * 0.1, 0.36, 0), dark)
+		_:
+			hull.mesh = _hull(L, 0.24, 0.05, 0.08, 20, true)
+			root.add_child(hull)
+			_box(root, Vector3(0.18, 0.13, 0.07), Vector3(L * 0.06, 0.1, 0), _mat(SUB_BLACK * tint))
+			_box(root, Vector3(0.05, 0.012, 0.2), Vector3(L * 0.1, 0.12, 0), _mat(SUB_BLACK * tint))
+			_cyl(root, 0.006, 0.006, 0.12, Vector3(L * 0.07, 0.22, 0.01), dark)
+			_cyl(root, 0.005, 0.005, 0.09, Vector3(L * 0.04, 0.2, -0.01), dark)
 	hull.material_override = hull_mat
-	hull.position.y = 0.13
-	root.add_child(hull)
-
-	for side in [-1, 1]:
-		var tip := MeshInstance3D.new()
-		var prism := PrismMesh.new()
-		prism.size = Vector3(0.56, 0.28 if side == 1 else 0.14, 0.26)
-		tip.mesh = prism
-		tip.material_override = hull_mat
-		tip.rotation_degrees = Vector3(90, 0, -90 * side)
-		tip.position = Vector3(side * (hull_len * 0.5 + (0.14 if side == 1 else 0.07)), 0.13, 0)
-		root.add_child(tip)
-
-	var tower := MeshInstance3D.new()
-	var tower_mesh := BoxMesh.new()
-	tower_mesh.size = Vector3(maxf(0.3, length * 0.28), 0.22, 0.34)
-	tower.mesh = tower_mesh
-	tower.material_override = deck_mat
-	tower.position = Vector3(-length * 0.08, 0.37, 0)
-	root.add_child(tower)
-
-	for i in maxi(0, length - 1):
-		var turret := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.11
-		cyl.bottom_radius = 0.13
-		cyl.height = 0.1
-		turret.mesh = cyl
-		turret.material_override = deck_mat
-		turret.position = Vector3(-hull_len * 0.5 + 0.25 + i * (hull_len / maxf(1.0, length - 1.0)), 0.31, 0)
-		root.add_child(turret)
+	for child in root.get_children():
+		if child is GeometryInstance3D:
+			(child as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	return root

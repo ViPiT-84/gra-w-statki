@@ -13,4 +13,5 @@
 1. Szkielet projektu i logika gry z testami. **Gotowe.**
 2. M1, pionowy wycinek: stół 3D, mapa/diorama, kamera dowódcy, rozstawienie, HUD. **Gotowe** (decyzja 001).
 3. M2: dźwięk proceduralny, woda proceduralna, poziomy trudności AI. **Gotowe** (decyzja 002).
-4. M3, kolejka z głosowania: zapis i kinowa powtórka, testy scen (GdUnit4), pełna klawiatura w menu, ekran ustawień, eksport na Windows/Linux/macOS.
+4. M3, uwagi kierownika: realistyczne okręty i morze, gra sieciowa, nowy układ interfejsu i fonty. **Gotowe** (decyzja 003).
+5. M4, kolejka: weryfikacja uczciwości w sieci (skrót floty ujawniany po partii), zapis i kinowa powtórka, testy scen (GdUnit4), ekran ustawień, eksport na Windows/Linux/macOS.

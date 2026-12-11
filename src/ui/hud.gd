@@ -1,44 +1,86 @@
 class_name Hud
 extends CanvasLayer
-## Cały interfejs gry. Tylko trzy rzeczy stale na ekranie: tura, flota i ostatni wynik.
+## Interfejs „Mostek okrętu” (decyzja 003), układ wzorowany na grach strategicznych:
+## cienki pasek górny, lista floty po lewej, dziennik ostrzału po prawej,
+## jeden duży przycisk akcji w prawym dolnym rogu, środek ekranu wolny dla planszy.
 
 signal view_selected(view: CameraRig.View)
 signal speed_toggled
 signal cinematic_toggled(enabled: bool)
+signal sound_toggled(enabled: bool)
 signal new_game_requested
-signal start_battle_requested
+signal host_requested
+signal join_requested(address: String)
+signal menu_requested
+signal action_pressed
 signal randomize_requested
 signal clear_requested
 signal quit_requested
 signal difficulty_selected(difficulty: AiOpponent.Difficulty)
-signal sound_toggled(enabled: bool)
 signal ui_clicked
 
 const FEED_SHADER := preload("res://assets/shaders/feed_overlay.gdshader")
+const SIDE_WIDTH := 280
+const LOG_ROWS := 16
 
 var root: Control
+var top_bar: Control
+var side_left: Control
+var side_right: Control
+var action_area: Control
 var turn_label: Label
+var turn_number: Label
+var mode_label: Label
 var hint_label: Label
 var cursor_label: Label
-var toast: Label
+var action_button: Button
 var speed_button: Button
-var cinematic_button: Button
 var map_button: Button
 var diorama_button: Button
 var player_card: FleetCard
 var enemy_card: FleetCard
-var top_bar: Control
-var bottom_bar: Control
+var placement_tools: Control
+var log_list: VBoxContainer
+var notice: PanelContainer
+var notice_label: Label
+var notice_bar: ColorRect
 var feed: Control
 var feed_label: Label
 var menu: Control
-var placement: Control
-var placement_info: Label
-var start_button: Button
+var net_status: Label
+var address_edit: LineEdit
 var end_screen: Control
 var end_title: Label
 var end_stats: Label
-var _toast_tween: Tween
+var end_again: Button
+var _notice_tween: Tween
+
+
+static func section_header(text: String) -> Control:
+	var panel := PanelContainer.new()
+	var box := StyleBoxFlat.new()
+	box.bg_color = Palette.PANEL_HEADER
+	box.border_color = Palette.STEEL_LINE
+	box.border_width_bottom = 1
+	box.content_margin_left = 12
+	box.content_margin_right = 12
+	box.content_margin_top = 7
+	box.content_margin_bottom = 7
+	panel.add_theme_stylebox_override("panel", box)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var tick := ColorRect.new()
+	tick.color = Palette.ACCENT
+	tick.custom_minimum_size = Vector2(3, 14)
+	tick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(tick)
+	var label := Label.new()
+	label.text = text.to_upper()
+	label.theme_type_variation = "Caption"
+	label.add_theme_color_override("font_color", Palette.TEXT)
+	row.add_child(label)
+	panel.add_child(row)
+	return panel
 
 
 func _ready() -> void:
@@ -50,10 +92,11 @@ func _ready() -> void:
 	add_child(root)
 	_build_feed()
 	_build_top_bar()
-	_build_bottom()
-	_build_toast()
+	_build_left()
+	_build_right()
+	_build_action()
+	_build_notice()
 	_build_menu()
-	_build_placement()
 	_build_end()
 	_wire_click_sounds(root)
 
@@ -65,148 +108,301 @@ func _wire_click_sounds(node: Node) -> void:
 		_wire_click_sounds(child)
 
 
-# ---------- budowa ----------
-
-func _build_top_bar() -> void:
-	var bar := MarginContainer.new()
-	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	for side in ["left", "right", "top"]:
-		bar.add_theme_constant_override("margin_" + side, 24)
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(bar)
-	top_bar = bar
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.add_child(row)
-
-	var status := PanelContainer.new()
-	var status_box := VBoxContainer.new()
-	status_box.add_theme_constant_override("separation", 2)
-	status.add_child(status_box)
-	var caption := Label.new()
-	caption.text = "STÓŁ OPERACYJNY · ADMIRALICJA"
-	caption.theme_type_variation = "Caption"
-	status_box.add_child(caption)
-	turn_label = Label.new()
-	turn_label.theme_type_variation = "Heading"
-	turn_label.custom_minimum_size.x = 340
-	status_box.add_child(turn_label)
-	row.add_child(status)
-
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(spacer)
-
-	var views := PanelContainer.new()
-	var vbox := HBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 6)
-	views.add_child(vbox)
-	var group := ButtonGroup.new()
-	map_button = _toggle("Mapa 2D  ·  1", group)
-	diorama_button = _toggle("Diorama  ·  2", group)
-	diorama_button.button_pressed = true
-	map_button.pressed.connect(func(): view_selected.emit(CameraRig.View.MAP))
-	diorama_button.pressed.connect(func(): view_selected.emit(CameraRig.View.DIORAMA))
-	vbox.add_child(map_button)
-	vbox.add_child(diorama_button)
-	row.add_child(views)
-
-	var spacer2 := spacer.duplicate()
-	row.add_child(spacer2)
-
-	var opts := PanelContainer.new()
-	var obox := HBoxContainer.new()
-	obox.add_theme_constant_override("separation", 6)
-	opts.add_child(obox)
-	speed_button = Button.new()
-	speed_button.focus_mode = Control.FOCUS_NONE
-	speed_button.text = "Tempo 1×"
-	speed_button.tooltip_text = "Szybkość sekwencji strzału"
-	speed_button.pressed.connect(func(): speed_toggled.emit())
-	obox.add_child(speed_button)
-	cinematic_button = Button.new()
-	cinematic_button.focus_mode = Control.FOCUS_NONE
-	cinematic_button.toggle_mode = true
-	cinematic_button.button_pressed = true
-	cinematic_button.text = "Kamera dowódcy: wł."
-	cinematic_button.toggled.connect(func(on: bool):
-		cinematic_button.text = "Kamera dowódcy: wł." if on else "Kamera dowódcy: wył."
-		cinematic_toggled.emit(on))
-	obox.add_child(cinematic_button)
-	var sound_button := Button.new()
-	sound_button.focus_mode = Control.FOCUS_NONE
-	sound_button.toggle_mode = true
-	sound_button.button_pressed = true
-	sound_button.text = "Dźwięk: wł."
-	sound_button.toggled.connect(func(on: bool):
-		sound_button.text = "Dźwięk: wł." if on else "Dźwięk: wył."
-		sound_toggled.emit(on))
-	obox.add_child(sound_button)
-	row.add_child(opts)
-
-
-func _toggle(text: String, group: ButtonGroup) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.toggle_mode = true
-	b.button_group = group
-	b.focus_mode = Control.FOCUS_NONE
+func _steel_panel(bg := Palette.PANEL) -> StyleBoxFlat:
+	var b := UiTheme.panel_box(bg, Palette.PANEL_BORDER, 8)
+	b.set_content_margin_all(0)
 	return b
 
 
-func _build_bottom() -> void:
-	var bar := MarginContainer.new()
-	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	for side in ["left", "right", "bottom"]:
-		bar.add_theme_constant_override("margin_" + side, 24)
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(bar)
-	bottom_bar = bar
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	bar.add_child(row)
-	player_card = FleetCard.new()
-	player_card.setup("TWOJA FLOTA", Palette.OWN_SHIP)
-	row.add_child(player_card)
+# ---------- pasek górny ----------
 
-	var middle := VBoxContainer.new()
-	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	middle.alignment = BoxContainer.ALIGNMENT_END
-	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+func _build_top_bar() -> void:
+	var bar := PanelContainer.new()
+	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	bar.custom_minimum_size.y = 46
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#12171bf2")
+	style.border_color = Palette.STEEL_LINE
+	style.border_width_bottom = 1
+	style.content_margin_left = 16
+	style.content_margin_right = 10
+	bar.add_theme_stylebox_override("panel", style)
+	root.add_child(bar)
+	top_bar = bar
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	bar.add_child(row)
+
+	var title := Label.new()
+	title.text = "STATKI"
+	title.add_theme_font_override("font", UiTheme.display(true, 5))
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", Palette.TEXT)
+	row.add_child(title)
+	row.add_child(_vsep())
+	mode_label = Label.new()
+	mode_label.theme_type_variation = "Caption"
+	row.add_child(mode_label)
+	turn_number = Label.new()
+	turn_number.theme_type_variation = "Mono"
+	turn_number.add_theme_color_override("font_color", Palette.TEXT_MUTED)
+	row.add_child(turn_number)
+
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(spacer)
+	turn_label = Label.new()
+	turn_label.add_theme_font_override("font", UiTheme.display(true, 4))
+	turn_label.add_theme_font_size_override("font_size", 20)
+	row.add_child(turn_label)
+	var spacer2 := Control.new()
+	spacer2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(spacer2)
+
+	var group := ButtonGroup.new()
+	map_button = _toggle("MAPA 2D", group)
+	diorama_button = _toggle("IZOMETRIA", group)
+	diorama_button.button_pressed = true
+	map_button.tooltip_text = "Klawisz 1"
+	diorama_button.tooltip_text = "Klawisz 2"
+	map_button.pressed.connect(func(): view_selected.emit(CameraRig.View.MAP))
+	diorama_button.pressed.connect(func(): view_selected.emit(CameraRig.View.DIORAMA))
+	row.add_child(map_button)
+	row.add_child(diorama_button)
+	row.add_child(_vsep())
+	speed_button = _plain("TEMPO 1×")
+	speed_button.tooltip_text = "Szybkość sekwencji strzału"
+	speed_button.pressed.connect(func(): speed_toggled.emit())
+	row.add_child(speed_button)
+	var cam := _plain("KAMERA DOWÓDCY")
+	cam.toggle_mode = true
+	cam.button_pressed = true
+	cam.tooltip_text = "Sekwencja 3D przy każdym strzale"
+	cam.toggled.connect(func(on: bool): cinematic_toggled.emit(on))
+	row.add_child(cam)
+	var snd := _plain("DŹWIĘK")
+	snd.toggle_mode = true
+	snd.button_pressed = true
+	snd.toggled.connect(func(on: bool): sound_toggled.emit(on))
+	row.add_child(snd)
+	row.add_child(_vsep())
+	var menu_btn := _plain("MENU")
+	menu_btn.pressed.connect(func(): menu_requested.emit())
+	row.add_child(menu_btn)
+
+
+func _vsep() -> Control:
+	var r := ColorRect.new()
+	r.color = Palette.STEEL_LINE
+	r.custom_minimum_size = Vector2(1, 22)
+	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return r
+
+
+func _plain(text: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 15)
+	return b
+
+
+func _toggle(text: String, group: ButtonGroup) -> Button:
+	var b := _plain(text)
+	b.toggle_mode = true
+	b.button_group = group
+	return b
+
+
+# ---------- kolumny boczne ----------
+
+func _build_left() -> void:
+	var col := VBoxContainer.new()
+	col.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	col.offset_top = 58
+	col.offset_left = 12
+	col.offset_bottom = -12
+	col.custom_minimum_size.x = SIDE_WIDTH
+	col.add_theme_constant_override("separation", 10)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(col)
+	side_left = col
+	player_card = FleetCard.new()
+	player_card.add_theme_stylebox_override("panel", _steel_panel())
+	player_card.setup("Flota własna", true)
+	col.add_child(player_card)
+	enemy_card = FleetCard.new()
+	enemy_card.add_theme_stylebox_override("panel", _steel_panel())
+	enemy_card.setup("Flota wroga", false)
+	col.add_child(enemy_card)
+
+	var tools := PanelContainer.new()
+	tools.add_theme_stylebox_override("panel", _steel_panel())
+	var tbox := VBoxContainer.new()
+	tbox.add_theme_constant_override("separation", 0)
+	tools.add_child(tbox)
+	tbox.add_child(section_header("Rozstawienie"))
+	var inner := MarginContainer.new()
+	for s in ["left", "right", "top", "bottom"]:
+		inner.add_theme_constant_override("margin_" + s, 12)
+	tbox.add_child(inner)
+	var ibox := VBoxContainer.new()
+	ibox.add_theme_constant_override("separation", 8)
+	inner.add_child(ibox)
+	var help := Label.new()
+	help.text = "Kliknij pole na swojej planszy. R lub prawy przycisk obraca okręt. Okręty nie mogą się stykać."
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.add_theme_color_override("font_color", Palette.TEXT_MUTED)
+	help.add_theme_font_size_override("font_size", 14)
+	ibox.add_child(help)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var rnd := _plain("LOSUJ")
+	rnd.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rnd.pressed.connect(func(): randomize_requested.emit())
+	row.add_child(rnd)
+	var clr := _plain("WYCZYŚĆ")
+	clr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	clr.pressed.connect(func(): clear_requested.emit())
+	row.add_child(clr)
+	ibox.add_child(row)
+	col.add_child(tools)
+	placement_tools = tools
+
+
+func _build_right() -> void:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _steel_panel())
+	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	panel.offset_top = 58
+	panel.offset_right = -12
+	panel.offset_left = -12 - SIDE_WIDTH
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(panel)
+	side_right = panel
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	panel.add_child(box)
+	box.add_child(section_header("Dziennik ostrzału"))
+	var cols := _log_row("TURA", "STRONA", "POLE", "WYNIK", Palette.TEXT_MUTED, true)
+	box.add_child(cols)
+	var m := MarginContainer.new()
+	m.add_theme_constant_override("margin_bottom", 8)
+	box.add_child(m)
+	log_list = VBoxContainer.new()
+	log_list.add_theme_constant_override("separation", 0)
+	log_list.custom_minimum_size.y = 24
+	m.add_child(log_list)
+
+
+func _log_row(turn: String, side: String, cell: String, result: String, color: Color, header := false) -> Control:
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 12)
+	margin.add_theme_constant_override("margin_right", 12)
+	margin.add_theme_constant_override("margin_top", 3)
+	margin.add_theme_constant_override("margin_bottom", 3)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	margin.add_child(row)
+	var widths := [40, 64, 44, 0]
+	var texts := [turn, side, cell, result]
+	for i in 4:
+		var l := Label.new()
+		l.text = texts[i]
+		if header:
+			l.theme_type_variation = "Caption"
+			l.add_theme_font_size_override("font_size", 12)
+		else:
+			l.theme_type_variation = "Mono"
+			l.add_theme_font_size_override("font_size", 13)
+			l.add_theme_color_override("font_color", color if i == 3 else Palette.TEXT if i == 2 else Palette.TEXT_MUTED)
+		if widths[i] > 0:
+			l.custom_minimum_size.x = widths[i]
+		else:
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+	return margin
+
+
+# ---------- akcja ----------
+
+func _build_action() -> void:
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	box.offset_right = -12
+	box.offset_bottom = -12
+	box.custom_minimum_size.x = SIDE_WIDTH
+	box.alignment = BoxContainer.ALIGNMENT_END
+	box.add_theme_constant_override("separation", 8)
+	root.add_child(box)
+	action_area = box
+	var target := PanelContainer.new()
+	target.add_theme_stylebox_override("panel", _steel_panel())
+	var trow := HBoxContainer.new()
+	var tm := MarginContainer.new()
+	for s in ["left", "right", "top", "bottom"]:
+		tm.add_theme_constant_override("margin_" + s, 10)
+	target.add_child(tm)
+	tm.add_child(trow)
+	var cap := Label.new()
+	cap.text = "CEL"
+	cap.theme_type_variation = "Caption"
+	cap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	trow.add_child(cap)
 	cursor_label = Label.new()
 	cursor_label.theme_type_variation = "Mono"
-	cursor_label.add_theme_font_size_override("font_size", 28)
-	cursor_label.add_theme_color_override("font_color", Palette.HOLO)
-	cursor_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	middle.add_child(cursor_label)
+	cursor_label.add_theme_font_size_override("font_size", 24)
+	cursor_label.text = "—"
+	trow.add_child(cursor_label)
+	box.add_child(target)
+	action_button = Button.new()
+	action_button.theme_type_variation = "ActionButton"
+	action_button.text = "OGNIA"
+	action_button.focus_mode = Control.FOCUS_NONE
+	action_button.pressed.connect(func(): action_pressed.emit())
+	box.add_child(action_button)
+
 	hint_label = Label.new()
 	hint_label.theme_type_variation = "Caption"
+	hint_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	hint_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	hint_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hint_label.offset_bottom = -16
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	middle.add_child(hint_label)
-	row.add_child(middle)
+	var hint_box := StyleBoxFlat.new()
+	hint_box.bg_color = Color("#0e1215d0")
+	hint_box.content_margin_left = 14
+	hint_box.content_margin_right = 14
+	hint_box.content_margin_top = 5
+	hint_box.content_margin_bottom = 5
+	hint_label.add_theme_stylebox_override("normal", hint_box)
+	root.add_child(hint_label)
 
-	enemy_card = FleetCard.new()
-	enemy_card.setup("FLOTA WROGA", Palette.HOLO)
-	row.add_child(enemy_card)
 
+# ---------- powiadomienia ----------
 
-func _build_toast() -> void:
-	toast = Label.new()
-	toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	toast.position.y = 150
-	toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast.add_theme_font_override("font", UiTheme.font(800))
-	toast.add_theme_font_size_override("font_size", 52)
-	toast.add_theme_constant_override("outline_size", 10)
-	toast.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
-	toast.modulate.a = 0.0
-	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(toast)
+func _build_notice() -> void:
+	notice = PanelContainer.new()
+	notice.add_theme_stylebox_override("panel", UiTheme.panel_box(Color("#12171bf2"), Palette.PANEL_BORDER, 0))
+	notice.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	notice.offset_top = 58
+	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	notice.modulate.a = 0.0
+	root.add_child(notice)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	notice.add_child(row)
+	notice_bar = ColorRect.new()
+	notice_bar.custom_minimum_size = Vector2(4, 22)
+	row.add_child(notice_bar)
+	notice_label = Label.new()
+	notice_label.add_theme_font_override("font", UiTheme.display(true, 3))
+	notice_label.add_theme_font_size_override("font_size", 20)
+	row.add_child(notice_label)
 
 
 func _build_feed() -> void:
@@ -221,6 +417,7 @@ func _build_feed() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = FEED_SHADER
 	mat.set_shader_parameter("tint", Palette.HOLO)
+	mat.set_shader_parameter("strength", 0.6)
 	scan.material = mat
 	feed.add_child(scan)
 	var frame := FeedFrame.new()
@@ -234,60 +431,53 @@ func _build_feed() -> void:
 	feed.add_child(feed_label)
 	var skip := Label.new()
 	skip.theme_type_variation = "Caption"
-	skip.text = "SPACJA  pomiń     ESC  pomiń wszystkie"
+	skip.text = "SPACJA  POMIŃ     ESC  POMIŃ WSZYSTKIE"
 	skip.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	skip.position = Vector2(72, -90)
 	skip.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	feed.add_child(skip)
 
 
-func _overlay() -> PanelContainer:
-	var dim := ColorRect.new()
-	dim.color = Color(Palette.ROOM, 0.55)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(dim)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.add_child(center)
-	var panel := PanelContainer.new()
-	var box := UiTheme.panel_box(Color("#0c1620f2"), Palette.HOLO_DIM, 14)
-	box.set_content_margin_all(36)
-	panel.add_theme_stylebox_override("panel", box)
-	center.add_child(panel)
-	panel.set_meta("overlay", dim)
-	return panel
-
+# ---------- menu ----------
 
 func _build_menu() -> void:
-	var panel := _overlay()
-	menu = panel.get_meta("overlay")
+	var shade := ColorRect.new()
+	shade.color = Color(0.03, 0.05, 0.06, 0.35)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(shade)
+	menu = shade
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#101519f5")
+	style.border_color = Palette.STEEL_LINE
+	style.border_width_right = 1
+	style.content_margin_left = 48
+	style.content_margin_right = 40
+	style.content_margin_top = 56
+	style.content_margin_bottom = 40
+	panel.add_theme_stylebox_override("panel", style)
+	panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	panel.custom_minimum_size.x = 500
+	shade.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
-	box.custom_minimum_size.x = 460
+	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
 	var cap := Label.new()
-	cap.text = "STÓŁ OPERACYJNY ADMIRALICJI"
+	cap.text = "BITWA MORSKA  ·  TRYB DOWÓDCY"
 	cap.theme_type_variation = "Caption"
-	cap.add_theme_color_override("font_color", Palette.HOLO)
+	cap.add_theme_color_override("font_color", Palette.ACCENT)
 	box.add_child(cap)
 	var title := Label.new()
-	title.text = "Statki"
+	title.text = "STATKI"
 	title.theme_type_variation = "Title"
 	box.add_child(title)
-	var sub := Label.new()
-	sub.text = "Rozstaw flotę na mapie, przełączaj się między mapą a dioramą i prowadź ostrzał z kamery dowódcy."
-	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sub.add_theme_color_override("font_color", Palette.TEXT_MUTED)
-	box.add_child(sub)
-	box.add_child(_gap(6))
-	var diff_cap := Label.new()
-	diff_cap.text = "POZIOM PRZECIWNIKA"
-	diff_cap.theme_type_variation = "Caption"
-	box.add_child(diff_cap)
+	box.add_child(_gap(18))
+
+	box.add_child(_menu_section("Pojedynek z komputerem"))
 	var diff_row := HBoxContainer.new()
-	diff_row.add_theme_constant_override("separation", 6)
+	diff_row.add_theme_constant_override("separation", 4)
 	var diff_group := ButtonGroup.new()
-	var labels := {AiOpponent.Difficulty.EASY: "Łatwy", AiOpponent.Difficulty.NORMAL: "Normalny", AiOpponent.Difficulty.HARD: "Trudny"}
+	var labels := {AiOpponent.Difficulty.EASY: "ŁATWY", AiOpponent.Difficulty.NORMAL: "NORMALNY", AiOpponent.Difficulty.HARD: "TRUDNY"}
 	for d in labels:
 		var b := _toggle(labels[d], diff_group)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -295,94 +485,113 @@ func _build_menu() -> void:
 		b.pressed.connect(func(): difficulty_selected.emit(d))
 		diff_row.add_child(b)
 	box.add_child(diff_row)
-	var diff_hint := Label.new()
-	diff_hint.theme_type_variation = "Caption"
-	diff_hint.text = "Trudny liczy mapę prawdopodobieństwa wszystkich możliwych ułożeń twojej floty."
-	diff_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(diff_hint)
-	box.add_child(_gap(10))
 	var play := Button.new()
-	play.text = "Nowa bitwa"
+	play.text = "NOWA BITWA"
+	play.theme_type_variation = "ActionButton"
+	play.focus_mode = Control.FOCUS_NONE
 	play.pressed.connect(func(): new_game_requested.emit())
 	box.add_child(play)
-	var quit := Button.new()
-	quit.text = "Wyjście"
+	box.add_child(_gap(18))
+
+	box.add_child(_menu_section("Gra sieciowa"))
+	var host := _plain("UTWÓRZ GRĘ")
+	host.pressed.connect(func(): host_requested.emit())
+	box.add_child(host)
+	var join_row := HBoxContainer.new()
+	join_row.add_theme_constant_override("separation", 4)
+	address_edit = LineEdit.new()
+	address_edit.placeholder_text = "adres IP przeciwnika"
+	address_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	join_row.add_child(address_edit)
+	var join := _plain("DOŁĄCZ")
+	join.pressed.connect(func(): join_requested.emit(address_edit.text))
+	address_edit.text_submitted.connect(func(t: String): join_requested.emit(t))
+	join_row.add_child(join)
+	box.add_child(join_row)
+	net_status = Label.new()
+	net_status.theme_type_variation = "Mono"
+	net_status.add_theme_font_size_override("font_size", 13)
+	net_status.add_theme_color_override("font_color", Palette.TEXT_MUTED)
+	net_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	net_status.text = "LAN lub internet (port UDP %d)." % NetMatch.PORT
+	box.add_child(net_status)
+
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(spacer)
+	var quit := _plain("WYJŚCIE")
 	quit.pressed.connect(func(): quit_requested.emit())
 	box.add_child(quit)
-	box.add_child(_gap(6))
 	var keys := Label.new()
-	keys.theme_type_variation = "Caption"
-	keys.text = "1/2 widok · strzałki i Enter celowanie · R obrót · Ctrl +/− skala interfejsu"
+	keys.theme_type_variation = "Mono"
+	keys.add_theme_font_size_override("font_size", 12)
+	keys.add_theme_color_override("font_color", Palette.HOLO_DIM)
+	keys.text = "1/2 widok · strzałki + Enter celowanie · R obrót · Ctrl +/− skala"
 	box.add_child(keys)
-	play.call_deferred("grab_focus")
 
 
-func _build_placement() -> void:
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	panel.position.x -= 24
-	root.add_child(panel)
-	placement = panel
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	box.custom_minimum_size.x = 280
-	panel.add_child(box)
-	var cap := Label.new()
-	cap.text = "ROZSTAWIENIE FLOTY"
-	cap.theme_type_variation = "Caption"
-	cap.add_theme_color_override("font_color", Palette.HOLO)
-	box.add_child(cap)
-	placement_info = Label.new()
-	placement_info.theme_type_variation = "Heading"
-	placement_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(placement_info)
-	var help := Label.new()
-	help.text = "Kliknij pole na swojej mapie.\nR lub prawy przycisk obraca statek.\nStatki nie mogą się stykać."
-	help.add_theme_color_override("font_color", Palette.TEXT_MUTED)
-	box.add_child(help)
-	var rnd := Button.new()
-	rnd.text = "Rozstaw losowo"
-	rnd.focus_mode = Control.FOCUS_NONE
-	rnd.pressed.connect(func(): randomize_requested.emit())
-	box.add_child(rnd)
-	var clr := Button.new()
-	clr.text = "Wyczyść"
-	clr.focus_mode = Control.FOCUS_NONE
-	clr.pressed.connect(func(): clear_requested.emit())
-	box.add_child(clr)
-	start_button = Button.new()
-	start_button.text = "Rozpocznij bitwę"
-	start_button.focus_mode = Control.FOCUS_NONE
-	start_button.pressed.connect(func(): start_battle_requested.emit())
-	var go := UiTheme.panel_box(Palette.HOLO_DIM, Palette.HOLO, 8)
-	go.set_content_margin_all(12)
-	go.shadow_size = 0
-	start_button.add_theme_stylebox_override("normal", go)
-	box.add_child(start_button)
-	placement.visible = false
+func _menu_section(text: String) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var l := Label.new()
+	l.text = text.to_upper()
+	l.theme_type_variation = "Caption"
+	row.add_child(l)
+	var line := ColorRect.new()
+	line.color = Palette.STEEL_LINE
+	line.custom_minimum_size.y = 1
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(line)
+	return row
 
 
 func _build_end() -> void:
-	var panel := _overlay()
-	end_screen = panel.get_meta("overlay")
+	var shade := ColorRect.new()
+	shade.color = Color(0.02, 0.03, 0.04, 0.55)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(shade)
+	end_screen = shade
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(center)
+	var panel := PanelContainer.new()
+	var style := UiTheme.panel_box(Color("#101519f5"), Palette.STEEL_LINE, 12)
+	style.set_content_margin_all(36)
+	panel.add_theme_stylebox_override("panel", style)
+	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
-	box.custom_minimum_size.x = 420
+	box.custom_minimum_size.x = 440
 	panel.add_child(box)
+	var cap := Label.new()
+	cap.text = "RAPORT Z BITWY"
+	cap.theme_type_variation = "Caption"
+	cap.add_theme_color_override("font_color", Palette.ACCENT)
+	box.add_child(cap)
 	end_title = Label.new()
 	end_title.theme_type_variation = "Title"
+	end_title.add_theme_font_size_override("font_size", 60)
 	box.add_child(end_title)
 	end_stats = Label.new()
 	end_stats.theme_type_variation = "Mono"
 	end_stats.add_theme_color_override("font_color", Palette.TEXT_MUTED)
 	box.add_child(end_stats)
 	box.add_child(_gap(8))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
 	var again := Button.new()
-	again.text = "Jeszcze raz"
+	again.text = "JESZCZE RAZ"
+	again.theme_type_variation = "ActionButton"
+	again.focus_mode = Control.FOCUS_NONE
+	again.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	again.pressed.connect(func(): new_game_requested.emit())
-	box.add_child(again)
+	end_again = again
+	row.add_child(again)
+	var to_menu := _plain("MENU")
+	to_menu.pressed.connect(func(): menu_requested.emit())
+	row.add_child(to_menu)
+	box.add_child(row)
 	end_screen.visible = false
 
 
@@ -396,41 +605,47 @@ func _gap(h: float) -> Control:
 
 func show_menu(on: bool) -> void:
 	menu.visible = on
+	var battle_ui := not on
+	for c in [top_bar, side_left, side_right, action_area, hint_label]:
+		c.visible = battle_ui
 
 
-func show_placement(on: bool, remaining: Array = []) -> void:
-	placement.visible = on
+func set_placement(on: bool, placed: int) -> void:
+	placement_tools.visible = on
+	enemy_card.visible = not on
 	if on:
-		if remaining.is_empty():
-			placement_info.text = "Flota gotowa do boju."
-		else:
-			var names := {4: "czteromasztowiec", 3: "trójmasztowiec", 2: "dwumasztowiec", 1: "jednomasztowiec"}
-			placement_info.text = "Ustaw: %s (%d pola)\nZostało statków: %d" % [names[remaining[0]], remaining[0], remaining.size()]
-		start_button.disabled = not remaining.is_empty()
+		player_card.set_placing(placed)
 
 
-func show_end(won: bool, shots: int, hits: int, difficulty_name := "") -> void:
-	end_screen.visible = true
-	end_title.text = "Zwycięstwo" if won else "Porażka"
-	end_title.add_theme_color_override("font_color", Palette.HOLO if won else Palette.SUNK)
-	var acc := 0.0 if shots == 0 else 100.0 * hits / shots
-	end_stats.text = "Przeciwnik: %s\nStrzały: %d\nTrafienia: %d\nCelność: %.0f%%" % [difficulty_name, shots, hits, acc]
+func set_mode(text: String) -> void:
+	mode_label.text = text.to_upper()
 
 
-func hide_end() -> void:
-	end_screen.visible = false
+func set_turn(text: String, mine: bool) -> void:
+	turn_label.text = text.to_upper()
+	turn_label.add_theme_color_override("font_color", Palette.ACCENT if mine else Palette.TEXT_MUTED)
 
 
-func set_turn(text: String) -> void:
-	turn_label.text = text
+func set_turn_number(n: int) -> void:
+	turn_number.text = "TURA %02d" % n if n > 0 else ""
 
 
 func set_hint(text: String) -> void:
 	hint_label.text = text
+	hint_label.self_modulate.a = 1.0 if text != "" else 0.0
 
 
 func set_cursor(text: String) -> void:
-	cursor_label.text = text
+	cursor_label.text = text if text != "" else "—"
+
+
+func set_action(text: String, enabled: bool) -> void:
+	action_button.text = text
+	action_button.disabled = not enabled
+
+
+func set_net_status(text: String) -> void:
+	net_status.text = text
 
 
 func set_view_buttons(view: CameraRig.View) -> void:
@@ -438,23 +653,53 @@ func set_view_buttons(view: CameraRig.View) -> void:
 	diorama_button.set_pressed_no_signal(view == CameraRig.View.DIORAMA)
 
 
+func clear_log() -> void:
+	for c in log_list.get_children():
+		c.queue_free()
+
+
+func add_log(turn: int, mine: bool, cell: String, result: BoardModel.ShotResult) -> void:
+	var texts := {BoardModel.ShotResult.MISS: "PUDŁO", BoardModel.ShotResult.HIT: "TRAFIONY", BoardModel.ShotResult.SUNK: "ZATOPIONY"}
+	var colors := {BoardModel.ShotResult.MISS: Palette.MISS, BoardModel.ShotResult.HIT: Palette.HIT, BoardModel.ShotResult.SUNK: Palette.SUNK}
+	var row := _log_row("%02d" % turn, "MY" if mine else "WRÓG", cell, texts[result], colors[result])
+	log_list.add_child(row)
+	log_list.move_child(row, 0)
+	while log_list.get_child_count() > LOG_ROWS:
+		var last := log_list.get_child(log_list.get_child_count() - 1)
+		log_list.remove_child(last)
+		last.queue_free()
+
+
+func show_end(won: bool, stats: String) -> void:
+	end_screen.visible = true
+	end_title.text = "ZWYCIĘSTWO" if won else "PORAŻKA"
+	end_title.add_theme_color_override("font_color", Palette.TEXT if won else Palette.SUNK)
+	end_stats.text = stats
+
+
+func set_again_visible(on: bool) -> void:
+	end_again.visible = on
+
+
+func hide_end() -> void:
+	end_screen.visible = false
+
+
 func show_feed(on: bool, text := "") -> void:
 	feed.visible = on
 	feed_label.text = text
-	top_bar.visible = not on
-	bottom_bar.visible = not on
+	for c in [top_bar, side_left, side_right, action_area, hint_label]:
+		c.visible = not on and not menu.visible
 
 
 func flash_toast(text: String, color: Color) -> void:
-	toast.text = text
-	toast.add_theme_color_override("font_color", color)
-	if _toast_tween:
-		_toast_tween.kill()
-	toast.modulate.a = 0.0
-	toast.scale = Vector2(1.15, 1.15)
-	toast.pivot_offset = toast.size * 0.5
-	_toast_tween = create_tween()
-	_toast_tween.tween_property(toast, "modulate:a", 1.0, 0.12)
-	_toast_tween.parallel().tween_property(toast, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_toast_tween.tween_interval(1.0)
-	_toast_tween.tween_property(toast, "modulate:a", 0.0, 0.35)
+	notice_label.text = text.to_upper()
+	notice_label.add_theme_color_override("font_color", Palette.TEXT)
+	notice_bar.color = color
+	if _notice_tween:
+		_notice_tween.kill()
+	notice.modulate.a = 0.0
+	_notice_tween = create_tween()
+	_notice_tween.tween_property(notice, "modulate:a", 1.0, 0.12)
+	_notice_tween.tween_interval(1.6)
+	_notice_tween.tween_property(notice, "modulate:a", 0.0, 0.4)
