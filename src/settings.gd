@@ -3,11 +3,13 @@ extends RefCounted
 ## Ustawienia gracza zapisywane w user://ustawienia.cfg.
 
 const PATH := "user://ustawienia.cfg"
+## Wersja zapisu; 2 = domyślne z 0.3.0 (tempo 1,5×, kamera tylko przy trafieniach).
+const FORMAT := 2
 
 var volume := 0.8
 var fullscreen := false
-var anim_speed := 1.0
-var camera_mode := 0  # AttackDirector.CameraMode
+var anim_speed := 1.5
+var camera_mode := 1  # AttackDirector.CameraMode (1 = tylko trafienia)
 var show_fleets := true
 var show_log := true
 var show_hints := true
@@ -29,11 +31,16 @@ static func load_or_default() -> GameSettings:
 		s.show_log = bool(cfg.get_value("view", "log", s.show_log))
 		s.show_hints = bool(cfg.get_value("view", "hints", s.show_hints))
 		s.auto_exclude = bool(cfg.get_value("game", "auto_exclude", s.auto_exclude))
+		if int(cfg.get_value("meta", "format", 1)) < FORMAT:
+			# Zapis sprzed 0.3.0 trzymał stare domyślne; przechodzimy na nowe raz.
+			s.anim_speed = 1.5
+			s.camera_mode = 1
 	return s
 
 
 func save() -> void:
 	var cfg := ConfigFile.new()
+	cfg.set_value("meta", "format", FORMAT)
 	cfg.set_value("audio", "volume", volume)
 	cfg.set_value("audio", "on", sound_on)
 	cfg.set_value("display", "fullscreen", fullscreen)

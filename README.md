@@ -52,6 +52,12 @@ Przez internet gospodarz musi przekierować port UDP 24680 na routerze. Test dw�
 - **Zakładka „Widok” w menu**: kamera dowódcy (każdy strzał / tylko trafienia / wyłączona), tempo animacji, włączanie i wyłączanie paneli. Klawisz Tab chowa panele w bitwie.
 - **Skalowanie interfejsu usunięte.**
 
+## Nowe w 0.3.0
+
+- **Okręty z teksturami**: poszycie z widocznymi płytami i spawami, rdzawe zacieki, farba przeciwporostowa pod linią wody, iluminatory, drewniany pokład, szalupy, działka przeciwlotnicze i dalmierz.
+- **Niebo i horyzont**: niebo z chmurami i słońcem, morze ciągnie się aż po horyzont, a kamera dowódcy patrzy niżej, więc w zbliżeniu widać linię horyzontu.
+- **Nowe ustawienia domyślne**: tempo animacji 1,5×, kamera dowódcy tylko przy trafieniach (także dla zapisanych ustawień z 0.2.0, jednorazowo).
+
 ## Pobranie gotowej gry
 
 Gotowe paczki są w zakładce [Releases](https://github.com/ViPiT-84/gra-w-statki/releases). Rozpakuj i uruchom, instrukcja w `CZYTAJ.txt`.

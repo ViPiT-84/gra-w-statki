@@ -136,16 +136,11 @@ func _ready() -> void:
 
 func _build_world() -> void:
 	# Niebo z chmurami i nisko stojące słońce: odbicia na wodzie i horyzont w kamerze dowódcy.
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("#2f4a63")
-	sky_mat.sky_horizon_color = Color("#9fb0bc")
-	sky_mat.sky_curve = 0.12
-	sky_mat.ground_bottom_color = Color("#0c1a22")
-	sky_mat.ground_horizon_color = Color("#6f8190")
-	sky_mat.sun_angle_max = 12.0
-	sky_mat.sun_curve = 0.08
+	var sky_mat := ShaderMaterial.new()
+	sky_mat.shader = preload("res://assets/shaders/sky.gdshader")
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -157,11 +152,12 @@ func _build_world() -> void:
 	env.glow_intensity = 0.5
 	env.glow_hdr_threshold = 1.2
 	env.fog_enabled = true
-	env.fog_light_color = Color("#8d9eab")
+	# Mgła w kolorze horyzontu nieba: daleka woda płynnie znika w niebie.
+	env.fog_light_color = Color(0.66, 0.74, 0.80)
 	# Mgła tylko w oddali (horyzont w kamerze dowódcy); kamery strategiczne stoją 60 m nad wodą.
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin = 70.0
-	env.fog_depth_end = 160.0
+	env.fog_depth_end = 260.0
 	env.fog_depth_curve = 1.6
 	env.fog_sky_affect = 0.0
 	env.ssao_enabled = true

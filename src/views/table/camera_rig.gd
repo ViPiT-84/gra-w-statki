@@ -93,7 +93,7 @@ func pick_table_point(screen_pos: Vector2) -> Variant:
 
 ## Ustawia kamerę dowódcy za strzelającym, patrzącą na cel.
 func attack_pose(target: Vector3, from_side: float, close: bool) -> Transform3D:
-	var offset := Vector3(-2.6 * from_side, 2.4, 3.0) if close else Vector3(-6.5 * from_side, 5.0, 5.0)
+	var offset := Vector3(-2.4 * from_side, 1.4, 3.6) if close else Vector3(-6.5 * from_side, 5.0, 5.0)
 	var pos := target + offset
 	return Transform3D(Basis.looking_at(target + Vector3(0, 0.25, 0) - pos, Vector3.UP), pos)
 
@@ -134,7 +134,7 @@ func approach(target: Vector3, from_side: float, t: float) -> void:
 	if environment:
 		# Mgła horyzontu tylko w bliskim ujęciu; z daleka zasłoniłaby całą scenę.
 		environment.fog_depth_begin = lerpf(dist + 40.0, 70.0, e)
-		environment.fog_depth_end = lerpf(dist + 200.0, 160.0, e)
+		environment.fog_depth_end = lerpf(dist + 200.0, 260.0, e)
 
 
 func enter_attack() -> void:
@@ -148,4 +148,4 @@ func exit_attack() -> void:
 	strategic.make_current()
 	if environment:
 		environment.fog_depth_begin = 70.0
-		environment.fog_depth_end = 160.0
+		environment.fog_depth_end = 260.0

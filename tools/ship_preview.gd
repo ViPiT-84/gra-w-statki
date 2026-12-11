@@ -39,9 +39,10 @@ func _run() -> void:
 		ship.position = Vector3(-2.0 + (4 - length) * 0.3, 0, -1.8 + i * 1.2)
 		world.add_child(ship)
 	var cam := Camera3D.new()
-	cam.position = Vector3(3.2, 3.0, 4.0)
+	var close := OS.get_cmdline_user_args().size() > 1
+	cam.position = Vector3(0.6, 0.9, -0.2) if close else Vector3(3.2, 3.0, 4.0)
 	world.add_child(cam)
-	cam.look_at(Vector3(-0.8, 0, 0))
+	cam.look_at(Vector3(-1.6, 0.1, -1.8) if close else Vector3(-0.8, 0, 0))
 	cam.fov = 40
 	cam.make_current()
 	for f in 10:
