@@ -25,6 +25,7 @@ signal camera_mode_selected(mode: int)
 signal panels_changed
 signal auto_exclude_toggled(on: bool)
 signal time_of_day_selected(mode: int)
+signal quality_selected(level: int)
 
 const FEED_SHADER := preload("res://assets/shaders/feed_overlay.gdshader")
 const SIDE_WIDTH := 280
@@ -77,6 +78,7 @@ var exclude_check: CheckButton
 var speed_buttons := {}
 var camera_buttons := {}
 var time_buttons := {}
+var quality_buttons := {}
 var fleets_check: CheckButton
 var log_check: CheckButton
 var hints_check: CheckButton
@@ -724,6 +726,21 @@ func _build_settings_page(page: VBoxContainer) -> void:
 		time_buttons[m] = b
 		tod_row.add_child(b)
 	page.add_child(tod_row)
+	var q_row := HBoxContainer.new()
+	q_row.add_theme_constant_override("separation", 4)
+	var q_label := Label.new()
+	q_label.text = "Jakość grafiki"
+	q_label.custom_minimum_size.x = 150
+	q_row.add_child(q_label)
+	var q_group := ButtonGroup.new()
+	for lv in [0, 1, 2]:
+		var b := _toggle(["NISKA", "ŚREDNIA", "WYSOKA"][lv], q_group)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func(): quality_selected.emit(lv))
+		quality_buttons[lv] = b
+		q_row.add_child(b)
+	page.add_child(q_row)
+	page.add_child(_muted("Niska: dla słabszych komputerów (bez wygładzania, SSAO i poświaty, prostsze cienie i fale)."))
 	page.add_child(_gap(6))
 
 	page.add_child(_menu_section("Strzał i kamera"))
@@ -1050,6 +1067,8 @@ func apply_settings(settings: GameSettings) -> void:
 	_describe_camera(settings.camera_mode)
 	for m in time_buttons:
 		(time_buttons[m] as Button).set_pressed_no_signal(m == settings.time_of_day)
+	for lv in quality_buttons:
+		(quality_buttons[lv] as Button).set_pressed_no_signal(lv == settings.quality)
 	show_fleets = settings.show_fleets
 	show_log = settings.show_log
 	show_hints = settings.show_hints

@@ -12,11 +12,21 @@ var _ripples: Array[Vector4] = []
 var _slot := 0
 
 
+var _plane: PlaneMesh
+
+
+## Gęstość siatki fal (jakość grafiki): 260 = wysoka, 160 = średnia, 100 = niska.
+func set_detail(subdivisions: int) -> void:
+	_plane.subdivide_width = subdivisions
+	_plane.subdivide_depth = subdivisions
+
+
 func _init() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(SIZE, SIZE)
 	plane.subdivide_width = 260
 	plane.subdivide_depth = 260
+	_plane = plane
 	mesh = plane
 	_mat = ShaderMaterial.new()
 	_mat.shader = SHADER

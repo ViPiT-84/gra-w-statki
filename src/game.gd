@@ -122,6 +122,10 @@ func _ready() -> void:
 		auto_exclude = on
 		settings.auto_exclude = on
 		settings.save())
+	hud.quality_selected.connect(func(q: int):
+		apply_quality(q)
+		settings.quality = q
+		settings.save())
 	hud.time_of_day_selected.connect(func(m: int):
 		apply_time_of_day(m)
 		settings.time_of_day = m
@@ -137,6 +141,7 @@ func _ready() -> void:
 	director.camera_mode = settings.camera_mode as AttackDirector.CameraMode
 	hud.apply_settings(settings)
 	apply_time_of_day(settings.time_of_day)
+	apply_quality(settings.quality)
 	_apply_display()
 	AttackEffects._puff()  # tekstura dymu liczona raz przy starcie, nie przy pierwszym wybuchu
 	_prepare_session()
@@ -152,6 +157,26 @@ const TIMES_OF_DAY := [
 		"zenith": Color(0.13, 0.17, 0.32), "horizon": Color(0.95, 0.58, 0.36), "below": Color(0.05, 0.07, 0.1),
 		"cloud_light": Color(1.0, 0.66, 0.44), "cloud_shadow": Color(0.3, 0.24, 0.32), "fog": Color(0.8, 0.55, 0.42)},
 ]
+
+
+## Jakość grafiki: niska (słabe komputery), średnia, wysoka. Zmienia wygładzanie krawędzi,
+## SSAO, poświatę, jakość cieni i gęstość siatki fal.
+const QUALITY := [
+	{"msaa": Viewport.MSAA_DISABLED, "ssao": false, "glow": false, "shadows": 2048, "splits": DirectionalLight3D.SHADOW_ORTHOGONAL, "ocean": 100},
+	{"msaa": Viewport.MSAA_2X, "ssao": false, "glow": true, "shadows": 4096, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "ocean": 160},
+	{"msaa": Viewport.MSAA_2X, "ssao": true, "glow": true, "shadows": 4096, "splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "ocean": 260},
+]
+
+
+func apply_quality(level: int) -> void:
+	var q: Dictionary = QUALITY[clampi(level, 0, QUALITY.size() - 1)]
+	get_viewport().msaa_3d = q.msaa
+	var env := world_env.environment
+	env.ssao_enabled = q.ssao
+	env.glow_enabled = q.glow
+	RenderingServer.directional_shadow_atlas_set_size(q.shadows, true)
+	sun.directional_shadow_mode = q.splits
+	ocean.set_detail(q.ocean)
 
 
 func apply_time_of_day(mode: int) -> void:
@@ -489,6 +514,8 @@ func _place_at_cursor() -> void:
 
 
 func _fire_at_cursor() -> void:
+	if not session.enemy_board.in_bounds(_cursor):
+		return
 	if _is_excluded(_cursor):
 		hud.flash_toast("Tu nie może stać okręt: pole obok zatopionego", Palette.TEXT_MUTED)
 		sound.play("error", -4.0, 0.0)

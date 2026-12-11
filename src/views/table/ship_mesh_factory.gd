@@ -31,12 +31,20 @@ static func _mat(color: Color, roughness := 0.65, metallic := 0.35) -> StandardM
 
 ## Materiał okrętu z proceduralną teksturą (shader ship.gdshader, tryby opisane w nim).
 static func _ship_mat(mode: int, color: Color, tint: Color) -> ShaderMaterial:
+	# Materiały są wspólne dla okrętów o tym samym kolorze: mniej zmian stanu karty graficznej.
+	var key := [mode, color, tint]
+	if _mat_cache.has(key):
+		return _mat_cache[key]
 	var m := ShaderMaterial.new()
 	m.shader = SHIP_SHADER
 	m.set_shader_parameter("mode", mode)
 	m.set_shader_parameter("base_color", color)
 	m.set_shader_parameter("tint", tint)
+	_mat_cache[key] = m
 	return m
+
+
+static var _mat_cache: Dictionary = {}
 
 
 static func _hull_mat(tint: Color, sub := false) -> ShaderMaterial:
@@ -369,6 +377,86 @@ static func _aa(parent: Node3D, pos: Vector3, grey: Material, dark: Material) ->
 		_cyl(parent, 0.0025, 0.0025, 0.05, pos + Vector3(0.018, 0.03, dz), dark, Vector3(0, 0, -55), 4)
 
 
+## Łączy drobne części okrętu (wieże, nadbudówki, maszty...) w jedną siatkę na materiał.
+## Okręt miał kilkadziesiąt osobnych obiektów, a ma kilka, więc mniej wywołań rysowania
+## także w przebiegach cieni. Kadłub zostaje osobno (dwie powierzchnie i piana).
+static func _merge_parts(root: Node3D, hull: MeshInstance3D) -> void:
+	var groups := {}  # Material -> {v, n, i}
+	var stack: Array = []
+	for child in root.get_children():
+		if child != hull:
+			stack.append([child, Transform3D.IDENTITY])
+	while not stack.is_empty():
+		var item: Array = stack.pop_back()
+		var node: Node = item[0]
+		var xf: Transform3D = item[1]
+		if node is Node3D:
+			xf = xf * (node as Node3D).transform
+		if node is MeshInstance3D and (node as MeshInstance3D).mesh != null and (node as MeshInstance3D).material_override != null:
+			_append(groups, node as MeshInstance3D, xf)
+		for c in node.get_children():
+			stack.append([c, xf])
+	for child in root.get_children():
+		if child != hull:
+			root.remove_child(child)
+			child.free()
+	for mat in groups:
+		var g: Dictionary = groups[mat]
+		if (g.v as PackedVector3Array).is_empty():
+			continue
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = g.v
+		arrays[Mesh.ARRAY_NORMAL] = g.n
+		arrays[Mesh.ARRAY_INDEX] = g.i
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = mat
+		root.add_child(mi)
+
+
+static func _append(groups: Dictionary, mi: MeshInstance3D, xf: Transform3D) -> void:
+	var arrays := mi.mesh.surface_get_arrays(0)
+	if arrays.is_empty() or arrays[Mesh.ARRAY_VERTEX] == null:
+		return  # tryb headless: serwer renderowania nie przechowuje siatek
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL] if arrays[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+	var mat: Material = mi.material_override
+	if not groups.has(mat):
+		groups[mat] = {"v": PackedVector3Array(), "n": PackedVector3Array(), "i": PackedInt32Array()}
+	var g: Dictionary = groups[mat]
+	var gv: PackedVector3Array = g.v
+	var gn: PackedVector3Array = g.n
+	var gi: PackedInt32Array = g.i
+	var offset := gv.size()
+	var nbasis := xf.basis.inverse().transposed()
+	for k in verts.size():
+		gv.append(xf * verts[k])
+		gn.append((nbasis * normals[k]).normalized() if k < normals.size() else Vector3.UP)
+	var idx = arrays[Mesh.ARRAY_INDEX]
+	var flip := xf.basis.determinant() < 0.0
+	if idx == null or (idx as PackedInt32Array).is_empty():
+		for k in range(0, verts.size(), 3):
+			_tri(gi, offset + k, offset + k + 1, offset + k + 2, flip)
+	else:
+		var ia: PackedInt32Array = idx
+		for k in range(0, ia.size(), 3):
+			_tri(gi, offset + ia[k], offset + ia[k + 1], offset + ia[k + 2], flip)
+	# Tablice pakowane trzeba zapisać z powrotem do słownika (rzutowanie robi kopię).
+	g.v = gv
+	g.n = gn
+	g.i = gi
+
+
+static func _tri(out: PackedInt32Array, a: int, b: int, c: int, flip: bool) -> void:
+	if flip:
+		out.append_array([a, c, b])
+	else:
+		out.append_array([a, b, c])
+
+
 ## Warstwa renderowania okrętów: ślady trafień (Decal) mają rzutować się tylko na okręty, nie na wodę.
 const SHIP_LAYER := 2
 
@@ -513,6 +601,7 @@ static func build(length: int, tint: Color = Color.WHITE, foam := true) -> Node3
 		_bow_fittings(root, L, dims.x, dims.y, dark)
 	hull.mesh.surface_set_material(0, hull_mat)
 	hull.mesh.surface_set_material(1, deck_mat)
+	_merge_parts(root, hull)
 	_set_ship_layers(root)
 	if foam:
 		var f := MeshInstance3D.new()
