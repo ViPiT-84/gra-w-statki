@@ -7,6 +7,7 @@ const SHADER := preload("res://assets/shaders/ocean.gdshader")
 const SIZE := 160.0
 
 var _mat: ShaderMaterial
+var _far_mat: ShaderMaterial
 var _ripples: Array[Vector4] = []
 var _slot := 0
 
@@ -36,6 +37,22 @@ func _init() -> void:
 	_mat.set_shader_parameter("ripples", _ripples)
 	material_override = _mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Dalekie morze aż po horyzont: duża, rzadka płaszczyzna pod główną wodą,
+	# bez fal geometrycznych (z tej odległości wystarczą mapy normalnych).
+	var far := MeshInstance3D.new()
+	var far_plane := PlaneMesh.new()
+	far_plane.size = Vector2(4000, 4000)
+	far_plane.subdivide_width = 4
+	far_plane.subdivide_depth = 4
+	far.mesh = far_plane
+	var far_mat := _mat.duplicate() as ShaderMaterial
+	far_mat.set_shader_parameter("far_plane", true)
+	far_mat.set_shader_parameter("far_hole", SIZE * 0.5 - 1.5)
+	far.material_override = far_mat
+	far.position.y = -0.12
+	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_far_mat = far_mat
+	add_child(far)
 
 
 func _normal_noise(seed_value: int, freq: float) -> NoiseTexture2D:
@@ -54,7 +71,9 @@ func _normal_noise(seed_value: int, freq: float) -> NoiseTexture2D:
 
 
 func _process(_delta: float) -> void:
-	_mat.set_shader_parameter("now", Time.get_ticks_msec() / 1000.0)
+	var t := Time.get_ticks_msec() / 1000.0
+	_mat.set_shader_parameter("now", t)
+	_far_mat.set_shader_parameter("now", t)
 
 
 func configure_board(index: int, center: Vector3, mask: Texture2D) -> void:

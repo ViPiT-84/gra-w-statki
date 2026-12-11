@@ -29,6 +29,9 @@ uniform vec4 hover_color_b : source_color = vec4(1.0);
 // xy = pozycja świata (x, z), z = czas startu, w = siła.
 uniform vec4 ripples[8];
 uniform float now = 0.0;
+uniform bool far_plane = false;
+uniform float far_hole = 0.0; // połowa boku głównej wody (lokalnie)
+varying vec2 local_xz;
 
 varying vec3 world_pos;
 varying float crest;
@@ -62,6 +65,7 @@ float ripple_field(vec2 xz) {
 }
 
 void vertex() {
+	local_xz = VERTEX.xz;
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 tangent = vec3(1.0, 0.0, 0.0);
 	vec3 binormal = vec3(0.0, 0.0, 1.0);
@@ -72,6 +76,12 @@ void vertex() {
 	offset += gerstner(vec4(-0.4, 0.8, 0.04 * wave_scale, 3.1), p, tangent, binormal, t);
 	offset += gerstner(vec4(0.9, -0.5, 0.03 * wave_scale, 1.9), p, tangent, binormal, t);
 	offset.y += ripple_field(p.xz) * 0.05;
+	if (far_plane) {
+		// Dalekie morze: bez przesunięć, sama mapa normalnych.
+		offset = vec3(0.0);
+		tangent = vec3(1.0, 0.0, 0.0);
+		binormal = vec3(0.0, 0.0, 1.0);
+	}
 	VERTEX += offset;
 	NORMAL = normalize(cross(binormal, tangent));
 	world_pos = p + offset;
@@ -116,6 +126,9 @@ vec3 board_overlay(vec2 xz, vec2 center, sampler2D mask, vec2 hover, vec4 hover_
 }
 
 void fragment() {
+	if (far_plane && max(abs(local_xz.x), abs(local_xz.y)) < far_hole) {
+		discard;
+	}
 	vec2 xz = world_pos.xz;
 	vec2 flow = vec2(now * 0.03, now * 0.018);
 	vec3 n1 = texture(ripple_normal_a, xz * 0.09 + flow).rgb;
@@ -132,8 +145,10 @@ void fragment() {
 	float hover_fill = 0.0;
 	float board_tint = 0.0;
 	vec3 overlay = vec3(0.0);
+	if (!far_plane) {
 	overlay += board_overlay(xz, board_a_center, mask_a, hover_a, hover_color_a, foam, scorch, hover_fill, board_tint);
 	overlay += board_overlay(xz, board_b_center, mask_b, hover_b, hover_color_b, foam, scorch, hover_fill, board_tint);
+	}
 	foam += ripple_field(xz) * 0.9;
 
 	float noise = texture(foam_noise, xz * 0.35 + flow).r;

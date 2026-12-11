@@ -16,6 +16,10 @@ const STEEL_DARK := Color("#3b4148")
 const SUB_BLACK := Color("#24282c")
 
 
+const SHIP_SHADER := preload("res://assets/shaders/ship.gdshader")
+
+
+## Zwykły materiał (boje i drobne elementy spoza okrętów).
 static func _mat(color: Color, roughness := 0.65, metallic := 0.35) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
@@ -24,11 +28,18 @@ static func _mat(color: Color, roughness := 0.65, metallic := 0.35) -> StandardM
 	return m
 
 
-static func _hull_mat(tint: Color) -> StandardMaterial3D:
-	var m := _mat(Color.WHITE, 0.6, 0.3)
-	m.vertex_color_use_as_albedo = true
-	m.albedo_color = tint
+## Materiał okrętu z proceduralną teksturą (shader ship.gdshader, tryby opisane w nim).
+static func _ship_mat(mode: int, color: Color, tint: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = SHIP_SHADER
+	m.set_shader_parameter("mode", mode)
+	m.set_shader_parameter("base_color", color)
+	m.set_shader_parameter("tint", tint)
 	return m
+
+
+static func _hull_mat(tint: Color, sub := false) -> ShaderMaterial:
+	return _ship_mat(3 if sub else 1, HULL_GREY, tint)
 
 
 ## Kadłub: przekroje wzdłuż osi X. half_w(t) daje połowę szerokości, t w [-1, 1] (rufa → dziób).
@@ -143,13 +154,38 @@ static func _turret(parent: Node3D, pos: Vector3, scale: float, barrels: int, fa
 		_cyl(t, 0.009 * scale, 0.012 * scale, 0.2 * scale, Vector3(facing * 0.16 * scale, 0.05 * scale, z), dark, Vector3(0, 0, -90.0 * facing + 4.0 * facing), 8)
 
 
+## Drobne detale, które robią różnicę w zbliżeniu: łodzie ratunkowe, działka plot,
+## i dalmierz na mostku.
+static func _details(root: Node3D, L: float, length: int, grey: Material, dark: Material, tint: Color) -> void:
+	var boat := _ship_mat(0, Color("#a9a69c"), tint)
+	var beam := {4: 0.56, 3: 0.46, 2: 0.32}[length] as float
+	var deck_y := {4: 0.13, 3: 0.12, 2: 0.095}[length] as float
+	# Łodzie ratunkowe po obu burtach przy kominach.
+	if length >= 3:
+		for side in [-1.0, 1.0]:
+			var b := _cyl(root, 0.022, 0.022, 0.16, Vector3(-L * 0.06, deck_y + 0.05, side * beam * 0.36), boat, Vector3(0, 0, 90), 8)
+			b.scale = Vector3(1.0, 1.0, 0.6)
+	# Działka przeciwlotnicze.
+	var aa_count := {4: 3, 3: 2, 2: 1}[length] as int
+	for i in aa_count:
+		for side in [-1.0, 1.0]:
+			var x := L * (0.12 - i * 0.12)
+			_cyl(root, 0.018, 0.022, 0.025, Vector3(x, deck_y + 0.012, side * beam * 0.4), grey, Vector3.ZERO, 8)
+			_cyl(root, 0.003, 0.003, 0.05, Vector3(x + 0.02, deck_y + 0.03, side * beam * 0.4), dark, Vector3(0, 0, 60), 4)
+	# Dalmierz na szczycie mostka.
+	if length >= 3:
+		var top_y := 0.44 if length == 4 else 0.33
+		_box(root, Vector3(0.025, 0.02, 0.2 if length == 4 else 0.15), Vector3(L * (0.08 if length == 4 else 0.13), top_y, 0), dark)
+
+
 static func build(length: int, tint: Color = Color.WHITE) -> Node3D:
 	var root := Node3D.new()
 	root.name = CLASS_NAMES.get(length, "Okret")
-	var hull_mat := _hull_mat(tint)
-	var grey := _mat(HULL_GREY * tint)
-	var deck_grey := _mat(DECK_GREY * tint)
-	var dark := _mat(STEEL_DARK * tint, 0.5, 0.6)
+	var hull_mat := _hull_mat(tint, length == 1)
+	var grey := _ship_mat(0, HULL_GREY, tint)
+	var deck_grey := _ship_mat(0, DECK_GREY, tint)
+	var dark := _ship_mat(0, STEEL_DARK, tint)
+	var deck_mat := _ship_mat(3 if length == 1 else 2, DECK_WOOD, tint)
 	var L := length * 0.94
 	var hull := MeshInstance3D.new()
 	match length:
@@ -190,11 +226,14 @@ static func build(length: int, tint: Color = Color.WHITE) -> Node3D:
 		_:
 			hull.mesh = _hull(L, 0.24, 0.05, 0.08, 20, true)
 			root.add_child(hull)
-			_box(root, Vector3(0.18, 0.13, 0.07), Vector3(L * 0.06, 0.1, 0), _mat(SUB_BLACK * tint))
-			_box(root, Vector3(0.05, 0.012, 0.2), Vector3(L * 0.1, 0.12, 0), _mat(SUB_BLACK * tint))
+			_box(root, Vector3(0.18, 0.13, 0.07), Vector3(L * 0.06, 0.1, 0), _ship_mat(0, SUB_BLACK, tint))
+			_box(root, Vector3(0.05, 0.012, 0.2), Vector3(L * 0.1, 0.12, 0), _ship_mat(0, SUB_BLACK, tint))
 			_cyl(root, 0.006, 0.006, 0.12, Vector3(L * 0.07, 0.22, 0.01), dark)
 			_cyl(root, 0.005, 0.005, 0.09, Vector3(L * 0.04, 0.2, -0.01), dark)
-	hull.material_override = hull_mat
+	if length >= 2:
+		_details(root, L, length, grey, dark, tint)
+	hull.mesh.surface_set_material(0, hull_mat)
+	hull.mesh.surface_set_material(1, deck_mat)
 	for child in root.get_children():
 		if child is GeometryInstance3D:
 			(child as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
