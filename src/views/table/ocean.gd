@@ -74,6 +74,10 @@ func _process(_delta: float) -> void:
 	var t := Time.get_ticks_msec() / 1000.0
 	_mat.set_shader_parameter("now", t)
 	_far_mat.set_shader_parameter("now", t)
+	var foam := ShipMeshFactory.foam_material()
+	foam.set_shader_parameter("now", t)
+	foam.set_shader_parameter("wave_scale", _mat.get_shader_parameter("wave_scale"))
+	foam.set_shader_parameter("water_y", global_position.y if is_inside_tree() else position.y)
 
 
 func configure_board(index: int, center: Vector3, mask: Texture2D) -> void:
