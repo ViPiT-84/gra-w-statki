@@ -1,0 +1,16 @@
+class_name Reward
+extends RefCounted
+## Co gracz dostał za partię: do pokazania na ekranie po bitwie.
+
+var coins := 0  # monety za samą partię (po obniżce dziennej)
+var base := 0
+var sunk_bonus := 0
+var speed_bonus := 0
+var factor := 1.0  # 1.0 albo obniżka po wielu partiach w ciągu dnia
+var achievement_coins := 0
+var medals := 0
+var achievements: Array[String] = []  # id nowo zdobytych osiągnięć
+
+
+func total_coins() -> int:
+	return coins + achievement_coins

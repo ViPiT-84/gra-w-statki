@@ -304,3 +304,347 @@ func test_neighbours_of_sunk_ship() -> void:
 	check(n.has(Vector2i(2, 1)) and not n.has(Vector2i(1, 0)), "sąsiedzi obejmują skos i pomijają sam okręt")
 	var mid := BoardModel.new()
 	check(mid.neighbours_of(mid.place_ship(Vector2i(4, 4), 1, true)).size() == 8, "pojedynczy okręt w środku ma 8 sąsiadów")
+
+
+# --- M5: pancerz, bronie specjalne, ekonomia i osiągnięcia (decyzja 010) ---
+
+func _armored_ship(origin: Vector2i, length: int, horizontal: bool, plates: int) -> Ship:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var ship := Ship.new(origin, length, horizontal)
+	ship.add_armor(plates, rng)
+	return ship
+
+
+func test_armor_adds_hp_on_distinct_cells() -> void:
+	var ship := _armored_ship(Vector2i(0, 0), 3, true, 2)
+	check(ship.armor_plates() == 2, "dwie płyty pancerza")
+	check(ship.total_hp() == 5, "okręt 3-polowy z 2 płytami ma 5 punktów życia")
+	var rng := RandomNumberGenerator.new()
+	var tiny := Ship.new(Vector2i(0, 0), 2, true)
+	check(tiny.add_armor(5, rng) == 2, "nie więcej płyt niż pól okrętu")
+
+
+func test_armored_cell_survives_first_hit_and_ship_sinks_last() -> void:
+	var board := BoardModel.new()
+	var ship := board.place_ship(Vector2i(2, 2), 2, true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	ship.add_armor(1, rng)
+	var plain: Vector2i = ship.cells()[0] if ship.hp_at(ship.cells()[0]) == 1 else ship.cells()[1]
+	var plated: Vector2i = ship.cells()[1] if plain == ship.cells()[0] else ship.cells()[0]
+	check(board.shoot(plain) == BoardModel.ShotResult.HIT, "zwykłe pole zniszczone jednym strzałem")
+	check(board.shoot(plated) == BoardModel.ShotResult.DAMAGED, "pole z płytą wytrzymuje pierwsze trafienie")
+	check(board.cell_state(plated) == BoardModel.CellState.DAMAGED, "pole jest oznaczone jako uszkodzone")
+	check(not ship.is_sunk() and not board.all_sunk(), "okręt jeszcze nie zatonął")
+	check(board.can_target(plated), "uszkodzone pole można ostrzelać ponownie")
+	check(board.shoot(plain) == BoardModel.ShotResult.INVALID, "zniszczone pole nie przyjmuje strzału")
+	check(board.shoot(plated) == BoardModel.ShotResult.SUNK, "drugie trafienie topi okręt")
+	check(board.cell_state(plated) == BoardModel.CellState.SUNK and board.cell_state(plain) == BoardModel.CellState.SUNK, "po zatopieniu wszystkie pola to SUNK")
+
+
+func test_ai_finishes_games_against_armored_fleets() -> void:
+	var rng := RandomNumberGenerator.new()
+	for difficulty in [AiOpponent.Difficulty.EASY, AiOpponent.Difficulty.NORMAL, AiOpponent.Difficulty.HARD]:
+		for seed_value in 8:
+			rng.seed = 300 + seed_value
+			var board := BoardModel.new()
+			FleetPlacer.place_random(board, FleetRules.CLASSIC_FLEET, rng)
+			for ship in board.ships:
+				ship.add_armor(Upgrades.plates_for(ship.length, Upgrades.armor_max(ship.length)), rng)
+			var ai := AiOpponent.new(seed_value, difficulty)
+			var shots := 0
+			var invalid := 0
+			while not board.all_sunk() and shots < 250:
+				var target := ai.choose_target(board)
+				var result := board.shoot(target)
+				if result == BoardModel.ShotResult.INVALID:
+					invalid += 1
+					break
+				ai.report(board, target, result)
+				shots += 1
+			check(invalid == 0, "AI (poziom %d) nie strzela w niedozwolone pole przy pancerzu, seed %d" % [difficulty, seed_value])
+			check(board.all_sunk(), "AI (poziom %d) kończy grę z pancerzem w 250 strzałach, seed %d" % [difficulty, seed_value])
+
+
+func test_weapon_footprints() -> void:
+	var board := BoardModel.new()
+	check(Weapons.footprint(Weapons.SALVO, Vector2i(5, 5), true, board).size() == 5, "salwa w środku ma 5 pól")
+	check(Weapons.footprint(Weapons.SALVO, Vector2i(0, 0), true, board).size() == 3, "salwa w rogu jest przycięta do 3 pól")
+	check(Weapons.footprint(Weapons.TORPEDO, Vector2i(8, 3), true, board).size() == 2, "torpeda przy brzegu jest przycięta")
+	check(Weapons.footprint(Weapons.TORPEDO, Vector2i(2, 2), false, board).size() == 5, "torpeda ma zasięg 5 pól")
+	board.shoot(Vector2i(5, 5))
+	check(not Vector2i(5, 5) in Weapons.targets(Weapons.SALVO, Vector2i(5, 5), true, board), "salwa pomija pola już rozstrzygnięte")
+
+
+func _rejs_session(difficulty: AiOpponent.Difficulty, salvo: int, torpedo: int) -> GameSession:
+	var session := GameSession.new(5, difficulty)
+	var loadout := Loadout.new()
+	if salvo > 0:
+		loadout.charges[Weapons.SALVO] = salvo
+	if torpedo > 0:
+		loadout.charges[Weapons.TORPEDO] = torpedo
+	session.start_rejs(loadout)
+	session.randomize_player_fleet()
+	session.enemy_board.ships.clear()
+	return session
+
+
+func _player_events(events: Array[ShotEvent]) -> Array[ShotEvent]:
+	var out: Array[ShotEvent] = []
+	for e in events:
+		if e.shooter == ShotEvent.Shooter.PLAYER:
+			out.append(e)
+	return out
+
+
+func test_torpedo_flies_along_line_and_stops_on_hit() -> void:
+	var session := _rejs_session(AiOpponent.Difficulty.EASY, 0, 1)
+	session.enemy_board.place_ship(Vector2i(3, 0), 2, true)
+	var events := session.player_fire(Weapons.TORPEDO, Vector2i(0, 0), true)
+	var mine := _player_events(events)
+	check(mine.size() == 4, "torpeda ostrzeliwuje pola do pierwszego trafienia (jest %d)" % mine.size())
+	check(mine[-1].result == BoardModel.ShotResult.HIT and mine[-1].cell == Vector2i(3, 0), "torpeda trafia pierwszy okręt na linii")
+	check(mine[0].volley_id > 0 and mine[0].weapon == Weapons.TORPEDO, "zdarzenia mają numer salwy i broń")
+	check(session.weapon_charges(Weapons.TORPEDO) == 0, "torpeda zużywa ładunek")
+	check(events.size() > mine.size(), "po broni specjalnej strzela wróg (tura kończy się nawet po trafieniu)")
+	check(session.player_fire(Weapons.TORPEDO, Vector2i(0, 5), true).is_empty(), "bez ładunku strzał jest odrzucany")
+	check(session.weapon_charges(Weapons.TORPEDO) == 0, "ładunki nie schodzą poniżej zera")
+
+
+func test_salvo_hits_plus_shape_and_counts_big_hit() -> void:
+	var session := _rejs_session(AiOpponent.Difficulty.EASY, 1, 0)
+	session.enemy_board.place_ship(Vector2i(5, 4), 3, false)
+	session.enemy_board.place_ship(Vector2i(0, 9), 1, true)
+	var events := session.player_fire(Weapons.SALVO, Vector2i(5, 5), true)
+	var mine := _player_events(events)
+	check(mine.size() == 5, "salwa krzyżowa to 5 pól (jest %d)" % mine.size())
+	check(int(session.stats["salvo_big_hits"]) == 1, "trafienie 3 pól salwą jest policzone")
+	check(session.enemy_board.sunk_count() == 1, "salwa zatopiła okręt w plusie")
+	check(session.player_shots == 1, "salwa to jedna akcja strzału")
+
+
+func test_special_weapons_need_rejs_mode_and_charges() -> void:
+	var classic := GameSession.new(5)
+	classic.randomize_player_fleet()
+	check(classic.player_fire(Weapons.SALVO, Vector2i(5, 5), true).is_empty(), "w trybie klasycznym broń specjalna nie działa")
+	var online := GameSession.new(5, AiOpponent.Difficulty.NORMAL, true)
+	var loadout := Loadout.new()
+	loadout.charges[Weapons.SALVO] = 3
+	online.start_rejs(loadout)
+	check(online.mode == GameSession.Mode.ONLINE, "gra sieciowa zawsze zostaje klasyczna")
+	var dry := _rejs_session(AiOpponent.Difficulty.EASY, 0, 0)
+	check(dry.player_fire(Weapons.SALVO, Vector2i(5, 5), true).is_empty(), "bez ładunków salwa jest odrzucana")
+
+
+func test_rejs_enemy_armor_grows_with_difficulty() -> void:
+	var expected := {AiOpponent.Difficulty.EASY: 0, AiOpponent.Difficulty.NORMAL: 3, AiOpponent.Difficulty.HARD: 9}
+	for difficulty in expected:
+		var session := GameSession.new(21, difficulty)
+		session.start_rejs(Loadout.new())
+		var plates := 0
+		for ship in session.enemy_board.ships:
+			plates += ship.armor_plates()
+		check(plates == expected[difficulty], "pancerz wroga na poziomie %d: %d płyt (jest %d)" % [difficulty, expected[difficulty], plates])
+
+
+func test_player_armor_is_applied_once() -> void:
+	var session := GameSession.new(33)
+	var loadout := Loadout.new()
+	loadout.armor = {2: 1, 3: 2, 4: 2}
+	session.start_rejs(loadout)
+	session.randomize_player_fleet()
+	session.apply_player_armor()
+	session.apply_player_armor()
+	var plates := 0
+	for ship in session.player_board.ships:
+		plates += ship.armor_plates()
+	check(plates == 9, "pełny pancerz to 9 płyt na flotę (jest %d)" % plates)
+
+
+func test_full_rejs_game_with_armor_and_weapons_ends() -> void:
+	for seed_value in 5:
+		var session := GameSession.new(400 + seed_value, AiOpponent.Difficulty.HARD)
+		var loadout := Loadout.new()
+		loadout.armor = {2: 1, 3: 2, 4: 2}
+		loadout.charges = {Weapons.SALVO: 3, Weapons.TORPEDO: 2}
+		session.start_rejs(loadout)
+		session.randomize_player_fleet()
+		session.apply_player_armor()
+		var guard := 0
+		var horizontal := true
+		while not session.is_over() and guard < 600:
+			guard += 1
+			var cell := Vector2i(-1, -1)
+			for i in 100:
+				if session.enemy_board.can_target(Vector2i(i % 10, i / 10)):
+					cell = Vector2i(i % 10, i / 10)
+					break
+			if cell.x < 0:
+				break
+			var weapon := Weapons.BASIC
+			if guard % 7 == 0:
+				weapon = Weapons.SALVO
+			elif guard % 11 == 0:
+				weapon = Weapons.TORPEDO
+			horizontal = not horizontal
+			var events := session.player_fire(weapon, cell, horizontal)
+			if events.is_empty():
+				events = session.player_shoot(cell)
+			check(not events.is_empty(), "ruch na dostępnym polu zawsze daje zdarzenia, seed %d" % seed_value)
+			if events.is_empty():
+				break
+		check(session.is_over(), "partia Rejsu z pancerzem i bronią kończy się, seed %d" % seed_value)
+		check(session.weapon_charges(Weapons.SALVO) >= 0 and session.weapon_charges(Weapons.TORPEDO) >= 0, "ładunki nie są ujemne")
+
+
+func _summary(won: bool, shots: int, hits: int, sunk: int, difficulty: AiOpponent.Difficulty) -> MatchSummary:
+	var s := MatchSummary.new()
+	s.won = won
+	s.shots = shots
+	s.hits = hits
+	s.sunk = sunk
+	s.difficulty = difficulty
+	return s
+
+
+func test_reward_values_and_loss_ratio() -> void:
+	var win := RewardCalculator.compute(_summary(true, 74, 30, 10, AiOpponent.Difficulty.NORMAL), 0)
+	check(win.coins == 103, "wygrana na normalnym w 74 strzałach: 60 + 30 + 13 (jest %d)" % win.coins)
+	var loss := RewardCalculator.compute(_summary(false, 60, 20, 6, AiOpponent.Difficulty.NORMAL), 0)
+	check(loss.coins == 39, "porażka z 6 zatopionymi: 50%% z 78 (jest %d)" % loss.coins)
+	var ratio := float(loss.coins) / float(win.coins)
+	check(ratio >= 0.35 and ratio <= 0.45, "porażka płaci 35-45%% nagrody za wygraną (jest %.2f)" % ratio)
+	var hard := RewardCalculator.compute(_summary(true, 55, 30, 10, AiOpponent.Difficulty.HARD), 0)
+	check(hard.coins > win.coins, "trudny poziom płaci więcej niż normalny")
+	var easy := RewardCalculator.compute(_summary(true, 88, 30, 10, AiOpponent.Difficulty.EASY), 0)
+	check(easy.coins < win.coins, "łatwy poziom płaci mniej niż normalny")
+	var taper := RewardCalculator.compute(_summary(true, 74, 30, 10, AiOpponent.Difficulty.NORMAL), 10)
+	check(taper.coins == roundi(103 * 0.25), "po 10 partiach dziennie nagroda spada do 25%")
+	check(RewardCalculator.compute(_summary(false, 0, 0, 0, AiOpponent.Difficulty.EASY), 0).coins > 0, "nawet szybka porażka coś płaci")
+
+
+func test_finish_match_updates_stats_and_awards() -> void:
+	var profile := PlayerProfile.new()
+	var reward := Progression.finish_match(profile, _summary(true, 50, 30, 10, AiOpponent.Difficulty.HARD), "2026-12-11")
+	check(profile.stat("games") == 1 and profile.stat("wins") == 1 and profile.stat("hard_wins") == 1, "statystyki partii")
+	check(profile.stat("sunk") == 10, "zatopione okręty są zliczone")
+	check("wins_1" in reward.achievements and "hard_win" in reward.achievements, "osiągnięcia za pierwszą wygraną i trudny poziom")
+	check("sniper" in reward.achievements and "quick_win" in reward.achievements, "celność 60% i 50 strzałów dają osiągnięcia")
+	check(reward.medals == 5, "medale z osiągnięć: 1+2+1+1 (jest %d)" % reward.medals)
+	check(profile.medals == reward.medals, "medale trafiają do profilu")
+	check(profile.coins == reward.total_coins(), "monety w profilu to nagroda za partię i osiągnięcia")
+	check(Progression.award(profile).is_empty(), "osiągnięcia nie są przyznawane dwa razy")
+
+
+func test_daily_taper_resets_on_new_day() -> void:
+	var profile := PlayerProfile.new()
+	var last: Reward = null
+	for i in 11:
+		last = Progression.finish_match(profile, _summary(false, 40, 10, 2, AiOpponent.Difficulty.NORMAL), "2026-12-11")
+	check(is_equal_approx(last.factor, 0.25), "11. partia tego samego dnia płaci 25%")
+	var next_day := Progression.finish_match(profile, _summary(false, 40, 10, 2, AiOpponent.Difficulty.NORMAL), "2026-12-12")
+	check(is_equal_approx(next_day.factor, 1.0), "nowy dzień przywraca pełną nagrodę")
+	check(profile.games_today == 1, "licznik dzienny zaczyna od nowa")
+
+
+func test_purchases_respect_balance_and_limits() -> void:
+	var profile := PlayerProfile.new()
+	profile.coins = 100
+	check(not profile.buy_armor(2) and profile.coins == 100 and profile.armor_level(2) == 0, "brak monet: zakup odrzucony, saldo bez zmian")
+	profile.coins = 1000
+	check(profile.buy_armor(2) and profile.armor_level(2) == 1, "pancerz 2-polowych można kupić")
+	check("first_upgrade" in profile.last_unlocked, "pierwszy zakup daje osiągnięcie")
+	check(profile.coins == 880, "pancerz kosztuje 150, a osiągnięcie dopłaca 30 monet (jest %d)" % profile.coins)
+	check(not profile.buy_armor(2), "poziom pancerza ma limit")
+	check(not profile.buy_armor(1), "okręt jednopolowy nie ma pancerza")
+	profile.medals = 2
+	check(not profile.buy_weapon_unlock(Weapons.TORPEDO), "torpeda wymaga 3 medali")
+	profile.medals = 3
+	check(profile.buy_weapon_unlock(Weapons.TORPEDO) and profile.medals == 0 and profile.coins == 480, "odblokowanie torpedy: 400 monet i 3 medale (monety: %d)" % profile.coins)
+	check(profile.is_unlocked(Weapons.TORPEDO) and profile.weapon_charges(Weapons.TORPEDO) == 1, "torpeda startuje z 1 ładunkiem")
+	profile.coins += 1000
+	check(not profile.buy_weapon_unlock(Weapons.TORPEDO), "nie można odblokować dwa razy")
+	check(profile.buy_weapon_charge(Weapons.TORPEDO) and profile.weapon_charges(Weapons.TORPEDO) == 2, "drugi ładunek torpedy")
+	check(not profile.buy_weapon_charge(Weapons.TORPEDO), "ładunki mają limit")
+	check(not profile.buy_weapon_charge(Weapons.SALVO), "nie ulepszysz broni, której nie masz")
+	check(profile.coins >= 0, "monety nigdy nie schodzą poniżej zera")
+
+
+func test_profile_round_trip_through_json() -> void:
+	var profile := PlayerProfile.new()
+	profile.coins = 777
+	profile.medals = 4
+	profile.armor = {2: 1, 3: 2}
+	profile.weapon_level = {Weapons.SALVO: 3}
+	profile.add_stat("wins", 12)
+	profile.achievements = {"wins_1": true, "wins_10": true}
+	profile.day = "2026-12-11"
+	profile.games_today = 3
+	var text := JSON.stringify(profile.to_dict())
+	var copy := PlayerProfile.from_dict(JSON.parse_string(text))
+	check(JSON.stringify(copy.to_dict(), "", true) == JSON.stringify(profile.to_dict(), "", true), "zapis i odczyt profilu zachowują wszystkie dane")
+	check(copy.armor_level(3) == 2 and copy.weapon_charges(Weapons.SALVO) == 3 and copy.stat("wins") == 12, "klucze liczbowe wracają jako liczby")
+
+
+func test_profile_survives_garbage_data() -> void:
+	check(PlayerProfile.from_dict(null).coins == 0, "brak danych daje profil domyślny")
+	check(PlayerProfile.from_dict("śmieci").medals == 0, "tekst zamiast słownika daje profil domyślny")
+	var wild := PlayerProfile.from_dict({"coins": -5, "medals": 99999, "armor": {"3": 99, "x": 1}, "weapons": {"nuke": 3, "salvo": 99}, "achievements": ["nie_ma", "wins_1"], "stats": {"wins": -3}})
+	check(wild.coins == 0, "ujemne monety są przycinane do zera")
+	check(wild.medals == PlayerProfile.MAX_MEDALS, "medale mają górny limit")
+	check(wild.armor_level(3) == 2, "poziom pancerza jest przycinany do limitu")
+	check(wild.weapon_charges("nuke") == 0 and wild.weapon_charges(Weapons.SALVO) == 3, "nieznana broń jest pomijana, ładunki przycinane")
+	check(wild.achievements.size() == 1 and wild.achievements.has("wins_1"), "nieznane osiągnięcia są pomijane")
+	check(wild.stat("wins") == 0, "ujemne statystyki są przycinane do zera")
+
+
+func test_profile_store_saves_and_recovers() -> void:
+	var path := "user://test_profil.json"
+	for suffix in ["", ".bak", ".tmp"]:
+		DirAccess.remove_absolute(path + suffix)
+	check(ProfileStore.load_profile(path).coins == 0, "brak pliku daje profil domyślny")
+	var profile := PlayerProfile.new()
+	profile.coins = 10
+	check(ProfileStore.save_profile(profile, path), "zapis się udaje")
+	profile.coins = 20
+	check(ProfileStore.save_profile(profile, path), "drugi zapis się udaje")
+	check(ProfileStore.load_profile(path).coins == 20, "odczyt zwraca ostatni zapis")
+	var broken := FileAccess.open(path, FileAccess.WRITE)
+	broken.store_string("{to nie jest json")
+	broken.close()
+	check(ProfileStore.load_profile(path).coins == 10, "uszkodzony plik: odczyt z kopii zapasowej")
+	for suffix in ["", ".bak", ".tmp"]:
+		DirAccess.remove_absolute(path + suffix)
+
+
+func test_loadout_from_profile() -> void:
+	var profile := PlayerProfile.new()
+	profile.armor = {2: 1}
+	profile.weapon_level = {Weapons.SALVO: 2}
+	var loadout := profile.make_loadout()
+	check(loadout.armor[2] == 1 and loadout.armor[3] == 0, "wyposażenie zawiera poziomy pancerza")
+	check(loadout.charges.get(Weapons.SALVO, 0) == 2 and not loadout.charges.has(Weapons.TORPEDO), "ładunki tylko odblokowanych broni")
+
+
+func test_catalogs_are_consistent() -> void:
+	var ids := {}
+	var hidden := 0
+	var stat_keys := ["wins", "games", "sunk", "hard_wins", "sniper_wins", "quick_wins", "upgrades_bought", "armor_absorbed", "salvo_big_hits", "torpedo_sinks", "comebacks"]
+	for a in Achievements.CATALOG:
+		check(not ids.has(a["id"]), "id osiągnięcia jest unikalne: %s" % a["id"])
+		ids[a["id"]] = true
+		check(a["stat"] in stat_keys, "osiągnięcie %s używa znanej statystyki" % a["id"])
+		if a["hidden"]:
+			hidden += 1
+	check(hidden >= 2, "co najmniej 2 ukryte osiągnięcia")
+	check(Achievements.total_medals() >= Upgrades.TORPEDO_UNLOCK_MEDALS, "medali z osiągnięć wystarczy na torpedę")
+	for length in [2, 3, 4]:
+		var previous := 0
+		for level in range(1, Upgrades.armor_max(length) + 1):
+			var cost := Upgrades.armor_cost(length, level)
+			check(cost > previous, "cena pancerza rośnie z poziomem (długość %d, poziom %d)" % [length, level])
+			previous = cost
+		check(Upgrades.armor_cost(length, Upgrades.armor_max(length) + 1) == -1, "poziom ponad limit nie ma ceny")
+	check(Upgrades.plates_for(1, 5) == 0 and Upgrades.plates_for(2, 5) == 1 and Upgrades.plates_for(3, 2) == 2, "liczba płyt zgodna z limitami")
+	check(Upgrades.charge_cost(Weapons.SALVO, 2) < Upgrades.charge_cost(Weapons.SALVO, 3), "kolejne ładunki salwy są droższe")

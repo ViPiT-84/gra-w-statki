@@ -48,8 +48,9 @@ func choose_target(board: BoardModel) -> Vector2i:
 
 func report(board: BoardModel, cell: Vector2i, result: BoardModel.ShotResult) -> void:
 	match result:
-		BoardModel.ShotResult.HIT:
-			_current_hits.append(cell)
+		BoardModel.ShotResult.HIT, BoardModel.ShotResult.DAMAGED:
+			if not cell in _current_hits:
+				_current_hits.append(cell)
 			_rebuild_targets(board)
 		BoardModel.ShotResult.SUNK:
 			_current_hits.clear()
@@ -63,7 +64,7 @@ func density_map(board: BoardModel) -> Dictionary:
 	var hits: Array[Vector2i] = []
 	for x in board.size:
 		for y in board.size:
-			if board.cell_state(Vector2i(x, y)) == BoardModel.CellState.HIT:
+			if _is_hit_state(board.cell_state(Vector2i(x, y))):
 				hits.append(Vector2i(x, y))
 	for length in _remaining_lengths(board):
 		for horizontal in [true, false]:
@@ -83,7 +84,7 @@ func density_map(board: BoardModel) -> Dictionary:
 						if not FleetRules.ALLOW_TOUCHING and _touches_foreign_hit(board, c, cells):
 							ok = false
 							break
-						if state == BoardModel.CellState.HIT:
+						if _is_hit_state(state):
 							covered_hits += 1
 					if not ok:
 						continue
@@ -91,7 +92,7 @@ func density_map(board: BoardModel) -> Dictionary:
 						continue
 					var weight := 1 + covered_hits * HIT_WEIGHT
 					for c in cells:
-						if board.cell_state(c) == BoardModel.CellState.UNKNOWN:
+						if board.can_target(c):
 							counts[c] = counts.get(c, 0) + weight
 	return counts
 
@@ -133,6 +134,11 @@ func _rebuild_targets(board: BoardModel) -> void:
 			dirs = [Vector2i.LEFT, Vector2i.RIGHT]
 		else:
 			dirs = [Vector2i.UP, Vector2i.DOWN]
+	# Uszkodzone pola (pancerz wytrzymał) trzeba ostrzelać ponownie. Trafiają na początek
+	# listy, a cele z końca listy są brane pierwsze, więc najpierw sprawdzamy sąsiadów.
+	for hit in _current_hits:
+		if board.cell_state(hit) == BoardModel.CellState.DAMAGED and not hit in _targets:
+			_targets.append(hit)
 	for hit in _current_hits:
 		for d in dirs:
 			var cell: Vector2i = hit + d
@@ -145,7 +151,7 @@ func _touches_foreign_hit(board: BoardModel, cell: Vector2i, placement: Array[Ve
 	for dx in range(-1, 2):
 		for dy in range(-1, 2):
 			var n := cell + Vector2i(dx, dy)
-			if n != cell and board.cell_state(n) == BoardModel.CellState.HIT and not n in placement:
+			if n != cell and _is_hit_state(board.cell_state(n)) and not n in placement:
 				return true
 	return false
 
@@ -160,9 +166,16 @@ func _touches_sunk(board: BoardModel, cell: Vector2i) -> bool:
 	return false
 
 
+func _is_hit_state(state: BoardModel.CellState) -> bool:
+	return state == BoardModel.CellState.HIT or state == BoardModel.CellState.DAMAGED
+
+
 func _is_open(board: BoardModel, cell: Vector2i) -> bool:
-	if not board.in_bounds(cell) or board.cell_state(cell) != BoardModel.CellState.UNKNOWN:
+	if not board.can_target(cell):
 		return false
+	# Pole uszkodzone na pewno należy do żywego okrętu: zawsze warto je dobić.
+	if board.cell_state(cell) == BoardModel.CellState.DAMAGED:
+		return true
 	# Łatwe AI „nie pamięta”, że pola wokół zatopionego statku są na pewno puste,
 	# normalne pamięta to tylko dla części pól (stałe dla danego pola, żeby nie migało).
 	match difficulty:

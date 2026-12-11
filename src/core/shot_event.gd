@@ -10,6 +10,10 @@ var cell: Vector2i
 var result: BoardModel.ShotResult
 var ship: Ship
 var ends_game := false
+## Broń, którą oddano strzał ("basic", "salvo", "torpedo"), i numer salwy.
+## Zdarzenia jednej salwy mają ten sam volley_id (0 = zwykły strzał).
+var weapon := "basic"
+var volley_id := 0
 
 
 func _init(p_shooter: Shooter, p_cell: Vector2i, p_result: BoardModel.ShotResult, p_ship: Ship) -> void:

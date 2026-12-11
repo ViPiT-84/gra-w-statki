@@ -6,8 +6,10 @@ extends RefCounted
 signal shot_resolved(cell: Vector2i, result: ShotResult, ship: Ship)
 signal fleet_destroyed
 
-enum ShotResult { MISS, HIT, SUNK, INVALID }
-enum CellState { UNKNOWN, MISS, HIT, SUNK }
+## DAMAGED (decyzja 010): trafione pole z pancerzem, które wytrzymało. Dopisane na końcu,
+## żeby nie zmieniać numeracji używanej w sieci.
+enum ShotResult { MISS, HIT, SUNK, INVALID, DAMAGED }
+enum CellState { UNKNOWN, MISS, HIT, SUNK, DAMAGED }
 
 var size: int
 var ships: Array[Ship] = []
@@ -55,8 +57,16 @@ func cell_state(cell: Vector2i) -> CellState:
 	return _shots.get(cell, CellState.UNKNOWN)
 
 
+## Pole można ostrzelać, gdy jest nieznane albo uszkodzone (pancerz jeszcze trzyma).
+func can_target(cell: Vector2i) -> bool:
+	if not in_bounds(cell):
+		return false
+	var state := cell_state(cell)
+	return state == CellState.UNKNOWN or state == CellState.DAMAGED
+
+
 func shoot(cell: Vector2i) -> ShotResult:
-	if not in_bounds(cell) or _shots.has(cell):
+	if not can_target(cell):
 		return ShotResult.INVALID
 	var ship := ship_at(cell)
 	if ship == null:
@@ -71,6 +81,10 @@ func shoot(cell: Vector2i) -> ShotResult:
 		if all_sunk():
 			fleet_destroyed.emit()
 		return ShotResult.SUNK
+	if ship.hp_at(cell) > 0:
+		_shots[cell] = CellState.DAMAGED
+		shot_resolved.emit(cell, ShotResult.DAMAGED, ship)
+		return ShotResult.DAMAGED
 	_shots[cell] = CellState.HIT
 	shot_resolved.emit(cell, ShotResult.HIT, ship)
 	return ShotResult.HIT
