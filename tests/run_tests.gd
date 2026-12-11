@@ -224,6 +224,7 @@ func test_game_flow_reaches_battle() -> void:
 	check(game.state == game.State.MENU, "gra startuje w menu")
 	game._new_game()
 	check(game.state == game.State.PLACEMENT, "nowa gra przechodzi do rozstawienia")
+	check(game.weather != null and game.hud.weather_label.text != "", "partia ma pogodę widoczną w górnym pasku")
 	check(game.hud.action_button.disabled, "bitwy nie da się zacząć bez floty")
 	game._randomize_fleet()
 	check(not game.hud.action_button.disabled, "po wylosowaniu floty można zacząć bitwę")
@@ -762,3 +763,61 @@ func test_balance_sim_shopping_buys_cheapest_first() -> void:
 	profile.medals = 10
 	BalanceSim.buy_cheapest(profile)
 	check(BalanceSim.is_complete(profile), "z dużą kasą bot kupuje komplet ulepszeń")
+
+
+# --- Decyzja 014: pogoda i napięcie bitwy ---
+
+
+func test_weather_is_deterministic_for_seed() -> void:
+	var a := Weather.new(7)
+	var b := Weather.new(7)
+	var same := true
+	for i in 40:
+		same = same and a.advance(0.3) == b.advance(0.3)
+	check(same, "ta sama pogoda dla tego samego ziarna")
+
+
+func test_weather_visits_all_kinds_and_tension_brings_storms() -> void:
+	var w := Weather.new(3)
+	var seen := {}
+	for i in 400:
+		seen[w.advance(0.0)] = true
+	check(seen.size() == 4, "bez napięcia pogoda odwiedza wszystkie stany (jest %d)" % seen.size())
+	var calm_storms := 0
+	var tense_storms := 0
+	var c := Weather.new(11)
+	var t := Weather.new(11)
+	for i in 600:
+		if c.advance(0.0) == Weather.Kind.STORM:
+			calm_storms += 1
+		if t.advance(1.0) == Weather.Kind.STORM:
+			tense_storms += 1
+	check(tense_storms > calm_storms * 2, "napięcie co najmniej podwaja sztormy (%d wobec %d)" % [tense_storms, calm_storms])
+	var never_calm := true
+	var full := Weather.new(5, Weather.Kind.STORM)
+	for i in 200:
+		never_calm = never_calm and full.advance(1.0) != Weather.Kind.CALM
+	check(never_calm, "przy pełnym napięciu nie ma ciszy na morzu")
+
+
+func test_battle_tension_grows_with_wrecks_and_few_ships() -> void:
+	check(is_zero_approx(Weather.tension(10, 10)), "początek bitwy bez napięcia")
+	check(Weather.tension(7, 8) < Weather.RED_FROM, "kilka wraków to jeszcze nie czerwony klimat")
+	check(Weather.tension(3, 9) >= 0.3, "mała flota podnosi napięcie")
+	check(is_equal_approx(Weather.tension(1, 4), 1.0), "ostatni okręt to pełne napięcie")
+	check(Weather.tension(4, 4) > Weather.tension(6, 6), "więcej wraków, większe napięcie")
+	check(is_zero_approx(Weather.red_amount(0.2)) and is_equal_approx(Weather.red_amount(1.0), 1.0), "czerwień od progu do pełni")
+
+
+func test_music_follows_the_battle() -> void:
+	check(Weather.music_for(0.1, 10, 10) == Weather.Music.CALM, "spokojna muzyka bez napięcia")
+	check(Weather.music_for(0.9, 2, 6) == Weather.Music.SAD, "smutna, gdy przegrywamy")
+	check(Weather.music_for(0.9, 6, 2) == Weather.Music.THREAT, "groźna w końcówce, gdy wygrywamy lub remis")
+
+
+func test_weather_look_darkens_with_tension() -> void:
+	var calm := Weather.look(Weather.Kind.CALM, 0.0)
+	var tense := Weather.look(Weather.Kind.CALM, 1.0)
+	check(float(tense["dark"]) > float(calm["dark"]) and float(tense["lightning"]) > 0.0, "napięcie dodaje mroku i piorunów")
+	check(is_zero_approx(float(Weather.look(Weather.Kind.STORM, 0.0)["red"])), "sztorm bez napięcia nie jest czerwony")
+	check(float(Weather.look(Weather.Kind.STORM, 0.0)["rain"]) > float(Weather.look(Weather.Kind.RAIN, 0.0)["rain"]), "w sztormie pada mocniej")

@@ -26,7 +26,7 @@ func _run() -> void:
 	await _frames(5)
 	# Ważone działania: większość czasu gra toczy się normalnie, reszta to zakłócenia.
 	var weights := {"fire": 40, "fire_bad": 6, "new": 3, "random": 4, "start": 5, "menu": 4, "resume": 4,
-		"leave": 1, "skip": 6, "settings": 4, "action": 4, "place": 6, "cell_menu": 5, "tag": 4}
+		"leave": 1, "skip": 6, "settings": 4, "action": 4, "place": 6, "cell_menu": 5, "tag": 4, "weather": 4}
 	var bag: Array = []
 	for k in weights:
 		for i in weights[k]:
@@ -85,6 +85,15 @@ func _run() -> void:
 				if game.state == game.State.PLAYER_TURN or game.state == game.State.PLACEMENT:
 					var tag: Array = game._describe_cell(c2)
 					game.hud.show_cell_tag(tag[0], tag[1], Vector2(rng.randf_range(0, 1600), rng.randf_range(0, 900)))
+			"weather":
+				# Pogoda i klimat bitwy (decyzja 014): przełącznik, zmiana pogody, piorun.
+				match rng.randi() % 3:
+					0:
+						game.hud.weather_check.button_pressed = not game.hud.weather_check.button_pressed
+					1:
+						game._update_mood(true)
+					_:
+						game.weather_fx.strike()
 		seen[game.state] = true
 		await _frames(rng.randi_range(1, 12))
 	# Zmiany ustawień z testu nie mogą zostać w prawdziwym zapisie gracza.

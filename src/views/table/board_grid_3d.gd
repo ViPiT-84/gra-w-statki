@@ -446,4 +446,6 @@ func _flat_label(text: String, font: Font, font_size: int) -> Label3D:
 	label.rotation_degrees.x = -90
 	label.shaded = false
 	label.double_sided = false
+	# Opisy leżą na wodzie: przy wysokiej fali (sztorm, decyzja 014) nie mogą znikać pod grzbietami.
+	label.no_depth_test = true
 	return label

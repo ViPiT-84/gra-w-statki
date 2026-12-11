@@ -21,6 +21,12 @@ func set_detail(subdivisions: int) -> void:
 	_plane.subdivide_depth = subdivisions
 
 
+## Wysokość fal (pogoda, decyzja 014): 1 = zwykłe morze, 0,7 cisza, 2,2 sztorm.
+func set_waves(scale: float) -> void:
+	_mat.set_shader_parameter("wave_scale", scale)
+	_far_mat.set_shader_parameter("wave_scale", scale)
+
+
 func _init() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(SIZE, SIZE)

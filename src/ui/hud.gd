@@ -30,6 +30,8 @@ signal rejs_selected(on: bool)
 signal shipyard_requested
 signal weapon_selected(weapon: String)
 signal cell_menu_chosen(id: int)
+signal music_toggled(on: bool)
+signal weather_toggled(on: bool)
 
 const FEED_SHADER := preload("res://assets/shaders/feed_overlay.gdshader")
 const SIDE_WIDTH := 280
@@ -42,6 +44,9 @@ var side_right: Control
 var action_area: Control
 var turn_label: Label
 var turn_number: Label
+var weather_label: Label
+var music_check: CheckButton
+var weather_check: CheckButton
 var mode_label: Label
 var hint_label: Label
 var cursor_label: Label
@@ -236,6 +241,11 @@ func _build_top_bar() -> void:
 	turn_number.theme_type_variation = "Mono"
 	turn_number.add_theme_color_override("font_color", Palette.TEXT_MUTED)
 	row.add_child(turn_number)
+	weather_label = Label.new()
+	weather_label.theme_type_variation = "Mono"
+	weather_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	weather_label.tooltip_text = "Pogoda zmienia się co %d tury. Nie wpływa na celność,\ntylko na morze, niebo i nastrój. Wyłączysz ją w ustawieniach." % Weather.TURNS_PER_CHANGE
+	row.add_child(weather_label)
 
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -825,6 +835,18 @@ func _build_settings_page(page: VBoxContainer) -> void:
 	fullscreen_check.focus_mode = Control.FOCUS_NONE
 	fullscreen_check.toggled.connect(func(on: bool): fullscreen_toggled.emit(on))
 	page.add_child(fullscreen_check)
+	music_check = CheckButton.new()
+	music_check.text = "Muzyka (nastrój bitwy)"
+	music_check.focus_mode = Control.FOCUS_NONE
+	music_check.tooltip_text = "Spokojna na początku, smutna, gdy przegrywasz,\ngroźna w końcówce bitwy."
+	music_check.toggled.connect(func(on: bool): music_toggled.emit(on))
+	page.add_child(music_check)
+	weather_check = CheckButton.new()
+	weather_check.text = "Pogoda dynamiczna"
+	weather_check.focus_mode = Control.FOCUS_NONE
+	weather_check.tooltip_text = "Cisza, wiatr, deszcz i sztorm z piorunami,\na pod koniec bitwy czerwone, mroczne niebo."
+	weather_check.toggled.connect(func(on: bool): weather_toggled.emit(on))
+	page.add_child(weather_check)
 	var tod_row := HBoxContainer.new()
 	tod_row.add_theme_constant_override("separation", 4)
 	var tod_label := Label.new()
@@ -1263,6 +1285,21 @@ func set_turn_number(n: int) -> void:
 	turn_number.text = "TURA %02d" % n if n > 0 else ""
 
 
+## Pogoda w górnym pasku: nazwa w kolorze nastroju, krótki „podskok” przy zmianie.
+func set_weather(text: String, color: Color) -> void:
+	if weather_label.text == text.to_upper():
+		weather_label.add_theme_color_override("font_color", color)
+		return
+	weather_label.text = text.to_upper()
+	weather_label.add_theme_color_override("font_color", color)
+	if text == "" or not is_inside_tree():
+		return
+	weather_label.pivot_offset = weather_label.size * 0.5
+	var tw := create_tween()
+	tw.tween_property(weather_label, "scale", Vector2(1.18, 1.18), 0.12)
+	tw.tween_property(weather_label, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK)
+
+
 func set_hint(text: String) -> void:
 	hint_label.text = text
 	hint_label.self_modulate.a = 1.0 if text != "" else 0.0
@@ -1418,6 +1455,8 @@ func apply_settings(settings: GameSettings) -> void:
 	fullscreen_check.set_pressed_no_signal(settings.fullscreen)
 	exclude_check.set_pressed_no_signal(settings.auto_exclude)
 	sound_button.set_pressed_no_signal(settings.sound_on)
+	music_check.set_pressed_no_signal(settings.music_on)
+	weather_check.set_pressed_no_signal(settings.weather_on)
 	for sp in speed_buttons:
 		(speed_buttons[sp] as Button).set_pressed_no_signal(is_equal_approx(sp, settings.anim_speed))
 	for m in camera_buttons:

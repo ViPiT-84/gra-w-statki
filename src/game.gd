@@ -43,6 +43,10 @@ var _weapon: String = Weapons.BASIC
 var _torpedo_horizontal := true
 var _rewarded := false
 var _reward: Reward
+var weather: Weather
+var weather_fx: WeatherFx
+var music: MusicPlayer
+var _own_sunk := 0  # zatopione okręty własne (stan pokazany)
 
 
 func _ready() -> void:
@@ -63,6 +67,15 @@ func _ready() -> void:
 
 	sound = Sound.new()
 	add_child(sound)
+	music = MusicPlayer.new()
+	add_child(music)
+	weather_fx = WeatherFx.new()
+	weather_fx.sky_mat = sky_mat
+	weather_fx.sun = sun
+	weather_fx.env = world_env.environment
+	weather_fx.ocean = ocean
+	weather_fx.sound = sound
+	add_child(weather_fx)
 	director = AttackDirector.new()
 	director.sound = sound
 	director.rig = rig
@@ -116,9 +129,20 @@ func _ready() -> void:
 	hud.sound_toggled.connect(func(on: bool):
 		sound.enabled = on
 		settings.sound_on = on
+		music.enabled = on and settings.music_on
+		settings.save())
+	hud.music_toggled.connect(func(on: bool):
+		settings.music_on = on
+		music.enabled = on and settings.sound_on
+		settings.save())
+	hud.weather_toggled.connect(func(on: bool):
+		settings.weather_on = on
+		weather_fx.enabled = on
+		_update_mood(false)
 		settings.save())
 	hud.volume_changed.connect(func(v: float):
 		sound.volume = v
+		music.volume = v
 		settings.volume = v
 		settings.save())
 	hud.fullscreen_toggled.connect(func(on: bool):
@@ -151,6 +175,9 @@ func _ready() -> void:
 	hud.refresh_wallet(profile)
 	sound.volume = settings.volume
 	sound.enabled = settings.sound_on
+	music.volume = settings.volume
+	music.enabled = settings.sound_on and settings.music_on
+	weather_fx.enabled = settings.weather_on
 	auto_exclude = settings.auto_exclude
 	director.speed = settings.anim_speed
 	director.camera_mode = settings.camera_mode as AttackDirector.CameraMode
@@ -206,6 +233,9 @@ func apply_time_of_day(mode: int) -> void:
 		var c: Color = t[key]
 		var uniform_name: String = key + "_color" if key in ["zenith", "horizon", "below"] else key
 		sky_mat.set_shader_parameter(uniform_name, Vector3(c.r, c.g, c.b))
+	# Pogoda przyciemnia i barwi tę bazę (decyzja 014).
+	if weather_fx:
+		weather_fx.set_base(t)
 
 
 func _build_world() -> void:
@@ -275,6 +305,10 @@ func _prepare_session() -> void:
 	_enemy_sunk = []
 	_verdict = {}
 	_excluded = {}
+	_own_sunk = 0
+	# Każda partia ma własny łańcuch pogody; zaczyna od ciszy albo lekkiego wiatru.
+	weather = Weather.new(randi(), Weather.Kind.CALM if randf() < 0.6 else Weather.Kind.BREEZE)
+	_update_mood(false)
 	ocean.clear_ripples()
 	player_grid.setup(session.player_board, true, "FLOTA WŁASNA")
 	enemy_grid.setup(session.enemy_board, false, "WODY WROGA")
@@ -529,10 +563,33 @@ func _count_turn(shooter: int) -> void:
 	if shooter != _last_shooter and shooter == opener:
 		_turn += 1
 		hud.set_turn_number(_turn)
+		if _turn > 1 and (_turn - 1) % Weather.TURNS_PER_CHANGE == 0:
+			_update_mood(true)
 	if _turn == 0:
 		_turn = 1
 		hud.set_turn_number(_turn)
 	_last_shooter = shooter
+
+
+## Klimat bitwy (decyzja 014): napięcie z wraków i najmniejszej floty (stan pokazany),
+## co kilka tur nowa pogoda, czerwone niebo i muzyka do sytuacji.
+func _update_mood(change_weather: bool) -> void:
+	if weather == null or session == null:
+		return
+	var fleet := FleetRules.CLASSIC_FLEET.size()
+	var own := fleet - _own_sunk
+	var enemy := fleet - _enemy_sunk.size()
+	var t := Weather.tension(own, enemy, fleet)
+	if change_weather:
+		weather.advance(t)
+	weather_fx.set_weather(weather.kind, t)
+	music.mood = Weather.music_for(t, own, enemy)
+	if not settings or settings.weather_on:
+		var red := Weather.red_amount(t)
+		var color := Palette.TEXT_MUTED.lerp(Palette.INVALID, 0.4 + red * 0.6) if red > 0.0 else (Palette.ACCENT if weather.kind == Weather.Kind.STORM else Palette.TEXT_MUTED)
+		hud.set_weather(Weather.NAMES[weather.kind], color)
+	else:
+		hud.set_weather("", Palette.TEXT_MUTED)
 
 
 func _remaining_fleet() -> Array:
@@ -653,7 +710,11 @@ func _on_event_presented(event: ShotEvent) -> void:
 			var idx := session.player_board.ships.find(event.ship)
 			if idx >= 0:
 				_own_hits[idx] = _own_hits.get(idx, 0) + 1
+			if event.result == BoardModel.ShotResult.SUNK:
+				_own_sunk += 1
 		_refresh_cards()
+		if event.result == BoardModel.ShotResult.SUNK:
+			_update_mood(false)
 	match event.result:
 		BoardModel.ShotResult.MISS:
 			hud.flash_toast(("Pudło · %s" if mine else "Wróg spudłował · %s") % cell, Palette.MISS)
