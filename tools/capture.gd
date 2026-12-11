@@ -1,0 +1,77 @@
+extends SceneTree
+## Narzędzie do zrzutów ekranu (wymaga ekranu, np. xvfb-run). Uruchomienie:
+##   godot --script res://tools/capture.gd -- <katalog_wyjściowy>
+
+var out_dir := "user://shots"
+
+
+func _init() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0:
+		out_dir = args[0]
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	_run.call_deferred()
+
+
+func _shot(name: String, frames := 20) -> void:
+	for i in frames:
+		await process_frame
+	var img := root.get_viewport().get_texture().get_image()
+	img.save_png(out_dir.path_join(name + ".png"))
+	print("zapisano ", name)
+
+
+func _run() -> void:
+	var game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	await _shot("01_menu", 40)
+	game._new_game()
+	game._cursor = Vector2i(2, 3)
+	game._refresh_cursor()
+	await _shot("02_rozstawienie")
+	game._randomize_fleet()
+	game._start_battle()
+	game._cursor = Vector2i(5, 5)
+	game._refresh_cursor()
+	await _shot("03_bitwa_diorama")
+	game._set_view(CameraRig.View.MAP)
+	await _shot("04_bitwa_mapa", 50)
+	game._set_view(CameraRig.View.DIORAMA)
+	await _shot("x", 40)
+	# Strzał w pole ze statkiem, żeby pokazać trafienie.
+	var ship: Ship = game.session.enemy_board.ships[0]
+	game._cursor = ship.cells()[0]
+	game._fire_at_cursor()
+	await _shot("05_sekwencja_start", 2)
+	await _shot("06_sekwencja_lot", 4)
+	await _shot("06b_sekwencja_trafienie", 4)
+	await _shot("06c_sekwencja_ogien", 4)
+	while game.state == game.State.ANIMATING:
+		await process_frame
+	await _shot("07_po_trafieniu", 30)
+	# Dobij statek, żeby zobaczyć zatopienie.
+	for cell in ship.cells().slice(1):
+		if game.state != game.State.PLAYER_TURN:
+			break
+		game._cursor = cell
+		game._fire_at_cursor()
+		while game.state == game.State.ANIMATING:
+			await process_frame
+	if ship.length > 1:
+		pass
+	# Pudło: znajdź puste pole.
+	for x in 10:
+		var c := Vector2i(x, 9)
+		if game.session.enemy_board.ship_at(c) == null and game.session.enemy_board.cell_state(c) == BoardModel.CellState.UNKNOWN:
+			game._cursor = c
+			game._fire_at_cursor()
+			await _shot("08_pudlo_lot", 6)
+			await _shot("08b_pudlo_plusk", 4)
+			break
+	game.director.skip_all()
+	while game.state == game.State.ANIMATING:
+		await process_frame
+	await _shot("09_po_turze_wroga", 30)
+	game._set_view(CameraRig.View.MAP)
+	await _shot("10_mapa_po_turze", 50)
+	quit()

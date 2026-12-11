@@ -10,8 +10,7 @@
 
 ## Etapy
 
-1. Szkielet projektu i logika gry z testami (gotowe w pierwszym commicie).
-2. Style guide interfejsu i makiety ekranów.
-3. Widoki 2D i izometryczny z przełączaniem.
-4. Sekwencja strzału 3D: pudło, trafienie, zatopienie.
-5. Recenzja i dopracowanie całości.
+1. Szkielet projektu i logika gry z testami. **Gotowe.**
+2. M1, pionowy wycinek: stół 3D, mapa/diorama, kamera dowódcy, rozstawienie, HUD. **Gotowe** (decyzja 001).
+3. M2, kolejka z głosowania: zapis i powtórki (seed + log strzałów), pełna klawiatura w menu, GdUnit4, proceduralna woda, dźwięk.
+4. M3: stabilizacja, ustawienia jakości, eksport na Windows/Linux/macOS.

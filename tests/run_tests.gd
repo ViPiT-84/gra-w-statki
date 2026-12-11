@@ -7,7 +7,11 @@ var _failures := 0
 var _count := 0
 
 
-func _init() -> void:
+func _initialize() -> void:
+	_run_all.call_deferred()
+
+
+func _run_all() -> void:
 	for method in get_method_list():
 		var name: String = method.name
 		if name.begins_with("test_"):
@@ -74,3 +78,69 @@ func test_ai_finishes_game_without_repeats() -> void:
 			ai.report(board, target, result)
 			shots += 1
 		check(board.all_sunk(), "AI kończy grę w 100 strzałach, seed %d" % seed_value)
+
+
+func test_session_is_deterministic_for_seed() -> void:
+	var a := GameSession.new(1234)
+	var b := GameSession.new(1234)
+	for i in a.enemy_board.ships.size():
+		check(a.enemy_board.ships[i].cells() == b.enemy_board.ships[i].cells(), "ta sama flota wroga dla tego samego ziarna")
+
+
+func test_session_miss_triggers_enemy_reply() -> void:
+	var session := GameSession.new(7)
+	session.randomize_player_fleet()
+	var empty := Vector2i(-1, -1)
+	for x in 10:
+		for y in 10:
+			if empty.x < 0 and session.enemy_board.ship_at(Vector2i(x, y)) == null:
+				empty = Vector2i(x, y)
+	var events := session.player_shoot(empty)
+	check(events.size() >= 2, "po pudle gracza strzela przeciwnik")
+	check(events[0].shooter == ShotEvent.Shooter.PLAYER and events[0].result == BoardModel.ShotResult.MISS, "pierwsze zdarzenie to pudło gracza")
+	check(events[-1].result == BoardModel.ShotResult.MISS or events[-1].ends_game, "tura wroga kończy się pudłem albo końcem gry")
+	check(session.player_shoot(empty).is_empty(), "drugi strzał w to samo pole jest odrzucany")
+
+
+func test_session_hit_keeps_player_turn() -> void:
+	var session := GameSession.new(7)
+	session.randomize_player_fleet()
+	var events := session.player_shoot(session.enemy_board.ships[0].cells()[0])
+	check(events.size() == 1, "po trafieniu gracz strzela dalej")
+
+
+func test_full_game_ends() -> void:
+	var session := GameSession.new(99)
+	session.randomize_player_fleet()
+	var guard := 0
+	while not session.is_over() and guard < 100:
+		session.player_shoot(Vector2i(guard % 10, guard / 10))
+		guard += 1
+	check(session.is_over(), "partia kończy się najpóźniej po ostrzelaniu całej planszy")
+
+
+func test_picking_round_trip_all_cells() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1600, 900)
+	root.add_child(vp)
+	var rig := CameraRig.new()
+	vp.add_child(rig)
+	var grid := BoardGrid3D.new()
+	grid.position.x = 6.6
+	vp.add_child(grid)
+	grid.setup(BoardModel.new(), false, "TEST")
+	for view in [CameraRig.View.MAP, CameraRig.View.DIORAMA]:
+		rig.set_view(view, false)
+		var errors := 0
+		for x in 10:
+			for y in 10:
+				var cell := Vector2i(x, y)
+				if rig.strategic == null:
+					check(false, "kamera nie została utworzona")
+					return
+				var screen := rig.strategic.unproject_position(grid.cell_center(cell))
+				var hit = rig.pick_table_point(screen)
+				if hit == null or grid.world_to_cell(hit) != cell:
+					errors += 1
+		check(errors == 0, "wybór pola myszą trafia we właściwe pole (widok %d, błędów: %d)" % [view, errors])
+	vp.queue_free()
