@@ -68,7 +68,7 @@ Te same testy i test gry sieciowej uruchamia GitHub Actions przy każdym pull re
 
 1. Podnieś `config/version` w `project.godot` i wersje w `export_presets.cfg`.
 2. Dopisz notatki w `docs/wydania/vX.Y.Z.md`.
-3. Wypchnij tag `vX.Y.Z`. Workflow zbuduje paczki i opublikuje wydanie.
+3. Wypchnij tag `vX.Y.Z` albo uruchom ręcznie workflow „Testy i wydanie” (Actions → Run workflow) z polem `wydanie` = `vX.Y.Z`. Workflow zbuduje paczki, utworzy tag i opublikuje wydanie.
 
 ## Struktura
 

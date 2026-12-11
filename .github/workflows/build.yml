@@ -6,6 +6,11 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      wydanie:
+        description: "Tag wydania do utworzenia, np. v0.1.0 (puste = tylko próbne paczki)"
+        required: false
+        default: ""
 
 env:
   GODOT_VERSION: "4.7.2"
@@ -56,13 +61,15 @@ jobs:
 
       - name: Eksport Windows, Linux, macOS
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        env:
+          WYDANIE: ${{ inputs.wydanie }}
         run: |
           mkdir -p build/windows build/linux build/macos dist
           ./godot --headless --export-release "Windows" build/windows/Statki.exe
           ./godot --headless --export-release "Linux" build/linux/statki.x86_64
           ./godot --headless --export-release "macOS" build/macos/Statki.zip
           ver="${GITHUB_REF_NAME}"
-          [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && ver="dev"
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then ver="${WYDANIE:-dev}"; fi
           cp docs/wydania/CZYTAJ.txt assets/fonts/OFL-*.txt build/windows/
           cp docs/wydania/CZYTAJ.txt assets/fonts/OFL-*.txt build/linux/
           (cd build/windows && zip -q -r "../../dist/Statki-${ver}-windows-x86_64.zip" .)
@@ -77,10 +84,14 @@ jobs:
           name: statki-paczki
           path: dist/*
 
+      # Wydanie z tagu wypchniętego ręcznie albo z uruchomienia ręcznego z polem „wydanie”
+      # (wtedy akcja sama tworzy tag na bieżącym commicie).
       - name: Wydanie na GitHubie
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.wydanie != ''
         uses: softprops/action-gh-release@v2
         with:
-          name: "Gra w statki ${{ github.ref_name }}"
-          body_path: docs/wydania/${{ github.ref_name }}.md
+          tag_name: ${{ inputs.wydanie != '' && inputs.wydanie || github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          name: "Gra w statki ${{ inputs.wydanie != '' && inputs.wydanie || github.ref_name }}"
+          body_path: docs/wydania/${{ inputs.wydanie != '' && inputs.wydanie || github.ref_name }}.md
           files: dist/*
