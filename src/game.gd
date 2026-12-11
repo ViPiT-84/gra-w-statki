@@ -450,12 +450,11 @@ func _enter(new_state: State) -> void:
 			if not online:
 				enemy_grid.reveal_all(Palette.HOLO)
 			hud.set_action("KONIEC BITWY", false)
-			var acc := 0.0 if session.player_shots == 0 else 100.0 * session.player_hits / session.player_shots
 			var opponent := "Przeciwnik: gracz sieciowy" if online else "Poziom: %s" % DIFFICULTY_NAMES[session.ai.difficulty]
 			_grant_rewards()
 			hud.set_end_reward(_reward_text())
 			hud.set_end_note("Sprawdzam flotę przeciwnika…" if online and _verdict.is_empty() else "", Palette.TEXT_MUTED)
-			hud.show_end(session.player_won(), "Tury  %d\nStrzały  %d\nTrafienia  %d\nCelność  %d%%\n%s" % [_turn, session.player_shots, session.player_hits, roundi(acc), opponent])
+			hud.show_end(session.player_won(), "Tury  %d\n%s\nCelność  %d%%\n%s" % [_turn, _shots_text(), session.accuracy_percent(), opponent])
 			_show_verdict()
 			if online and _verdict.is_empty():
 				# Przeciwnik, który nie ujawni floty w 10 s, nie dostaje potwierdzenia wyniku.
@@ -476,12 +475,22 @@ func _grant_rewards() -> void:
 	hud.refresh_wallet(profile)
 
 
+## Strzały na ekranie końca. Gdy były salwy lub torpedy, pokazujemy też pola,
+## bo celność liczy się po polach.
+func _shots_text() -> String:
+	if session.cells_fired == session.player_shots:
+		return "Strzały  %d\nTrafienia  %d" % [session.player_shots, session.cells_hit]
+	return "Strzały  %d (pól: %d)\nTrafione pola  %d" % [session.player_shots, session.cells_fired, session.cells_hit]
+
+
 func _reward_text() -> String:
 	if _reward == null:
 		return ""
 	var text := "Nagroda  +%d monet" % _reward.coins
 	if _reward.factor < 1.0:
 		text += "  (limit dzienny: 25%)"
+	if _reward.first_win_bonus > 0:
+		text += "\nPierwsza wygrana dnia  +%d monet" % _reward.first_win_bonus
 	if _reward.achievement_coins > 0 or _reward.medals > 0:
 		text += "\nOsiągnięcia  +%d monet, +%d medali" % [_reward.achievement_coins, _reward.medals]
 	for id in _reward.achievements:
@@ -645,7 +654,7 @@ func _on_event_presented(event: ShotEvent) -> void:
 		BoardModel.ShotResult.HIT:
 			hud.flash_toast(("Trafiony · %s" if mine else "Wróg trafił · %s") % cell, Palette.HIT)
 		BoardModel.ShotResult.DAMAGED:
-			hud.flash_toast(("Pancerz wytrzymał · %s" if mine else "Twój pancerz wytrzymał · %s") % cell, Palette.HIT)
+			hud.flash_toast(("Pancerz wytrzymał · %s" if mine else "Twój pancerz wytrzymał · %s") % cell, Palette.ARMOR)
 		BoardModel.ShotResult.SUNK:
 			var cls: String = ShipMeshFactory.CLASS_NAMES.get(event.ship.length if event.ship else 1, "Okręt")
 			var board: BoardModel = session.enemy_board if mine else session.player_board

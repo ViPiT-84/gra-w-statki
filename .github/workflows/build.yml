@@ -63,6 +63,12 @@ jobs:
           grep -q "WERYFIKACJA: OK" host.log
           grep -q "WERYFIKACJA: OK" client.log
 
+      - name: Symulacja balansu Rejsu (decyzja 011)
+        run: |
+          timeout 900 ./godot --headless --script res://tools/balance_sim.gd -- 60 2>&1 | tee balance.log
+          grep -q "BALANS: OK" balance.log
+          ! grep -q "SCRIPT ERROR" balance.log
+
       - name: Pobierz szablony eksportu
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         run: |

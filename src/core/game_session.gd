@@ -12,14 +12,20 @@ var rng := RandomNumberGenerator.new()
 var player_board := BoardModel.new()
 var enemy_board := BoardModel.new()
 var ai: AiOpponent
+## Akcje strzału gracza (salwa i torpeda to jedna akcja) i akcje z co najmniej jednym trafieniem.
 var player_shots := 0
 var player_hits := 0
+## Ostrzelane pola i pola trafione (pancerz też się liczy): z nich liczona jest celność.
+var cells_fired := 0
+var cells_hit := 0
 ## Gra sieciowa: flota przeciwnika jest nieznana, a plansza wroga to tylko „cień” wyników.
 var remote := false
 var mode: Mode = Mode.CLASSIC
 var loadout: Loadout = Loadout.classic()
 ## Pozostałe ładunki broni specjalnych w tej bitwie (id broni -> liczba).
 var charges: Dictionary = {}
+## Ładunki przeciwnika (tylko Rejs, zależne od poziomu trudności).
+var enemy_charges: Dictionary = {}
 ## Liczniki z partii do osiągnięć.
 var stats: Dictionary = {"salvo_big_hits": 0, "torpedo_sinks": 0, "armor_absorbed": 0}
 var _over := false
@@ -50,6 +56,7 @@ func start_rejs(p_loadout: Loadout) -> void:
 	mode = Mode.REJS
 	loadout = p_loadout
 	charges = p_loadout.charges.duplicate()
+	enemy_charges = Upgrades.enemy_weapons(ai.difficulty)
 	_apply_armor(enemy_board, Upgrades.enemy_armor(ai.difficulty))
 
 
@@ -99,9 +106,7 @@ func resolve_incoming(cell: Vector2i) -> ShotEvent:
 ## Gra sieciowa: wynik naszego strzału przyszedł od przeciwnika.
 func apply_outgoing(cell: Vector2i, result: BoardModel.ShotResult, ship_cells: Array) -> ShotEvent:
 	var ship := enemy_board.record_result(cell, result, ship_cells)
-	player_shots += 1
-	if result != BoardModel.ShotResult.MISS:
-		player_hits += 1
+	_count_shot(result != BoardModel.ShotResult.MISS)
 	var event := ShotEvent.new(ShotEvent.Shooter.PLAYER, cell, result, ship)
 	if player_won():
 		_over = true
@@ -116,9 +121,7 @@ func player_shoot(cell: Vector2i) -> Array[ShotEvent]:
 	if _over or not enemy_board.can_target(cell):
 		return events
 	var result := enemy_board.shoot(cell)
-	player_shots += 1
-	if result != BoardModel.ShotResult.MISS:
-		player_hits += 1
+	_count_shot(result != BoardModel.ShotResult.MISS)
 	var event := ShotEvent.new(ShotEvent.Shooter.PLAYER, cell, result, enemy_board.ship_at(cell))
 	events.append(event)
 	if enemy_board.all_sunk():
@@ -154,8 +157,10 @@ func player_fire(weapon: String, cell: Vector2i, horizontal: bool = true) -> Arr
 		event.weapon = weapon
 		event.volley_id = _volley_counter
 		events.append(event)
+		cells_fired += 1
 		if result != BoardModel.ShotResult.MISS:
 			non_miss += 1
+			cells_hit += 1
 		if result == BoardModel.ShotResult.SUNK and weapon == Weapons.TORPEDO:
 			stats["torpedo_sinks"] = int(stats["torpedo_sinks"]) + 1
 		if enemy_board.all_sunk():
@@ -182,6 +187,8 @@ func make_summary() -> MatchSummary:
 	summary.won = player_won()
 	summary.shots = player_shots
 	summary.hits = player_hits
+	summary.cells_fired = cells_fired
+	summary.cells_hit = cells_hit
 	summary.sunk = enemy_board.sunk_count()
 	summary.own_lost = player_board.sunk_count()
 	summary.difficulty = ai.difficulty
@@ -190,10 +197,56 @@ func make_summary() -> MatchSummary:
 	return summary
 
 
+## Przeciwnik strzela salwą, gdy ma ładunek, nikogo nie dobija i salwa obejmie co najmniej 4 nowe pola.
+func _enemy_wants_salvo(target: Vector2i) -> bool:
+	if mode != Mode.REJS or int(enemy_charges.get(Weapons.SALVO, 0)) <= 0:
+		return false
+	if player_board.has_unfinished_hits():
+		return false
+	return Weapons.targets(Weapons.SALVO, target, true, player_board).size() >= 4
+
+
+## Salwa przeciwnika: jak salwa gracza, każde pole ma jawny wynik i salwa kończy turę.
+func _enemy_salvo(target: Vector2i) -> Array[ShotEvent]:
+	var events: Array[ShotEvent] = []
+	enemy_charges[Weapons.SALVO] = int(enemy_charges[Weapons.SALVO]) - 1
+	_volley_counter += 1
+	for cell in Weapons.targets(Weapons.SALVO, target, true, player_board):
+		var result := player_board.shoot(cell)
+		ai.report(player_board, cell, result)
+		if result == BoardModel.ShotResult.DAMAGED:
+			stats["armor_absorbed"] = int(stats["armor_absorbed"]) + 1
+		var event := ShotEvent.new(ShotEvent.Shooter.ENEMY, cell, result, player_board.ship_at(cell))
+		event.weapon = Weapons.SALVO
+		event.volley_id = _volley_counter
+		events.append(event)
+		if player_board.all_sunk():
+			_over = true
+			event.ends_game = true
+			break
+	return events
+
+
+## Zwykły strzał w jedno pole: jedna akcja i jedno pole.
+func _count_shot(hit: bool) -> void:
+	player_shots += 1
+	cells_fired += 1
+	if hit:
+		player_hits += 1
+		cells_hit += 1
+
+
+## Celność gracza w procentach pól (salwa na 5 pól z jednym trafieniem to 20%, nie 100%).
+func accuracy_percent() -> int:
+	return 0 if cells_fired == 0 else roundi(100.0 * cells_hit / cells_fired)
+
+
 func _enemy_turn() -> Array[ShotEvent]:
 	var events: Array[ShotEvent] = []
 	while true:
 		var target := ai.choose_target(player_board)
+		if _enemy_wants_salvo(target):
+			return _enemy_salvo(target)
 		var result := player_board.shoot(target)
 		ai.report(player_board, target, result)
 		if result == BoardModel.ShotResult.DAMAGED:

@@ -16,6 +16,7 @@ var armor: Dictionary = {}  # długość okrętu (int) -> poziom pancerza (int)
 var weapon_level: Dictionary = {}  # id broni (String) -> poziom (0 = zablokowana, >=1 = liczba ładunków)
 var day := ""  # data ostatniej nagrodzonej partii (RRRR-MM-DD)
 var games_today := 0
+var last_win_day := ""  # dzień ostatniej premii „pierwsza wygrana dnia” (RRRR-MM-DD)
 ## Nowo zdobyte osiągnięcia po ostatnim zakupie (nie jest zapisywane).
 var last_unlocked: Array[String] = []
 
@@ -113,6 +114,7 @@ func to_dict() -> Dictionary:
 		"weapons": weapon_level.duplicate(),
 		"day": day,
 		"games_today": games_today,
+		"last_win_day": last_win_day,
 	}
 
 
@@ -147,4 +149,5 @@ static func from_dict(data: Variant) -> PlayerProfile:
 				profile.weapon_level[weapon] = clampi(int(raw_weapons[key]), 0, Upgrades.charge_max(weapon))
 	profile.day = str(d.get("day", ""))
 	profile.games_today = clampi(int(d.get("games_today", 0)), 0, MAX_STAT)
+	profile.last_win_day = str(d.get("last_win_day", ""))
 	return profile

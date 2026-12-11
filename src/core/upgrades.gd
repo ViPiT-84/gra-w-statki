@@ -10,6 +10,8 @@ const SALVO_CHARGE_COSTS: Array[int] = [400, 800]  # poziom 2 i 3 (liczba ładun
 const TORPEDO_UNLOCK_COINS := 400
 const TORPEDO_UNLOCK_MEDALS := 3
 const TORPEDO_CHARGE_COSTS: Array[int] = [500]  # poziom 2
+const ENEMY_SALVOS_NORMAL := 1
+const ENEMY_SALVOS_HARD := 3
 
 
 static func armor_max(length: int) -> int:
@@ -71,4 +73,15 @@ static func enemy_armor(difficulty: int) -> Dictionary:
 			return {2: 1}
 		AiOpponent.Difficulty.HARD:
 			return {2: 1, 3: 2, 4: 2}
+	return {}
+
+
+## Salwy przeciwnika w Rejsie (decyzja 011): symulacja pokazała, że bronie gracza
+## przeważają, więc wróg na wyższych poziomach też ma salwy krzyżowe.
+static func enemy_weapons(difficulty: int) -> Dictionary:
+	match difficulty:
+		AiOpponent.Difficulty.NORMAL:
+			return {Weapons.SALVO: ENEMY_SALVOS_NORMAL}
+		AiOpponent.Difficulty.HARD:
+			return {Weapons.SALVO: ENEMY_SALVOS_HARD}
 	return {}

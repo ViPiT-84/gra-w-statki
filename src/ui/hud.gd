@@ -1092,7 +1092,7 @@ func clear_log() -> void:
 
 func add_log(turn: int, mine: bool, cell: String, result: BoardModel.ShotResult) -> void:
 	var texts := {BoardModel.ShotResult.MISS: "PUDŁO", BoardModel.ShotResult.HIT: "TRAFIONY", BoardModel.ShotResult.SUNK: "ZATOPIONY", BoardModel.ShotResult.DAMAGED: "PANCERZ"}
-	var colors := {BoardModel.ShotResult.MISS: Palette.MISS, BoardModel.ShotResult.HIT: Palette.HIT, BoardModel.ShotResult.SUNK: Palette.SUNK, BoardModel.ShotResult.DAMAGED: Palette.HIT}
+	var colors := {BoardModel.ShotResult.MISS: Palette.MISS, BoardModel.ShotResult.HIT: Palette.HIT, BoardModel.ShotResult.SUNK: Palette.SUNK, BoardModel.ShotResult.DAMAGED: Palette.ARMOR}
 	var row := _log_row("%02d" % turn, "MY" if mine else "WRÓG", cell, texts[result], colors[result])
 	log_list.add_child(row)
 	log_list.move_child(row, 0)
@@ -1134,7 +1134,7 @@ func set_rejs_mode(on: bool) -> void:
 
 
 func _describe_mode(rejs: bool) -> void:
-	mode_note.text = "Rejs: pancerz i bronie specjalne z Twojej Stoczni, wróg też ma pancerz. Zakupy w Stoczni." if rejs else "Klasyczne zasady, bez ulepszeń. Monety dostajesz za każdą partię."
+	mode_note.text = "Rejs: pancerz i bronie specjalne z Twojej Stoczni. Wróg ma pancerz, a na wyższych poziomach także salwy. Zakupy w Stoczni." if rejs else "Klasyczne zasady, bez ulepszeń. Monety dostajesz za każdą partię."
 
 
 func set_end_note(text: String, color: Color) -> void:

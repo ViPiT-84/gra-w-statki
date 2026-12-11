@@ -93,7 +93,7 @@ func _rebuild() -> void:
 		child.queue_free()
 	_wallet.text = "Monety  %d      Medale  %d" % [profile.coins, profile.medals]
 	_section("Pancerz okrętów")
-	_body.add_child(_muted("Płyty pancerza dodają jeden punkt życia losowemu polu okrętu. Okręt tonie, gdy wszystkie pola mają 0. Wróg też ma pancerz, rosnący z poziomem trudności."))
+	_body.add_child(_muted("Płyty pancerza dodają jeden punkt życia losowemu polu okrętu. Okręt tonie, gdy wszystkie pola mają 0. Wróg też ma pancerz, rosnący z poziomem trudności, a od poziomu normalnego także salwy krzyżowe."))
 	for length in [4, 3, 2]:
 		_armor_row(length)
 	_body.add_child(_muted("Okręt podwodny (1 pole) nie dostaje pancerza."))

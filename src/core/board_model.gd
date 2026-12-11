@@ -132,6 +132,14 @@ func all_sunk() -> bool:
 	return true
 
 
+## Czy na planszy jest trafiony, ale niezatopiony okręt (strzelający go dobija).
+func has_unfinished_hits() -> bool:
+	for state in _shots.values():
+		if state == CellState.HIT or state == CellState.DAMAGED:
+			return true
+	return false
+
+
 ## Pola wokół okrętu (także po skosie), na których z zasady nie może stać inny okręt.
 func neighbours_of(ship: Ship) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []

@@ -52,12 +52,14 @@ Przez internet gospodarz musi przekierować port UDP 24680 na routerze. Test dw�
 - **Zakładka „Widok” w menu**: kamera dowódcy (każdy strzał / tylko trafienia / wyłączona), tempo animacji, włączanie i wyłączanie paneli. Klawisz Tab chowa panele w bitwie.
 - **Skalowanie interfejsu usunięte.**
 
-## Nowe w 0.8.0 (decyzja 010, w przygotowaniu)
+## Nowe w 0.8.0 (decyzje 010 i 011)
 
 - Tryb **Rejs (ulepszenia)** przeciwko komputerowi: za każdą partię dostajesz monety, a za osiągnięcia medale.
 - **Stocznia** (przycisk w menu): pancerz okrętów (płyty +1 pole życia), salwa krzyżowa i torpeda (linia do 5 pól), ładunki na bitwę.
 - 14 osiągnięć (3 ukryte). Profil zapisuje się w `user://profil.json` (kopia `.bak`).
 - Klawisze w bitwie: Q działo, E salwa, F torpeda, R obrót torpedy. Gra sieciowa pozostaje klasyczna.
+- **Pierwsza wygrana dnia**: +75 monet raz dziennie. W Rejsie wróg na poziomie normalnym i trudnym ma też salwy.
+- Balans sprawdza `tools/balance_sim.gd` (także w CI): mocny gracz z kompletem ulepszeń wygrywa z trudnym w ok. 60% partii.
 
 ## Nowe w 0.7.0 (decyzja 009)
 

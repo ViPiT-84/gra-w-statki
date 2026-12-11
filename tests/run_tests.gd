@@ -648,3 +648,117 @@ func test_catalogs_are_consistent() -> void:
 		check(Upgrades.armor_cost(length, Upgrades.armor_max(length) + 1) == -1, "poziom ponad limit nie ma ceny")
 	check(Upgrades.plates_for(1, 5) == 0 and Upgrades.plates_for(2, 5) == 1 and Upgrades.plates_for(3, 2) == 2, "liczba płyt zgodna z limitami")
 	check(Upgrades.charge_cost(Weapons.SALVO, 2) < Upgrades.charge_cost(Weapons.SALVO, 3), "kolejne ładunki salwy są droższe")
+
+
+# --- Decyzja 011: celność po polach, pierwsza wygrana dnia, salwy wroga, symulacja balansu ---
+
+
+func test_accuracy_counts_cells_not_actions() -> void:
+	var session := _rejs_session(AiOpponent.Difficulty.EASY, 1, 0)
+	session.enemy_board.place_ship(Vector2i(5, 5), 1, true)
+	session.enemy_board.place_ship(Vector2i(0, 9), 1, true)
+	session.player_fire(Weapons.SALVO, Vector2i(5, 5), true)
+	check(session.player_shots == 1 and session.player_hits == 1, "salwa to jedna akcja z trafieniem")
+	check(session.cells_fired == 5 and session.cells_hit == 1, "salwa to 5 ostrzelanych pól, 1 trafione (jest %d/%d)" % [session.cells_hit, session.cells_fired])
+	check(session.accuracy_percent() == 20, "celność po salwie 1 z 5 to 20%% (jest %d)" % session.accuracy_percent())
+	var summary := session.make_summary()
+	check(is_equal_approx(summary.accuracy(), 0.2), "podsumowanie liczy celność po polach")
+
+
+func test_basic_shots_count_one_cell_each() -> void:
+	var session := GameSession.new(77)
+	session.randomize_player_fleet()
+	var cell := Vector2i(-1, -1)
+	for ship in session.enemy_board.ships:
+		cell = ship.cells()[0]
+		break
+	session.player_shoot(cell)
+	check(session.cells_fired == session.player_shots and session.cells_hit == session.player_hits, "zwykły strzał to jedno pole")
+	check(session.accuracy_percent() == 100, "trafienie pierwszym strzałem to 100%")
+
+
+func test_first_win_of_day_bonus_once_per_day() -> void:
+	var profile := PlayerProfile.new()
+	var loss := Progression.finish_match(profile, _summary(false, 40, 10, 2, AiOpponent.Difficulty.NORMAL), "2026-12-11")
+	check(loss.first_win_bonus == 0, "porażka nie daje premii dnia")
+	var first := Progression.finish_match(profile, _summary(true, 70, 20, 10, AiOpponent.Difficulty.NORMAL), "2026-12-11")
+	check(first.first_win_bonus == RewardCalculator.FIRST_WIN_BONUS, "pierwsza wygrana dnia daje premię")
+	var second := Progression.finish_match(profile, _summary(true, 70, 20, 10, AiOpponent.Difficulty.NORMAL), "2026-12-11")
+	check(second.first_win_bonus == 0, "druga wygrana tego samego dnia jest bez premii")
+	var next_day := Progression.finish_match(profile, _summary(true, 70, 20, 10, AiOpponent.Difficulty.NORMAL), "2026-12-12")
+	check(next_day.first_win_bonus > 0, "następnego dnia premia wraca")
+	var restored := PlayerProfile.from_dict(JSON.parse_string(JSON.stringify(profile.to_dict())))
+	check(restored.last_win_day == "2026-12-12", "dzień premii przetrwa zapis profilu")
+
+
+func test_first_win_bonus_ignores_daily_taper() -> void:
+	var profile := PlayerProfile.new()
+	for i in 12:
+		Progression.finish_match(profile, _summary(false, 40, 10, 2, AiOpponent.Difficulty.NORMAL), "2026-12-11")
+	var win := Progression.finish_match(profile, _summary(true, 70, 20, 10, AiOpponent.Difficulty.NORMAL), "2026-12-11")
+	check(win.factor < 1.0 and win.first_win_bonus == RewardCalculator.FIRST_WIN_BONUS, "premia dnia jest pełna mimo limitu dziennego")
+
+
+func test_enemy_salvos_only_in_rejs_and_scale_with_difficulty() -> void:
+	var expected := {AiOpponent.Difficulty.EASY: 0, AiOpponent.Difficulty.NORMAL: Upgrades.ENEMY_SALVOS_NORMAL, AiOpponent.Difficulty.HARD: Upgrades.ENEMY_SALVOS_HARD}
+	for difficulty in expected:
+		var session := GameSession.new(50, difficulty)
+		session.start_rejs(Loadout.new())
+		check(int(session.enemy_charges.get(Weapons.SALVO, 0)) == expected[difficulty], "salwy wroga na poziomie %d" % difficulty)
+	var classic := GameSession.new(50, AiOpponent.Difficulty.HARD)
+	check(classic.enemy_charges.is_empty(), "w grze klasycznej wróg nie ma salw")
+
+
+func test_enemy_salvo_is_one_volley_that_ends_turn() -> void:
+	var session := GameSession.new(61, AiOpponent.Difficulty.HARD)
+	session.start_rejs(Loadout.new())
+	session.randomize_player_fleet()
+	# Pudło gracza oddaje ruch wrogowi, a na czystej planszy wróg zaczyna od salwy.
+	var miss := Vector2i(-1, -1)
+	for i in 100:
+		var c := Vector2i(i % 10, i / 10)
+		if session.enemy_board.ship_at(c) == null:
+			miss = c
+			break
+	var events := session.player_shoot(miss)
+	var enemy: Array[ShotEvent] = []
+	for e in events:
+		if e.shooter == ShotEvent.Shooter.ENEMY:
+			enemy.append(e)
+	check(enemy.size() == 5, "pierwszy ruch trudnego wroga to salwa na 5 pól (jest %d)" % enemy.size())
+	var volley := enemy[0].volley_id if not enemy.is_empty() else 0
+	var same := true
+	for e in enemy:
+		same = same and e.weapon == Weapons.SALVO and e.volley_id == volley and volley != 0
+	check(same, "pola salwy wroga mają wspólny numer salwy")
+	check(int(session.enemy_charges[Weapons.SALVO]) == Upgrades.ENEMY_SALVOS_HARD - 1, "salwa wroga zużywa ładunek")
+	check(not session.is_over(), "po salwie wroga gra toczy się dalej")
+
+
+func test_has_unfinished_hits() -> void:
+	var board := BoardModel.new()
+	board.place_ship(Vector2i(0, 0), 2, true)
+	check(not board.has_unfinished_hits(), "czysta plansza")
+	board.shoot(Vector2i(0, 0))
+	check(board.has_unfinished_hits(), "trafiony okręt czeka na dobicie")
+	board.shoot(Vector2i(1, 0))
+	check(not board.has_unfinished_hits(), "zatopiony okręt nie jest już celem")
+
+
+func test_balance_sim_is_deterministic_and_finishes() -> void:
+	var a := BalanceSim.play(11, AiOpponent.Difficulty.NORMAL, AiOpponent.Difficulty.NORMAL, BalanceSim.full_loadout())
+	var b := BalanceSim.play(11, AiOpponent.Difficulty.NORMAL, AiOpponent.Difficulty.NORMAL, BalanceSim.full_loadout())
+	check(a.won == b.won and a.shots == b.shots and a.cells_fired == b.cells_fired, "symulacja z tym samym ziarnem daje ten sam wynik")
+	check(a.won or a.own_lost == FleetRules.CLASSIC_FLEET.size(), "symulowana partia kończy się wynikiem")
+	var classic := BalanceSim.play(11, AiOpponent.Difficulty.EASY, AiOpponent.Difficulty.NORMAL, null)
+	check(classic.mode == GameSession.Mode.CLASSIC, "bez wyposażenia symulacja gra klasycznie")
+
+
+func test_balance_sim_shopping_buys_cheapest_first() -> void:
+	var profile := PlayerProfile.new()
+	profile.coins = 160
+	check(BalanceSim.buy_cheapest(profile) == 1 and profile.armor_level(2) == 1, "za 160 monet najtańszy jest pancerz niszczyciela (150)")
+	profile.coins = 100000
+	profile.medals = 10
+	BalanceSim.buy_cheapest(profile)
+	check(BalanceSim.is_complete(profile), "z dużą kasą bot kupuje komplet ulepszeń")

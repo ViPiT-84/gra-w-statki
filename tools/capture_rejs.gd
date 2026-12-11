@@ -29,6 +29,7 @@ func _run() -> void:
 	var profile: PlayerProfile = game.profile
 	profile.coins = 1500
 	profile.medals = 3
+	profile.last_win_day = ""  # zrzut końca partii pokazuje premię za pierwszą wygraną dnia
 	profile.add_stat("wins", 4)
 	profile.add_stat("games", 6)
 	game.hud.refresh_wallet(profile)

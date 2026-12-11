@@ -213,8 +213,8 @@ func show_marker(cell: Vector2i, state: BoardModel.CellState) -> Node3D:
 		BoardModel.CellState.HIT:
 			_add_cross(marker, Palette.HIT, 0.45)
 		BoardModel.CellState.DAMAGED:
-			# Pancerz wytrzymał: pojedyncze pęknięcie zamiast krzyżyka (inny kształt niż trafienie).
-			_add_crack(marker, Palette.HIT, 0.45)
+			# Pancerz wytrzymał: rama płyty z pęknięciem, własny kolor i kształt (inne niż trafienie).
+			_add_plate(marker, Palette.ARMOR, 0.45)
 		BoardModel.CellState.SUNK:
 			var tile := MeshInstance3D.new()
 			var quad := PlaneMesh.new()
@@ -361,15 +361,29 @@ static func _ring_mesh() -> TorusMesh:
 	return _ring_cache
 
 
-func _add_crack(parent: Node3D, color: Color, height: float) -> void:
-	var bar := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.62, 0.05, 0.09)
-	bar.mesh = box
-	bar.material_override = _glow_mat(color, 2.0)
-	bar.rotation_degrees.y = 45.0
-	bar.position.y = height
-	parent.add_child(bar)
+## Znacznik „pancerz wytrzymał”: kwadratowa rama płyty i ukośne pęknięcie przez środek.
+## Rama jest widoczna z daleka (mapa i izometria), pęknięcie mówi, że płyta jest uszkodzona.
+func _add_plate(parent: Node3D, color: Color, height: float) -> void:
+	var mat := _glow_mat(color, 2.5)
+	var edge := 0.72
+	var thick := 0.1
+	for i in 4:
+		var bar := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(edge, 0.06, thick)
+		bar.mesh = box
+		bar.material_override = mat
+		bar.rotation_degrees.y = 90.0 * i
+		bar.position = Vector3(0, height, 0) + Vector3(0, 0, (edge - thick) / 2.0).rotated(Vector3.UP, deg_to_rad(90.0 * i))
+		parent.add_child(bar)
+	var crack := MeshInstance3D.new()
+	var crack_box := BoxMesh.new()
+	crack_box.size = Vector3(edge * 1.2, 0.06, 0.1)
+	crack.mesh = crack_box
+	crack.material_override = mat
+	crack.rotation_degrees.y = 45.0
+	crack.position.y = height
+	parent.add_child(crack)
 
 
 func _add_cross(parent: Node3D, color: Color, height: float) -> void:

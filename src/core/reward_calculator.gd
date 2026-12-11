@@ -9,6 +9,8 @@ const SPEED_CAP := 100
 const LOSS_FACTOR := 0.5
 const DAILY_FULL_GAMES := 10
 const DAILY_TAPER := 0.25
+## Pierwsza wygrana dnia (decyzja 011): stała premia, raz dziennie, bez obniżki dziennej.
+const FIRST_WIN_BONUS := 75
 
 
 static func compute(summary: MatchSummary, games_today: int) -> Reward:
