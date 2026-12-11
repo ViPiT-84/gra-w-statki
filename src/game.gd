@@ -452,7 +452,7 @@ func _enter(new_state: State) -> void:
 			hud.set_action("KONIEC BITWY", false)
 			var opponent := "Przeciwnik: gracz sieciowy" if online else "Poziom: %s" % DIFFICULTY_NAMES[session.ai.difficulty]
 			_grant_rewards()
-			hud.set_end_reward(_reward_text())
+			hud.set_end_rewards(_reward_lines())
 			hud.set_end_note("Sprawdzam flotę przeciwnika…" if online and _verdict.is_empty() else "", Palette.TEXT_MUTED)
 			hud.show_end(session.player_won(), "Tury  %d\n%s\nCelność  %d%%\n%s" % [_turn, _shots_text(), session.accuracy_percent(), opponent])
 			_show_verdict()
@@ -483,20 +483,21 @@ func _shots_text() -> String:
 	return "Strzały  %d (pól: %d)\nTrafione pola  %d" % [session.player_shots, session.cells_fired, session.cells_hit]
 
 
-func _reward_text() -> String:
+## Wiersze nagród na ekranie końca (decyzja 012): ikona, tekst i liczba do odliczenia.
+func _reward_lines() -> Array:
+	var lines: Array = []
 	if _reward == null:
-		return ""
-	var text := "Nagroda  +%d monet" % _reward.coins
-	if _reward.factor < 1.0:
-		text += "  (limit dzienny: 25%)"
+		return lines
+	var taper := "  (limit dzienny: 25%%)" if _reward.factor < 1.0 else ""
+	lines.append({"icon": GameIcon.Kind.COIN, "text": "Nagroda  +%d monet" + taper, "value": _reward.coins, "color": GameIcon.GOLD})
 	if _reward.first_win_bonus > 0:
-		text += "\nPierwsza wygrana dnia  +%d monet" % _reward.first_win_bonus
+		lines.append({"icon": GameIcon.Kind.ANCHOR, "text": "Pierwsza wygrana dnia  +%d monet", "value": _reward.first_win_bonus, "color": GameIcon.GOLD})
 	if _reward.achievement_coins > 0 or _reward.medals > 0:
-		text += "\nOsiągnięcia  +%d monet, +%d medali" % [_reward.achievement_coins, _reward.medals]
+		lines.append({"icon": GameIcon.Kind.MEDAL, "text": "Osiągnięcia  +%d monet, +%d medali" % [_reward.achievement_coins, _reward.medals], "color": Color("#9cc9f0")})
 	for id in _reward.achievements:
-		text += "\n+ " + str(Achievements.find(id).get("name", id))
-	text += "\nStan konta  %d monet, %d medali" % [profile.coins, profile.medals]
-	return text
+		lines.append({"icon": GameIcon.Kind.STAR, "text": str(Achievements.find(id).get("name", id)), "color": GameIcon.GOLD, "badge": true})
+	lines.append({"icon": GameIcon.Kind.COIN, "text": "Stan konta  %d monet, %d medali" % [profile.coins, profile.medals], "color": Palette.TEXT_MUTED})
+	return lines
 
 
 func _on_profile_changed() -> void:

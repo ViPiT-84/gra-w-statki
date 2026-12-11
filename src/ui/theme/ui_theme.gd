@@ -10,6 +10,10 @@ const _BODY_REG := preload("res://assets/fonts/Barlow-Regular.ttf")
 const _BODY_MED := preload("res://assets/fonts/Barlow-Medium.ttf")
 const _BODY_SEMI := preload("res://assets/fonts/Barlow-SemiBold.ttf")
 const _MONO := preload("res://assets/fonts/IBMPlexMono-Medium.ttf")
+const HOVER_SCALE := 1.035
+
+## Ostatnio zbudowany motyw: z niego biorą tła przyciski z ikoną.
+static var current: Theme
 
 
 ## Nagłówki: kondensowany krój z rozstrzeleniem liter.
@@ -56,6 +60,7 @@ static func panel_box(bg: Color = Palette.PANEL, border: Color = Palette.PANEL_B
 
 static func build() -> Theme:
 	var theme := Theme.new()
+	current = theme
 	theme.default_font = body(400)
 	theme.default_font_size = 16
 
@@ -128,6 +133,10 @@ static func build() -> Theme:
 	theme.set_type_variation("Title", "Label")
 	theme.set_font("font", "Title", display(true, 6))
 	theme.set_font_size("font_size", "Title", 72)
+	# Cień w kolorze przygaszonego akcentu: nagłówek jak nadruk na plakacie, a nie świecący napis.
+	theme.set_color("font_shadow_color", "Title", Color("#7a3a14"))
+	theme.set_constant("shadow_offset_x", "Title", 4)
+	theme.set_constant("shadow_offset_y", "Title", 4)
 
 	theme.add_type("Heading")
 	theme.set_type_variation("Heading", "Label")
@@ -145,3 +154,45 @@ static func build() -> Theme:
 	theme.set_font("font", "Mono", mono())
 	theme.set_font_size("font_size", "Mono", 15)
 	return theme
+
+
+## Animacja najechania (decyzja 012): przycisk lekko rośnie i wraca. Działa w kontenerach,
+## bo kontenery ustawiają pozycję i rozmiar, a nie skalę.
+static func juice(button: BaseButton) -> void:
+	if button.has_meta("juiced"):
+		return
+	button.set_meta("juiced", true)
+	var center := func(): button.pivot_offset = button.size / 2.0
+	button.resized.connect(center)
+	button.mouse_entered.connect(func():
+		if button.is_inside_tree() and not button.disabled:
+			center.call()
+			button.create_tween().tween_property(button, "scale", Vector2.ONE * HOVER_SCALE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
+	button.mouse_exited.connect(func():
+		if button.is_inside_tree():
+			button.create_tween().tween_property(button, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT))
+
+
+## Dodaje ikonę po lewej stronie napisu przycisku. Tła przycisku dostają większy lewy margines.
+static func with_icon(button: Button, kind: GameIcon.Kind, px := 22, dim := false) -> GameIcon:
+	var variation: String = button.theme_type_variation if button.theme_type_variation != "" else "Button"
+	if current:
+		for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+			if not current.has_stylebox(state, variation) and not current.has_stylebox(state, "Button"):
+				continue
+			var base: StyleBox = current.get_stylebox(state, variation) if current.has_stylebox(state, variation) else current.get_stylebox(state, "Button")
+			var box := base.duplicate() as StyleBox
+			box.content_margin_left = base.content_margin_left + px + 8
+			button.add_theme_stylebox_override(state, box)
+	var icon := GameIcon.new(kind, px)
+	icon.dim = dim
+	button.add_child(icon)
+	var place := func():
+		var left := 10.0
+		if current and current.has_stylebox("normal", variation):
+			left = current.get_stylebox("normal", variation).content_margin_left
+		icon.position = Vector2(left, (button.size.y - px) / 2.0)
+		icon.size = Vector2(px, px)
+	button.resized.connect(place)
+	place.call()
+	return icon
