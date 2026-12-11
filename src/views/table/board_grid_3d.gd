@@ -78,6 +78,8 @@ func world_to_cell(world: Vector3) -> Vector2i:
 
 
 static func cell_name(cell: Vector2i) -> String:
+	if cell.x < 0 or cell.x >= COLUMNS.length() or cell.y < 0:
+		return ""
 	return "%s%d" % [COLUMNS[cell.x], cell.y + 1]
 
 
@@ -172,10 +174,7 @@ func show_marker(cell: Vector2i, state: BoardModel.CellState) -> Node3D:
 	match state:
 		BoardModel.CellState.MISS:
 			var ring := MeshInstance3D.new()
-			var torus := TorusMesh.new()
-			torus.inner_radius = 0.2
-			torus.outer_radius = 0.28
-			ring.mesh = torus
+			ring.mesh = _ring_mesh()
 			ring.material_override = _glow_mat(Palette.MISS, 2.2)
 			ring.position.y = 0.12
 			ring.scale.y = 0.4
@@ -187,10 +186,11 @@ func show_marker(cell: Vector2i, state: BoardModel.CellState) -> Node3D:
 			var quad := PlaneMesh.new()
 			quad.size = Vector2(0.94, 0.94)
 			tile.mesh = quad
-			var mat := _glow_mat(Palette.SUNK, 1.2)
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			mat.albedo_color.a = 0.55
-			tile.material_override = mat
+			if _tile_mat == null:
+				_tile_mat = _new_glow_mat(Palette.SUNK, 1.2)
+				_tile_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				_tile_mat.albedo_color.a = 0.55
+			tile.material_override = _tile_mat
 			tile.position.y = 0.1
 			marker.add_child(tile)
 			_add_cross(marker, Palette.SUNK.lightened(0.25), 0.14)
@@ -308,12 +308,30 @@ func clear_fire(cell: Vector2i) -> void:
 		_fires.erase(cell)
 
 
+static var _ring_cache: TorusMesh
+static var _cross_cache: BoxMesh
+static var _glow_cache: Dictionary = {}
+static var _tile_mat: StandardMaterial3D
+
+
+## Wspólna siatka pierścienia pudła: domyślny torus miał ponad 8000 trójkątów na znacznik.
+static func _ring_mesh() -> TorusMesh:
+	if _ring_cache == null:
+		_ring_cache = TorusMesh.new()
+		_ring_cache.inner_radius = 0.2
+		_ring_cache.outer_radius = 0.28
+		_ring_cache.rings = 24
+		_ring_cache.ring_segments = 8
+	return _ring_cache
+
+
 func _add_cross(parent: Node3D, color: Color, height: float) -> void:
+	if _cross_cache == null:
+		_cross_cache = BoxMesh.new()
+		_cross_cache.size = Vector3(0.78, 0.06, 0.12)
 	for angle in [45.0, -45.0]:
 		var bar := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(0.78, 0.06, 0.12)
-		bar.mesh = box
+		bar.mesh = _cross_cache
 		bar.material_override = _glow_mat(color, 2.5)
 		bar.rotation_degrees.y = angle
 		bar.position.y = height
@@ -321,6 +339,15 @@ func _add_cross(parent: Node3D, color: Color, height: float) -> void:
 
 
 func _glow_mat(color: Color, energy: float) -> StandardMaterial3D:
+	var key := [color, energy]
+	if _glow_cache.has(key):
+		return _glow_cache[key]
+	var m := _new_glow_mat(color, energy)
+	_glow_cache[key] = m
+	return m
+
+
+func _new_glow_mat(color: Color, energy: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = color

@@ -43,6 +43,15 @@ jobs:
           grep -q "PLAYTEST: OK" playtest.log
           ! grep -q "Lambda capture" playtest.log
 
+      - name: Fuzz (losowe działania w dowolnych stanach gry)
+        run: |
+          for seed in 1 2 3; do
+            timeout 200 ./godot --headless --script res://tools/fuzz.gd -- $seed 300 2>&1 | tee fuzz.log
+            grep -q "^FUZZ:" fuzz.log
+            ! grep -q "SCRIPT ERROR" fuzz.log
+            ! grep -q "Lambda capture" fuzz.log
+          done
+
       - name: Test gry sieciowej (dwa procesy)
         run: |
           timeout 120 ./godot --headless --script res://tools/net_selftest.gd -- host > host.log 2>&1 &
