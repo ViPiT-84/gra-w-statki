@@ -52,6 +52,15 @@ Przez internet gospodarz musi przekierować port UDP 24680 na routerze. Test dw�
 - **Zakładka „Widok” w menu**: kamera dowódcy (każdy strzał / tylko trafienia / wyłączona), tempo animacji, włączanie i wyłączanie paneli. Klawisz Tab chowa panele w bitwie.
 - **Skalowanie interfejsu usunięte.**
 
+## Nowe w 1.0 (decyzje 013 i 014)
+
+- **Pogoda dynamiczna**: cisza, wiatr, deszcz i sztorm z piorunami, zmiana co 4 tury.
+- **Klimat bitwy**: przy wielu wrakach i małej flocie niebo robi się czerwone i mroczne; morska muzyka ambient (przybój, mewy, dzwon boi) spokojna, smutna albo groźna.
+- **Lampki na masztach** i światła burtowe okrętów.
+- **Podpowiedzi** przy każdym przycisku, ze skrótami klawiszowymi.
+- **Menu pod prawym przyciskiem** na wodach wroga (broń, kierunek torpedy, widok) i **etykieta pola** przy kursorze.
+- **Animowane akcenty**: rozbłyski i dźwięk przy najechaniu, radar przy turze wroga, linia zmiany tury, rozbłyski w dzienniku i na liście floty.
+
 ## Nowe w 0.9.0 (decyzja 012)
 
 - **Nowy wygląd menu i Stoczni**: tło jak mapa morska z różą wiatrów, łopoczące flagi Międzynarodowego Kodu Sygnałowego, które literują „STATKI”.

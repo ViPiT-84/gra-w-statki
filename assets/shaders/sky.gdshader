@@ -14,6 +14,9 @@ uniform float cloud_cover : hint_range(0.0, 1.0) = 0.52;
 uniform float cloud_speed = 0.004;
 uniform float sun_size = 0.9997;
 uniform float exposure = 1.0;
+// Pogoda (decyzja 014): błysk pioruna rozświetlający chmury od środka.
+uniform float flash = 0.0;
+uniform vec3 flash_color : source_color = vec3(0.82, 0.86, 1.0);
 
 float hash(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -62,6 +65,8 @@ void sky() {
 		float lit = clamp(0.55 + (base - toward) * 4.0, 0.0, 1.0);
 		vec3 cloud = mix(cloud_shadow, cloud_light, lit) + sun_col * 0.25 * pow(sun_dot, 8.0);
 		float fade = smoothstep(0.0, 0.18, h);
+		// Piorun rozświetla gęste chmury mocniej niż przejaśnienia.
+		cloud += flash_color * flash * (0.6 + d * 1.6);
 		col = mix(col, cloud, d * fade * 0.92);
 	} else if (h > 0.0) {
 		// Do odbić i światła otoczenia wystarczy uśrednione zachmurzenie.
@@ -74,6 +79,9 @@ void sky() {
 	// Pod horyzontem: kolor dalekiego morza przechodzący w mgłę horyzontu.
 	if (h < 0.0) {
 		col = mix(horizon_color * 0.85, below_color, smoothstep(0.0, 0.25, -h));
+	}
+	if (h >= 0.0) {
+		col += flash_color * flash * 0.35;
 	}
 	COLOR = col * exposure;
 }

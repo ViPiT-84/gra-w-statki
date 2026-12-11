@@ -50,6 +50,7 @@ jobs:
             grep -q "^FUZZ:" fuzz.log
             ! grep -q "SCRIPT ERROR" fuzz.log
             ! grep -q "Lambda capture" fuzz.log
+            ! grep -q "double free" fuzz.log
           done
 
       - name: Test gry sieciowej (dwa procesy)

@@ -136,11 +136,14 @@ void fragment() {
 	NORMAL_MAP = normalize(mix(n1, n2, 0.5));
 	NORMAL_MAP_DEPTH = 0.55;
 
-	float h = clamp(crest * 3.0 + 0.5, 0.0, 1.0);
+	// Wysokość grzbietu względem siły fal (pogoda, decyzja 014): w sztormie fale są wyższe,
+	// ale kolor wody i grzywacze nie zalewają planszy białymi plamami.
+	float h = clamp(crest / max(wave_scale, 0.3) * 3.0 + 0.5, 0.0, 1.0);
 	vec3 water = mix(deep_color.rgb, shallow_color.rgb, h);
 
-	// Drobne grzywacze tylko na najwyższych grzbietach.
-	float foam = smoothstep(0.9, 1.0, h) * 0.6;
+	// Drobne grzywacze tylko na najwyższych grzbietach; przy wietrze trochę więcej.
+	float crest_foam = smoothstep(0.9, 1.0, h) * 0.6 * clamp(wave_scale, 0.6, 1.35);
+	float foam = 0.0;
 	float scorch = 0.0;
 	float hover_fill = 0.0;
 	float board_tint = 0.0;
@@ -149,6 +152,8 @@ void fragment() {
 	overlay += board_overlay(xz, board_a_center, mask_a, hover_a, hover_color_a, foam, scorch, hover_fill, board_tint);
 	overlay += board_overlay(xz, board_b_center, mask_b, hover_b, hover_color_b, foam, scorch, hover_fill, board_tint);
 	}
+	// Na planszach grzywacze słabsze: siatka i znaczniki muszą być czytelne w każdą pogodę.
+	foam += crest_foam * (1.0 - clamp(board_tint, 0.0, 1.0) * 0.75);
 	foam += ripple_field(xz) * 0.9;
 
 	float noise = texture(foam_noise, xz * 0.35 + flow).r;

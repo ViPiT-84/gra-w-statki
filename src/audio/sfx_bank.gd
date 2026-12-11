@@ -118,6 +118,17 @@ static func click() -> AudioStreamWAV:
 	return _to_stream(out)
 
 
+## Najechanie na przycisk (decyzja 013): bardzo krótkie, ciche „tyknięcie” w górę.
+static func hover() -> AudioStreamWAV:
+	var n := int(RATE * 0.035)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		out[i] = sin(TAU * lerpf(2400.0, 3000.0, t / 0.035) * t) * _env(t, 0.001, 0.008) * 0.18
+	return _to_stream(out)
+
+
 ## Błąd: dwa niskie piknięcia.
 static func error() -> AudioStreamWAV:
 	var n := int(RATE * 0.25)
@@ -145,6 +156,72 @@ static func ambient(rng: RandomNumberGenerator) -> AudioStreamWAV:
 		out[i] = (hum + lp * 1.5) * 0.35
 	# Łagodne zszycie końca z początkiem pętli dla szumu.
 	var fade := int(RATE * 0.2)
+	for i in fade:
+		var a := float(i) / fade
+		out[n - fade + i] = lerpf(out[n - fade + i], out[i], a)
+	return _to_stream(out, true)
+
+
+## Grzmot (decyzja 014): ostry trzask, a potem długie, falujące dudnienie szumu.
+static func thunder(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(RATE * 4.0)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var lp := 0.0
+	var lp2 := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		lp += 0.05 * (rng.randf_range(-1, 1) - lp)
+		lp2 += 0.012 * (lp - lp2)
+		var crack := rng.randf_range(-1, 1) * _env(t, 0.003, 0.12) * 0.5
+		# Kilka nakładających się odbić od chmur: dudnienie faluje.
+		var roll := 0.6 + 0.4 * sin(TAU * 1.7 * t + sin(TAU * 0.6 * t) * 2.0)
+		out[i] = (crack + lp2 * 9.0 * roll * _env(t, 0.08, 1.4) + lp * 1.2 * _env(t, 0.01, 0.5)) * 0.6
+	return _to_stream(out)
+
+
+## Pętla deszczu: gęsty, jasny szum z pojedynczymi kroplami. Szew wygładzony jak w ambient().
+static func rain_loop(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(RATE * 3.0)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var lp := 0.0
+	var hp_prev := 0.0
+	for i in n:
+		var x := rng.randf_range(-1, 1)
+		lp += 0.35 * (x - lp)
+		var hiss := lp - hp_prev * 0.6
+		hp_prev = lp
+		var drop := 0.0
+		if rng.randf() < 0.004:
+			drop = rng.randf_range(0.3, 0.8)
+		out[i] = hiss * 0.28 + drop * 0.5 * (1.0 if rng.randf() < 0.5 else -1.0)
+	return _seam(out)
+
+
+## Pętla wiatru: niski szum z wolno wędrującym filtrem (porywy i świst).
+static func wind_loop(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var seconds := 6.0
+	var n := int(RATE * seconds)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var lp := 0.0
+	var bp := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		# Częstotliwości porywów to wielokrotności 1/seconds: filtr wraca do punktu startu.
+		var gust := 0.5 + 0.5 * sin(TAU * t / seconds * 2.0) * sin(TAU * t / seconds * 3.0 + 1.0)
+		var cutoff := lerpf(0.01, 0.06, gust)
+		lp += cutoff * (rng.randf_range(-1, 1) - lp)
+		bp += 0.2 * (lp - bp)
+		out[i] = bp * (3.0 + gust * 5.0)
+	return _seam(out)
+
+
+## Zszywa koniec z początkiem, żeby pętla szumu nie trzaskała.
+static func _seam(out: PackedFloat32Array) -> AudioStreamWAV:
+	var n := out.size()
+	var fade := int(RATE * 0.25)
 	for i in fade:
 		var a := float(i) / fade
 		out[n - fade + i] = lerpf(out[n - fade + i], out[i], a)

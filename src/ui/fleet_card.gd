@@ -6,6 +6,7 @@ extends PanelContainer
 var _rows: Array[Dictionary] = []
 var _count_label: Label
 var _own := true
+var _last_hits: Dictionary = {}
 
 
 func setup(title: String, own: bool) -> void:
@@ -93,7 +94,20 @@ func set_state(state: Dictionary) -> void:
 			status.text = "SPRAWNY" if _own else "NA WODZIE"
 			status.add_theme_color_override("font_color", Palette.TEXT_MUTED)
 		(r.name as Label).add_theme_color_override("font_color", Palette.TEXT_MUTED if sunk else Palette.TEXT)
+		# Nowe trafienie: wiersz rozbłyska kolorem (żółty trafienie, czerwony zatopienie) i „drga”.
+		if hits > int(_last_hits.get(i, 0)) and is_visible_in_tree():
+			_flash(r.root as Control, Palette.SUNK if sunk else Palette.HIT)
+		_last_hits[i] = hits
 	_count_label.text = "%d z %d na wodzie" % [afloat, _rows.size()]
+
+
+func _flash(row: Control, color: Color) -> void:
+	row.modulate = Color(color.r * 1.8, color.g * 1.8, color.b * 1.8)
+	row.pivot_offset = Vector2(0, row.size.y / 2.0)
+	row.scale = Vector2(1.04, 1.04)
+	var t := row.create_tween().set_parallel(true)
+	t.tween_property(row, "modulate", Color.WHITE, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(row, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 
 ## Rozstawianie: wyróżnij okręt, który teraz stawiamy.

@@ -298,6 +298,10 @@ func add_fire(cell: Vector2i) -> void:
 func mark_wreck(ship: Ship, instant := false) -> void:
 	var node: Node3D = _ship_nodes.get(ship)
 	if node:
+		# Wrak nie świeci: lampki gasną.
+		var lamps := node.get_node_or_null("Lampy") as Node3D
+		if lamps:
+			lamps.visible = false
 		var foam := node.get_node_or_null("Piana") as GeometryInstance3D
 		if foam:
 			if instant:
@@ -446,4 +450,6 @@ func _flat_label(text: String, font: Font, font_size: int) -> Label3D:
 	label.rotation_degrees.x = -90
 	label.shaded = false
 	label.double_sided = false
+	# Opisy leżą na wodzie: przy wysokiej fali (sztorm, decyzja 014) nie mogą znikać pod grzbietami.
+	label.no_depth_test = true
 	return label

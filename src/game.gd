@@ -8,6 +8,7 @@ enum State { MENU, PLACEMENT, WAITING, PLAYER_TURN, ENEMY_TURN, ANIMATING, OVER 
 const BOARD_OFFSET := 6.6
 const DIFFICULTY_NAMES := {AiOpponent.Difficulty.EASY: "łatwy", AiOpponent.Difficulty.NORMAL: "normalny", AiOpponent.Difficulty.HARD: "trudny"}
 
+var _menu_cell := Vector2i(-1, -1)
 var state: State = State.MENU
 var session: GameSession
 var rig: CameraRig
@@ -42,6 +43,10 @@ var _weapon: String = Weapons.BASIC
 var _torpedo_horizontal := true
 var _rewarded := false
 var _reward: Reward
+var weather: Weather
+var weather_fx: WeatherFx
+var music: MusicPlayer
+var _own_sunk := 0  # zatopione okręty własne (stan pokazany)
 
 
 func _ready() -> void:
@@ -62,6 +67,15 @@ func _ready() -> void:
 
 	sound = Sound.new()
 	add_child(sound)
+	music = MusicPlayer.new()
+	add_child(music)
+	weather_fx = WeatherFx.new()
+	weather_fx.sky_mat = sky_mat
+	weather_fx.sun = sun
+	weather_fx.env = world_env.environment
+	weather_fx.ocean = ocean
+	weather_fx.sound = sound
+	add_child(weather_fx)
 	director = AttackDirector.new()
 	director.sound = sound
 	director.rig = rig
@@ -115,9 +129,20 @@ func _ready() -> void:
 	hud.sound_toggled.connect(func(on: bool):
 		sound.enabled = on
 		settings.sound_on = on
+		music.enabled = on and settings.music_on
+		settings.save())
+	hud.music_toggled.connect(func(on: bool):
+		settings.music_on = on
+		music.enabled = on and settings.sound_on
+		settings.save())
+	hud.weather_toggled.connect(func(on: bool):
+		settings.weather_on = on
+		weather_fx.enabled = on
+		_update_mood(false)
 		settings.save())
 	hud.volume_changed.connect(func(v: float):
 		sound.volume = v
+		music.volume = v
 		settings.volume = v
 		settings.save())
 	hud.fullscreen_toggled.connect(func(on: bool):
@@ -137,17 +162,22 @@ func _ready() -> void:
 		settings.time_of_day = m
 		settings.save())
 	hud.ui_clicked.connect(func(): sound.play("click", -6.0))
+	UiTheme.hover_callback = func(): sound.play("hover", -14.0, 0.08)
 	hud.difficulty_selected.connect(func(d: AiOpponent.Difficulty): _difficulty = d)
 	hud.rejs_selected.connect(func(on: bool): rejs = on)
 	hud.shipyard_requested.connect(func(): hud.shipyard.open(profile))
 	hud.shipyard.changed.connect(_on_profile_changed)
 	hud.weapon_selected.connect(_select_weapon)
+	hud.cell_menu_chosen.connect(_on_cell_menu)
 
 	settings = GameSettings.load_or_default()
 	profile = ProfileStore.load_profile()
 	hud.refresh_wallet(profile)
 	sound.volume = settings.volume
 	sound.enabled = settings.sound_on
+	music.volume = settings.volume
+	music.enabled = settings.sound_on and settings.music_on
+	weather_fx.enabled = settings.weather_on
 	auto_exclude = settings.auto_exclude
 	director.speed = settings.anim_speed
 	director.camera_mode = settings.camera_mode as AttackDirector.CameraMode
@@ -203,6 +233,9 @@ func apply_time_of_day(mode: int) -> void:
 		var c: Color = t[key]
 		var uniform_name: String = key + "_color" if key in ["zenith", "horizon", "below"] else key
 		sky_mat.set_shader_parameter(uniform_name, Vector3(c.r, c.g, c.b))
+	# Pogoda przyciemnia i barwi tę bazę (decyzja 014).
+	if weather_fx:
+		weather_fx.set_base(t)
 
 
 func _build_world() -> void:
@@ -272,6 +305,10 @@ func _prepare_session() -> void:
 	_enemy_sunk = []
 	_verdict = {}
 	_excluded = {}
+	_own_sunk = 0
+	# Każda partia ma własny łańcuch pogody; zaczyna od ciszy albo lekkiego wiatru.
+	weather = Weather.new(randi(), Weather.Kind.CALM if randf() < 0.6 else Weather.Kind.BREEZE)
+	_update_mood(false)
 	ocean.clear_ripples()
 	player_grid.setup(session.player_board, true, "FLOTA WŁASNA")
 	enemy_grid.setup(session.enemy_board, false, "WODY WROGA")
@@ -401,6 +438,8 @@ func _back_to_menu() -> void:
 
 func _enter(new_state: State) -> void:
 	state = new_state
+	if state != State.PLAYER_TURN and state != State.PLACEMENT:
+		hud.hide_cell_tag()
 	if state == State.MENU:
 		hud.open_menu(false)
 	elif not hud.menu_in_game:
@@ -524,10 +563,33 @@ func _count_turn(shooter: int) -> void:
 	if shooter != _last_shooter and shooter == opener:
 		_turn += 1
 		hud.set_turn_number(_turn)
+		if _turn > 1 and (_turn - 1) % Weather.TURNS_PER_CHANGE == 0:
+			_update_mood(true)
 	if _turn == 0:
 		_turn = 1
 		hud.set_turn_number(_turn)
 	_last_shooter = shooter
+
+
+## Klimat bitwy (decyzja 014): napięcie z wraków i najmniejszej floty (stan pokazany),
+## co kilka tur nowa pogoda, czerwone niebo i muzyka do sytuacji.
+func _update_mood(change_weather: bool) -> void:
+	if weather == null or session == null:
+		return
+	var fleet := FleetRules.CLASSIC_FLEET.size()
+	var own := fleet - _own_sunk
+	var enemy := fleet - _enemy_sunk.size()
+	var t := Weather.tension(own, enemy, fleet)
+	if change_weather:
+		weather.advance(t)
+	weather_fx.set_weather(weather.kind, t)
+	music.mood = Weather.music_for(t, own, enemy)
+	if not settings or settings.weather_on:
+		var red := Weather.red_amount(t)
+		var color := Palette.TEXT_MUTED.lerp(Palette.INVALID, 0.4 + red * 0.6) if red > 0.0 else (Palette.ACCENT if weather.kind == Weather.Kind.STORM else Palette.TEXT_MUTED)
+		hud.set_weather(Weather.NAMES[weather.kind], color)
+	else:
+		hud.set_weather("", Palette.TEXT_MUTED)
 
 
 func _remaining_fleet() -> Array:
@@ -648,7 +710,11 @@ func _on_event_presented(event: ShotEvent) -> void:
 			var idx := session.player_board.ships.find(event.ship)
 			if idx >= 0:
 				_own_hits[idx] = _own_hits.get(idx, 0) + 1
+			if event.result == BoardModel.ShotResult.SUNK:
+				_own_sunk += 1
 		_refresh_cards()
+		if event.result == BoardModel.ShotResult.SUNK:
+			_update_mood(false)
 	match event.result:
 		BoardModel.ShotResult.MISS:
 			hud.flash_toast(("Pudło · %s" if mine else "Wróg spudłował · %s") % cell, Palette.MISS)
@@ -794,17 +860,25 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if event is InputEventMouseMotion:
 		var p = rig.pick_table_point(event.position)
-		if p != null:
-			var cell := _active_grid().world_to_cell(p)
-			if cell.x >= 0 and cell != _cursor:
-				_cursor = cell
-				_refresh_cursor()
+		var cell := _active_grid().world_to_cell(p) if p != null else Vector2i(-1, -1)
+		if cell.x >= 0 and cell != _cursor:
+			_cursor = cell
+			_refresh_cursor()
+		if cell.x >= 0:
+			var tag := _describe_cell(cell)
+			hud.show_cell_tag(tag[0], tag[1], event.position)
+		else:
+			hud.hide_cell_tag()
 	elif event is InputEventMouseButton and event.pressed:
 		var p = rig.pick_table_point(event.position)
 		var cell := _active_grid().world_to_cell(p) if p != null else Vector2i(-1, -1)
 		if event.button_index == MOUSE_BUTTON_RIGHT and state == State.PLACEMENT:
 			_horizontal = not _horizontal
 			_refresh_cursor()
+		elif event.button_index == MOUSE_BUTTON_RIGHT and state == State.PLAYER_TURN and cell.x >= 0:
+			_cursor = cell
+			_refresh_cursor()
+			_open_cell_menu(cell, event.position)
 		elif event.button_index == MOUSE_BUTTON_LEFT and cell.x >= 0:
 			_cursor = cell
 			_activate()
@@ -820,9 +894,76 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 		if move != Vector2i.ZERO:
+			hud.hide_cell_tag()
 			_cursor = (_cursor + move).clamp(Vector2i.ZERO, Vector2i(FleetRules.BOARD_SIZE - 1, FleetRules.BOARD_SIZE - 1))
 			_refresh_cursor()
 			get_viewport().set_input_as_handled()
+
+
+## Etykieta pola przy kursorze (decyzja 013): [tekst, kolor znacznika].
+func _describe_cell(cell: Vector2i) -> Array:
+	var name := BoardGrid3D.cell_name(cell)
+	if state == State.PLACEMENT:
+		var remaining := _remaining_fleet()
+		if remaining.is_empty():
+			return ["%s  ·  flota rozstawiona" % name, Palette.VALID]
+		var length: int = remaining[0]
+		var valid := session.player_board.can_place(cell, length, _horizontal)
+		var cls: String = ShipMeshFactory.CLASS_NAMES.get(length, "Okręt")
+		return ["%s  ·  %s (%d)  ·  %s" % [name, cls, length, "R obraca" if valid else "tu się nie zmieści"], Palette.VALID if valid else Palette.INVALID]
+	match session.enemy_board.cell_state(cell):
+		BoardModel.CellState.MISS:
+			return ["%s  ·  pudło" % name, Palette.MISS]
+		BoardModel.CellState.HIT:
+			return ["%s  ·  trafiony, dobij go  ·  PPM menu" % name, Palette.HIT]
+		BoardModel.CellState.SUNK:
+			return ["%s  ·  zatopiony" % name, Palette.SUNK]
+		BoardModel.CellState.DAMAGED:
+			return ["%s  ·  pancerz wytrzymał, strzel jeszcze raz  ·  PPM menu" % name, Palette.ARMOR]
+	if _is_excluded(cell):
+		return ["%s  ·  tu nie może stać okręt" % name, Palette.TEXT_MUTED]
+	return ["%s  ·  nieznane wody  ·  PPM menu" % name, Palette.ACCENT]
+
+
+## Menu pod prawym przyciskiem na wodach wroga: wybór broni i widoku dla tego pola.
+func _open_cell_menu(cell: Vector2i, at: Vector2) -> void:
+	_menu_cell = cell
+	var items: Array = []
+	var basic_ok := session.enemy_board.can_target(cell) and not _is_excluded(cell)
+	items.append({"id": 0, "text": "Ogień z działa", "disabled": not basic_ok})
+	if session.mode == GameSession.Mode.REJS and not online:
+		var salvo := session.weapon_charges(Weapons.SALVO)
+		items.append({"id": 1, "text": "Salwa krzyżowa  (ładunki: %d)" % salvo, "disabled": salvo <= 0 or Weapons.targets(Weapons.SALVO, cell, true, session.enemy_board).is_empty()})
+		var torpedo := session.weapon_charges(Weapons.TORPEDO)
+		items.append({"id": 2, "text": "Torpeda w prawo  (ładunki: %d)" % torpedo, "disabled": torpedo <= 0 or Weapons.targets(Weapons.TORPEDO, cell, true, session.enemy_board).is_empty()})
+		items.append({"id": 3, "text": "Torpeda w dół  (ładunki: %d)" % torpedo, "disabled": torpedo <= 0 or Weapons.targets(Weapons.TORPEDO, cell, false, session.enemy_board).is_empty()})
+	items.append({"separator": "Widok"})
+	items.append({"id": 10, "text": "Mapa 2D  [1]"})
+	items.append({"id": 11, "text": "Izometria  [2]"})
+	hud.show_cell_menu("Pole %s" % BoardGrid3D.cell_name(cell), items, at)
+
+
+func _on_cell_menu(id: int) -> void:
+	if id == 10:
+		_set_view(CameraRig.View.MAP)
+		return
+	if id == 11:
+		_set_view(CameraRig.View.DIORAMA)
+		return
+	if state != State.PLAYER_TURN or _menu_cell.x < 0:
+		return
+	_cursor = _menu_cell
+	match id:
+		0:
+			_weapon = Weapons.BASIC
+		1:
+			_weapon = Weapons.SALVO
+		2, 3:
+			_weapon = Weapons.TORPEDO
+			_torpedo_horizontal = id == 2
+	hud.update_weapons(session, _weapon, true)
+	_refresh_cursor()
+	_fire_at_cursor()
 
 
 func _activate() -> void:
@@ -841,3 +982,9 @@ func _apply_display() -> void:
 	var want := Window.MODE_FULLSCREEN if settings.fullscreen else Window.MODE_WINDOWED
 	if w.mode != want and not (want == Window.MODE_WINDOWED and w.mode == Window.MODE_MAXIMIZED):
 		w.mode = want
+
+
+func _exit_tree() -> void:
+	# Statyczne wywołanie trzyma odwołanie do tej gry; bez wyczyszczenia Godot przy zamykaniu
+	# zwalniał je dwa razy (błąd pamięci wykryty fuzzem, decyzja 013).
+	UiTheme.hover_callback = Callable()
