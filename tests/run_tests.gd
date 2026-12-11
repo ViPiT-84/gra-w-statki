@@ -241,3 +241,36 @@ func test_network_rejects_malformed_results() -> void:
 	check(not net._valid_result(c, BoardModel.ShotResult.SUNK, [Vector2i(2, 2), Vector2i(4, 2)]), "nieciągły okręt jest odrzucany")
 	check(not net._valid_result(c, BoardModel.ShotResult.SUNK, ["x"]), "zły typ danych jest odrzucany")
 	net.free()
+
+
+func test_fleet_proof_detects_lies() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var real := BoardModel.new()
+	FleetPlacer.place_random(real, FleetRules.CLASSIC_FLEET, rng)
+	var fleet := FleetProof.encode(real)
+	var salt := FleetProof.new_salt()
+	var commit := FleetProof.commitment(salt, fleet)
+	# Uczciwa gra: plansza-cień zbudowana z prawdziwych odpowiedzi.
+	var shadow := BoardModel.new()
+	var probe := BoardModel.new()
+	for entry in fleet:
+		probe.place_ship(Vector2i(entry[0], entry[1]), entry[2], entry[3] == 1)
+	for i in 40:
+		var cell := Vector2i(i % 10, i / 10)
+		var r := probe.shoot(cell)
+		var cells: Array = probe.ship_at(cell).cells() if r == BoardModel.ShotResult.SUNK else []
+		shadow.record_result(cell, r, cells)
+	check(FleetProof.verify(commit, salt, fleet, shadow).ok, "uczciwa flota przechodzi weryfikację")
+	check(not FleetProof.verify(commit, "zla-sol", fleet, shadow).ok, "zła sól jest wykrywana")
+	# Kłamstwo: pudło zgłoszone tam, gdzie stał okręt.
+	var liar := BoardModel.new()
+	var ship_cell: Vector2i = real.ships[0].origin
+	liar.record_result(ship_cell, BoardModel.ShotResult.MISS, [])
+	var verdict := FleetProof.verify(commit, salt, fleet, liar)
+	check(not verdict.ok, "fałszywe pudło jest wykrywane")
+	# Podmiana floty po bitwie.
+	var other := BoardModel.new()
+	rng.seed = 78
+	FleetPlacer.place_random(other, FleetRules.CLASSIC_FLEET, rng)
+	check(not FleetProof.verify(commit, salt, FleetProof.encode(other), shadow).ok, "podmiana floty jest wykrywana")

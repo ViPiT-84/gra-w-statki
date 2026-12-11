@@ -29,6 +29,7 @@ var _turn := 0
 var _last_shooter := -1
 var _own_hits := {}          # indeks okrętu własnego -> liczba trafień (stan pokazany)
 var _enemy_sunk: Array[int] = []  # długości zatopionych okrętów wroga (stan pokazany)
+var _verdict := {}  # gra sieciowa: wynik FleetProof po partii
 
 
 func _ready() -> void:
@@ -68,6 +69,7 @@ func _ready() -> void:
 	net.peer_left.connect(_on_net_peer_left)
 	net.outgoing_resolved.connect(_on_net_event)
 	net.incoming_resolved.connect(_on_net_event)
+	net.verified.connect(_on_net_verified)
 
 	hud = Hud.new()
 	add_child(hud)
@@ -158,6 +160,7 @@ func _prepare_session() -> void:
 	_last_shooter = -1
 	_own_hits = {}
 	_enemy_sunk = []
+	_verdict = {}
 	ocean.clear_ripples()
 	player_grid.setup(session.player_board, true, "FLOTA WŁASNA")
 	enemy_grid.setup(session.enemy_board, false, "WODY WROGA")
@@ -205,7 +208,11 @@ func _on_net_match_started(my_turn: bool) -> void:
 
 
 func _on_net_peer_left() -> void:
+	var checked := net.was_checked()
 	net.leave()
+	if session.is_over() and not checked:
+		_verdict = {"ok": false, "reason": "przeciwnik rozłączył się przed sprawdzeniem floty"}
+		_show_verdict()
 	if state == State.OVER:
 		hud.flash_toast("Przeciwnik opuścił grę", Palette.TEXT_MUTED)
 		return
@@ -226,6 +233,21 @@ func _on_net_event(event: ShotEvent) -> void:
 		_enter(State.ANIMATING)
 	var events: Array[ShotEvent] = [event]
 	director.play(events)
+
+
+func _on_net_verified(ok: bool, reason: String) -> void:
+	_verdict = {"ok": ok, "reason": reason}
+	_show_verdict()
+
+
+func _show_verdict() -> void:
+	if state != State.OVER or _verdict.is_empty():
+		return
+	if _verdict.ok:
+		enemy_grid.reveal_all(Palette.HOLO)
+		hud.set_end_note("Flota przeciwnika sprawdzona: wszystkie odpowiedzi były uczciwe.", Palette.VALID)
+	else:
+		hud.set_end_note("Nie można potwierdzić wyniku: %s." % _verdict.reason, Palette.INVALID)
 
 
 func _back_to_menu() -> void:
@@ -285,6 +307,7 @@ func _enter(new_state: State) -> void:
 			hud.set_action("KONIEC BITWY", false)
 			var acc := 0.0 if session.player_shots == 0 else 100.0 * session.player_hits / session.player_shots
 			var opponent := "Przeciwnik: gracz sieciowy" if online else "Poziom: %s" % DIFFICULTY_NAMES[session.ai.difficulty]
+			hud.set_end_note("Sprawdzam flotę przeciwnika…" if online else "", Palette.TEXT_MUTED)
 			hud.show_end(session.player_won(), "Tury  %d\nStrzały  %d\nTrafienia  %d\nCelność  %d%%\n%s" % [_turn, session.player_shots, session.player_hits, roundi(acc), opponent])
 
 

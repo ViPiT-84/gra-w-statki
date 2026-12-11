@@ -53,6 +53,7 @@ var end_screen: Control
 var end_title: Label
 var end_stats: Label
 var end_again: Button
+var end_note: Label
 var _notice_tween: Tween
 
 
@@ -577,6 +578,11 @@ func _build_end() -> void:
 	end_stats.theme_type_variation = "Mono"
 	end_stats.add_theme_color_override("font_color", Palette.TEXT_MUTED)
 	box.add_child(end_stats)
+	end_note = Label.new()
+	end_note.theme_type_variation = "Caption"
+	end_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	end_note.custom_minimum_size.x = 440
+	box.add_child(end_note)
 	box.add_child(_gap(8))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -675,6 +681,12 @@ func show_end(won: bool, stats: String) -> void:
 	end_title.text = "ZWYCIĘSTWO" if won else "PORAŻKA"
 	end_title.add_theme_color_override("font_color", Palette.TEXT if won else Palette.SUNK)
 	end_stats.text = stats
+
+
+func set_end_note(text: String, color: Color) -> void:
+	end_note.text = text
+	end_note.visible = text != ""
+	end_note.add_theme_color_override("font_color", color)
 
 
 func set_again_visible(on: bool) -> void:

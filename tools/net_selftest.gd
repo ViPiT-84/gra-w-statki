@@ -28,6 +28,7 @@ func _initialize() -> void:
 	net.match_started.connect(func(mine): print("[%s] start, mój ruch: %s" % [role, mine]); _try_fire())
 	net.outgoing_resolved.connect(_on_event)
 	net.incoming_resolved.connect(_on_event)
+	net.verified.connect(func(ok, reason): print("[%s] WERYFIKACJA: %s %s" % [role, "OK" if ok else "BŁĄD", reason]); quit(0 if ok else 4))
 	net.peer_left.connect(func(): print("[%s] przeciwnik wyszedł" % role); quit(2))
 	if role == "host":
 		net.host.call_deferred()
@@ -40,7 +41,7 @@ func _on_event(event: ShotEvent) -> void:
 	if event.ends_game:
 		var won := net.session.player_won()
 		print("[%s] KONIEC: %s, strzały %d, trafienia %d, zatopione u mnie %d, u wroga %d" % [role, "wygrana" if won else "przegrana", net.session.player_shots, net.session.player_hits, net.session.player_board.sunk_count(), net.session.enemy_board.sunk_count()])
-		create_timer(0.5).timeout.connect(func(): quit(0))
+		create_timer(5.0).timeout.connect(func(): print("[%s] brak weryfikacji" % role); quit(5))
 		return
 	_try_fire.call_deferred()
 

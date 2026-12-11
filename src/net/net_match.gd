@@ -12,6 +12,8 @@ signal match_started(my_turn: bool)
 signal peer_left
 signal outgoing_resolved(event: ShotEvent)
 signal incoming_resolved(event: ShotEvent)
+## Po partii: wynik sprawdzenia floty przeciwnika (FleetProof).
+signal verified(ok: bool, reason: String)
 
 const PORT := 24680
 
@@ -25,6 +27,10 @@ var _remote_ready := false
 var _awaiting := false
 var _started := false
 var _pending_cell := Vector2i(-1, -1)
+var _salt := ""
+var _remote_commit := ""
+var _revealed := false
+var _checked := false
 
 
 func host() -> Error:
@@ -86,6 +92,10 @@ func _reset() -> void:
 	_awaiting = false
 	_started = false
 	_pending_cell = Vector2i(-1, -1)
+	_salt = ""
+	_remote_commit = ""
+	_revealed = false
+	_checked = false
 	my_turn = false
 
 
@@ -114,16 +124,18 @@ func _on_connection_failed() -> void:
 
 func set_ready() -> void:
 	_local_ready = true
-	_rpc_ready.rpc_id(_peer_id)
+	_salt = FleetProof.new_salt()
+	_rpc_ready.rpc_id(_peer_id, FleetProof.commitment(_salt, FleetProof.encode(session.player_board)))
 	if not _remote_ready:
 		status_changed.emit("Flota gotowa. Czekam na przeciwnika…")
 	_try_start()
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _rpc_ready() -> void:
-	if multiplayer.get_remote_sender_id() != _peer_id:
+func _rpc_ready(commit: String) -> void:
+	if multiplayer.get_remote_sender_id() != _peer_id or _remote_ready or commit.length() != 64:
 		return
+	_remote_commit = commit
 	_remote_ready = true
 	_try_start()
 
@@ -163,6 +175,7 @@ func _rpc_shot(cell: Vector2i) -> void:
 	if event.result == BoardModel.ShotResult.MISS:
 		my_turn = true
 	incoming_resolved.emit(event)
+	_maybe_reveal()
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -177,6 +190,7 @@ func _rpc_result(cell: Vector2i, result: int, cells: Array) -> void:
 	if result == BoardModel.ShotResult.MISS:
 		my_turn = false
 	outgoing_resolved.emit(event)
+	_maybe_reveal()
 
 
 ## Odpowiedź przeciwnika musi mieć sens: znany wynik, a przy zatopieniu prosty,
@@ -201,3 +215,32 @@ func _valid_result(cell: Vector2i, result: int, cells: Array) -> bool:
 		if typed[i] != typed[0] + step * i:
 			return false
 	return true
+
+
+# ---------- weryfikacja po partii ----------
+
+func _maybe_reveal() -> void:
+	if _revealed or not session.is_over():
+		return
+	_revealed = true
+	_rpc_reveal.rpc_id(_peer_id, _salt, FleetProof.encode(session.player_board))
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_reveal(salt: String, fleet: Array) -> void:
+	if multiplayer.get_remote_sender_id() != _peer_id or _checked or not session.is_over():
+		return
+	_checked = true
+	var check := FleetProof.verify(_remote_commit, salt, fleet, session.enemy_board)
+	if check.ok:
+		# Pokaż resztę floty przeciwnika, której nie zatopiliśmy.
+		var real: BoardModel = check.board
+		for ship in real.ships:
+			if session.enemy_board.ship_at(ship.origin) == null:
+				session.enemy_board.ships.append(Ship.new(ship.origin, ship.length, ship.horizontal))
+	verified.emit(check.ok, check.reason)
+
+
+## Czy przeciwnik zdążył ujawnić flotę (false = rozłączył się przed weryfikacją).
+func was_checked() -> bool:
+	return _checked
