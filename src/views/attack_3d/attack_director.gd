@@ -97,9 +97,12 @@ func _present(event: ShotEvent) -> void:
 	var target := grid.cell_center(event.cell)
 	var lock := grid.make_target_lock(event.cell)
 	lock.scale = Vector3(1.8, 1, 1.8)
+	# Słaba referencja: lambda nie może trzymać zwolnionego węzła (błąd „Lambda capture was freed”).
+	var lock_ref: WeakRef = weakref(lock)
 	var free_lock := func():
-		if is_instance_valid(lock):
-			lock.queue_free()
+		var l = lock_ref.get_ref()
+		if l:
+			l.queue_free()
 
 	if not _wants_cinematic(event):
 		_tween = create_tween()
@@ -225,6 +228,7 @@ func _apply_result(event: ShotEvent, grid: BoardGrid3D, target: Vector3, with_ef
 			grid.show_marker(event.cell, BoardModel.CellState.HIT)
 			grid.add_ripple(event.cell, 0.7)
 			grid.add_fire(event.cell)
+			grid.add_damage(event.cell)
 			if with_effects:
 				grid.add_child(AttackEffects.explosion(grid.to_local(target) + Vector3(0, 0.25, 0)))
 		BoardModel.ShotResult.SUNK:

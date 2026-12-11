@@ -52,6 +52,13 @@ Przez internet gospodarz musi przekierować port UDP 24680 na routerze. Test dw�
 - **Zakładka „Widok” w menu**: kamera dowódcy (każdy strzał / tylko trafienia / wyłączona), tempo animacji, włączanie i wyłączanie paneli. Klawisz Tab chowa panele w bitwie.
 - **Skalowanie interfejsu usunięte.**
 
+## Nowe w 0.6.0 (decyzja 008)
+
+- **Baner zatopienia** z klasą okrętu i liczbą okrętów, które zostały na wodzie.
+- **Ślady trafień**: osmalenia na pokładzie i burtach, a uszkodzony okręt osiada i przechyla się na burtę.
+- **Pora dnia** w ustawieniach: dzień albo zachód słońca.
+- **Playtest** (`tools/playtest.gd`): automatyczne pełne partie w CI. Naprawione błędy zwolnionych węzłów w efektach.
+
 ## Nowe w 0.5.0 (decyzja 007)
 
 - **Powrót do bitwy z menu**: MENU i Esc w trakcie gry otwierają menu z przyciskiem „Wróć do bitwy”. Gra z komputerem jest wtedy wstrzymana.
@@ -84,6 +91,7 @@ Gotowe paczki są w zakładce [Releases](https://github.com/ViPiT-84/gra-w-statk
 
 ```
 godot --headless --script res://tests/run_tests.gd
+godot --headless --script res://tools/playtest.gd
 ```
 
 Te same testy i test gry sieciowej uruchamia GitHub Actions przy każdym pull requeście.

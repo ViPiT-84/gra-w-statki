@@ -24,6 +24,7 @@ signal speed_selected(speed: float)
 signal camera_mode_selected(mode: int)
 signal panels_changed
 signal auto_exclude_toggled(on: bool)
+signal time_of_day_selected(mode: int)
 
 const FEED_SHADER := preload("res://assets/shaders/feed_overlay.gdshader")
 const SIDE_WIDTH := 280
@@ -75,6 +76,7 @@ var fullscreen_check: CheckButton
 var exclude_check: CheckButton
 var speed_buttons := {}
 var camera_buttons := {}
+var time_buttons := {}
 var fleets_check: CheckButton
 var log_check: CheckButton
 var hints_check: CheckButton
@@ -83,6 +85,12 @@ var show_log := true
 var show_hints := true
 var _focus := false
 var sound_button: Button
+var banner: Control
+var _banner_caption: Label
+var _banner_title: Label
+var _banner_sub: Label
+var _banner_lines: Array[ColorRect] = []
+var _banner_tween: Tween
 var _notice_tween: Tween
 
 
@@ -128,6 +136,7 @@ func _ready() -> void:
 	_build_right()
 	_build_action()
 	_build_notice()
+	_build_banner()
 	_build_menu()
 	_build_end()
 	_wire_click_sounds(root)
@@ -428,6 +437,89 @@ func _build_notice() -> void:
 	row.add_child(notice_label)
 
 
+## Baner zatopienia (decyzja 008): duży napis z klasą okrętu na środku ekranu,
+## także nad obrazem z kamery dowódcy.
+func _build_banner() -> void:
+	# Pasek przyciemnienia przez całą szerokość ekranu, żeby napis był czytelny na każdym tle.
+	banner = PanelContainer.new()
+	var band := StyleBoxFlat.new()
+	band.bg_color = Color(0.03, 0.045, 0.055, 0.72)
+	band.content_margin_top = 18
+	band.content_margin_bottom = 18
+	banner.add_theme_stylebox_override("panel", band)
+	banner.set_anchors_preset(Control.PRESET_HCENTER_WIDE)
+	banner.anchor_top = 0.5
+	banner.anchor_bottom = 0.5
+	banner.offset_top = -190
+	banner.offset_bottom = -20
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.modulate.a = 0.0
+	banner.visible = false
+	root.add_child(banner)
+	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 6)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.add_child(col)
+	_banner_caption = Label.new()
+	_banner_caption.theme_type_variation = "Caption"
+	_banner_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner_caption.add_theme_font_size_override("font_size", 16)
+	col.add_child(_banner_caption)
+	col.add_child(_banner_line())
+	_banner_title = Label.new()
+	_banner_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner_title.add_theme_font_override("font", UiTheme.display(true, 10))
+	_banner_title.add_theme_font_size_override("font_size", 76)
+	_banner_title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	_banner_title.add_theme_constant_override("shadow_offset_y", 3)
+	col.add_child(_banner_title)
+	col.add_child(_banner_line())
+	_banner_sub = Label.new()
+	_banner_sub.theme_type_variation = "Mono"
+	_banner_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner_sub.add_theme_font_size_override("font_size", 15)
+	_banner_sub.add_theme_color_override("font_color", Palette.TEXT)
+	col.add_child(_banner_sub)
+
+
+func _banner_line() -> Control:
+	var holder := CenterContainer.new()
+	var line := ColorRect.new()
+	line.custom_minimum_size = Vector2(560, 2)
+	line.pivot_offset = Vector2(280, 1)
+	holder.add_child(line)
+	_banner_lines.append(line)
+	return holder
+
+
+## Pokazuje baner zatopienia; `mine` = zatopiliśmy okręt wroga.
+func show_sunk_banner(ship_class: String, mine: bool, remaining: int) -> void:
+	var color := Palette.SUNK if mine else Palette.INVALID
+	_banner_caption.text = "OKRĘT WROGA ZATOPIONY" if mine else "STRACILIŚMY OKRĘT"
+	_banner_caption.add_theme_color_override("font_color", color)
+	_banner_title.text = ship_class.to_upper()
+	_banner_title.add_theme_color_override("font_color", Palette.TEXT)
+	_banner_sub.text = ("Flocie wroga zostało %d z 10 okrętów" if mine else "Na wodzie zostało nam %d z 10 okrętów") % remaining
+	for l in _banner_lines:
+		l.color = color
+		l.scale.x = 0.0
+	if _banner_tween:
+		_banner_tween.kill()
+	banner.visible = true
+	banner.modulate.a = 0.0
+	_banner_title.scale = Vector2.ONE
+	_banner_tween = create_tween()
+	_banner_tween.tween_property(banner, "modulate:a", 1.0, 0.15)
+	_banner_tween.set_parallel(true)
+	for l in _banner_lines:
+		_banner_tween.tween_property(l, "scale:x", 1.0, 0.45).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	_banner_tween.set_parallel(false)
+	_banner_tween.tween_interval(1.9)
+	_banner_tween.tween_property(banner, "modulate:a", 0.0, 0.5)
+	_banner_tween.tween_callback(func(): banner.visible = false)
+
+
 func _build_feed() -> void:
 	feed = Control.new()
 	feed.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -618,6 +710,20 @@ func _build_settings_page(page: VBoxContainer) -> void:
 	fullscreen_check.focus_mode = Control.FOCUS_NONE
 	fullscreen_check.toggled.connect(func(on: bool): fullscreen_toggled.emit(on))
 	page.add_child(fullscreen_check)
+	var tod_row := HBoxContainer.new()
+	tod_row.add_theme_constant_override("separation", 4)
+	var tod_label := Label.new()
+	tod_label.text = "Pora dnia"
+	tod_label.custom_minimum_size.x = 150
+	tod_row.add_child(tod_label)
+	var tod_group := ButtonGroup.new()
+	for m in [0, 1]:
+		var b := _toggle(["DZIEŃ", "ZACHÓD SŁOŃCA"][m], tod_group)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func(): time_of_day_selected.emit(m))
+		time_buttons[m] = b
+		tod_row.add_child(b)
+	page.add_child(tod_row)
 	page.add_child(_gap(6))
 
 	page.add_child(_menu_section("Strzał i kamera"))
@@ -942,6 +1048,8 @@ func apply_settings(settings: GameSettings) -> void:
 	for m in camera_buttons:
 		(camera_buttons[m] as Button).set_pressed_no_signal(m == settings.camera_mode)
 	_describe_camera(settings.camera_mode)
+	for m in time_buttons:
+		(time_buttons[m] as Button).set_pressed_no_signal(m == settings.time_of_day)
 	show_fleets = settings.show_fleets
 	show_log = settings.show_log
 	show_hints = settings.show_hints

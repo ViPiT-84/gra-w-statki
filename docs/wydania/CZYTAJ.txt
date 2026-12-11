@@ -1,4 +1,4 @@
-GRA W STATKI 0.5.0
+GRA W STATKI 0.6.0
 
 Uruchomienie
   Windows: Statki.exe (przy pierwszym uruchomieniu SmartScreen może ostrzec,

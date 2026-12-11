@@ -17,6 +17,8 @@ var hud: Hud
 var net: NetMatch
 var ocean: Ocean
 var world_env: WorldEnvironment
+var sun: DirectionalLight3D
+var sky_mat: ShaderMaterial
 var player_grid: BoardGrid3D
 var enemy_grid: BoardGrid3D
 
@@ -120,6 +122,10 @@ func _ready() -> void:
 		auto_exclude = on
 		settings.auto_exclude = on
 		settings.save())
+	hud.time_of_day_selected.connect(func(m: int):
+		apply_time_of_day(m)
+		settings.time_of_day = m
+		settings.save())
 	hud.ui_clicked.connect(func(): sound.play("click", -6.0))
 	hud.difficulty_selected.connect(func(d: AiOpponent.Difficulty): _difficulty = d)
 
@@ -130,15 +136,41 @@ func _ready() -> void:
 	director.speed = settings.anim_speed
 	director.camera_mode = settings.camera_mode as AttackDirector.CameraMode
 	hud.apply_settings(settings)
+	apply_time_of_day(settings.time_of_day)
 	_apply_display()
 	AttackEffects._puff()  # tekstura dymu liczona raz przy starcie, nie przy pierwszym wybuchu
 	_prepare_session()
 	_enter(State.MENU)
 
 
+## Pora dnia (decyzja 008): 0 = dzień, 1 = zachód słońca. Zmienia słońce, niebo i mgłę.
+const TIMES_OF_DAY := [
+	{"sun": Vector3(-34, 150, 0), "sun_color": Color("#ffe6c4"), "energy": 1.3, "ambient": 0.8,
+		"zenith": Color(0.16, 0.30, 0.48), "horizon": Color(0.66, 0.74, 0.80), "below": Color(0.05, 0.11, 0.15),
+		"cloud_light": Color(1.0, 0.97, 0.92), "cloud_shadow": Color(0.42, 0.48, 0.56), "fog": Color(0.66, 0.74, 0.80)},
+	{"sun": Vector3(-9, 155, 0), "sun_color": Color("#ffa060"), "energy": 1.15, "ambient": 0.6,
+		"zenith": Color(0.13, 0.17, 0.32), "horizon": Color(0.95, 0.58, 0.36), "below": Color(0.05, 0.07, 0.1),
+		"cloud_light": Color(1.0, 0.66, 0.44), "cloud_shadow": Color(0.3, 0.24, 0.32), "fog": Color(0.8, 0.55, 0.42)},
+]
+
+
+func apply_time_of_day(mode: int) -> void:
+	var t: Dictionary = TIMES_OF_DAY[clampi(mode, 0, TIMES_OF_DAY.size() - 1)]
+	sun.rotation_degrees = t.sun
+	sun.light_color = t.sun_color
+	sun.light_energy = t.energy
+	var env := world_env.environment
+	env.ambient_light_energy = t.ambient
+	env.fog_light_color = t.fog
+	for key in ["zenith", "horizon", "below", "cloud_light", "cloud_shadow"]:
+		var c: Color = t[key]
+		var uniform_name: String = key + "_color" if key in ["zenith", "horizon", "below"] else key
+		sky_mat.set_shader_parameter(uniform_name, Vector3(c.r, c.g, c.b))
+
+
 func _build_world() -> void:
 	# Niebo z chmurami i nisko stojące słońce: odbicia na wodzie i horyzont w kamerze dowódcy.
-	var sky_mat := ShaderMaterial.new()
+	sky_mat = ShaderMaterial.new()
 	sky_mat.shader = preload("res://assets/shaders/sky.gdshader")
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
@@ -168,10 +200,7 @@ func _build_world() -> void:
 	world.environment = env
 	add_child(world)
 
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-34, 150, 0)
-	sun.light_energy = 1.3
-	sun.light_color = Color("#ffe6c4")
+	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 60.0
 	add_child(sun)
@@ -515,7 +544,10 @@ func _on_event_presented(event: ShotEvent) -> void:
 			hud.flash_toast(("Trafiony · %s" if mine else "Wróg trafił · %s") % cell, Palette.HIT)
 		BoardModel.ShotResult.SUNK:
 			var cls: String = ShipMeshFactory.CLASS_NAMES.get(event.ship.length if event.ship else 1, "Okręt")
-			hud.flash_toast(("%s wroga zatopiony" if mine else "Straciliśmy okręt: %s") % cls, Palette.SUNK)
+			var board: BoardModel = session.enemy_board if mine else session.player_board
+			var total := FleetRules.CLASSIC_FLEET.size()
+			var lost := _enemy_sunk.size() if mine else board.sunk_count()
+			hud.show_sunk_banner(cls, mine, total - lost)
 
 
 func _exclude_around(ship: Ship) -> void:
