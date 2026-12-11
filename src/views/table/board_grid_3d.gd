@@ -5,6 +5,8 @@ extends Node3D
 
 const BOARD_SHADER := preload("res://assets/shaders/holo_board.gdshader")
 const COLUMNS := "ABCDEFGHIJ"
+## Woda leży nieco nad blatem, żeby fale nie chowały się pod stołem.
+const WATER_LEVEL := 0.06
 
 var board: BoardModel
 var reveal_ships := false
@@ -18,6 +20,10 @@ var _ghost: Node3D
 var _ship_nodes: Dictionary = {}  # Ship -> Node3D
 var _markers: Dictionary = {}  # Vector2i -> Node3D
 var _fires: Dictionary = {}  # Vector2i -> Node3D
+var _mask: Image
+var _mask_tex: ImageTexture
+var _ripples: Array[Vector4] = []
+var _ripple_slot := 0
 
 
 func setup(p_board: BoardModel, p_reveal: bool, title: String) -> void:
@@ -33,13 +39,23 @@ func setup(p_board: BoardModel, p_reveal: bool, title: String) -> void:
 	_plane = MeshInstance3D.new()
 	var plane_mesh := PlaneMesh.new()
 	plane_mesh.size = Vector2(size, size)
+	plane_mesh.subdivide_width = 60
+	plane_mesh.subdivide_depth = 60
 	_plane.mesh = plane_mesh
 	_plane_mat = ShaderMaterial.new()
 	_plane_mat.shader = BOARD_SHADER
 	_plane_mat.set_shader_parameter("line_color", Palette.HOLO)
 	_plane_mat.set_shader_parameter("hover_color", Palette.HOLO)
 	_plane.material_override = _plane_mat
+	_plane.position.y = WATER_LEVEL
 	add_child(_plane)
+	_mask = Image.create(size, size, false, Image.FORMAT_RGB8)
+	_mask_tex = ImageTexture.create_from_image(_mask)
+	_plane_mat.set_shader_parameter("cell_mask", _mask_tex)
+	_ripples.clear()
+	for i in 8:
+		_ripples.append(Vector4.ZERO)
+	_plane_mat.set_shader_parameter("ripples", _ripples)
 
 	_ships_root = Node3D.new()
 	add_child(_ships_root)
@@ -47,6 +63,11 @@ func setup(p_board: BoardModel, p_reveal: bool, title: String) -> void:
 	add_child(_markers_root)
 	_build_labels(title)
 	rebuild_ships()
+
+
+func _process(_delta: float) -> void:
+	if _plane_mat:
+		_plane_mat.set_shader_parameter("now", Time.get_ticks_msec() / 1000.0)
 
 
 func cell_local(cell: Vector2i) -> Vector3:
@@ -78,9 +99,30 @@ func rebuild_ships() -> void:
 	for node in _ships_root.get_children():
 		node.queue_free()
 	_ship_nodes.clear()
+	for x in size:
+		for y in size:
+			_set_mask(Vector2i(x, y), 0, 0.0, false)
+	_mask_tex.update(_mask)
 	if reveal_ships:
 		for ship in board.ships:
 			_add_ship_node(ship, Palette.OWN_SHIP)
+
+
+## Pierścień fali na wodzie w miejscu strzału.
+func add_ripple(cell: Vector2i, strength := 1.0) -> void:
+	var uv := (Vector2(cell) + Vector2(0.5, 0.5)) / size
+	var now := Time.get_ticks_msec() / 1000.0
+	_ripples[_ripple_slot] = Vector4(uv.x, uv.y, now, strength)
+	_ripple_slot = (_ripple_slot + 1) % _ripples.size()
+	_plane_mat.set_shader_parameter("ripples", _ripples)
+
+
+func _set_mask(cell: Vector2i, channel: int, value: float, upload := true) -> void:
+	var c := _mask.get_pixelv(cell)
+	c[channel] = value
+	_mask.set_pixelv(cell, c)
+	if upload:
+		_mask_tex.update(_mask)
 
 
 func ship_node(ship: Ship) -> Node3D:
@@ -107,6 +149,9 @@ func _add_ship_node(ship: Ship, color: Color) -> void:
 		node.rotation.y = -PI / 2
 	_ships_root.add_child(node)
 	_ship_nodes[ship] = node
+	for c in cells:
+		_set_mask(c, 0, 1.0, false)
+	_mask_tex.update(_mask)
 
 
 func show_ghost(origin: Vector2i, length: int, horizontal: bool, valid: bool) -> void:
@@ -140,7 +185,7 @@ func show_marker(cell: Vector2i, state: BoardModel.CellState) -> Node3D:
 			torus.outer_radius = 0.28
 			ring.mesh = torus
 			ring.material_override = _glow_mat(Palette.MISS, 2.2)
-			ring.position.y = 0.03
+			ring.position.y = 0.11
 			ring.scale.y = 0.4
 			marker.add_child(ring)
 		BoardModel.CellState.HIT:
@@ -154,11 +199,16 @@ func show_marker(cell: Vector2i, state: BoardModel.CellState) -> Node3D:
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			mat.albedo_color.a = 0.55
 			tile.material_override = mat
-			tile.position.y = 0.02
+			tile.position.y = 0.1
 			marker.add_child(tile)
-			_add_cross(marker, Palette.SUNK.lightened(0.25), 0.06)
+			_add_cross(marker, Palette.SUNK.lightened(0.25), 0.14)
 	_markers_root.add_child(marker)
 	_markers[cell] = marker
+	match state:
+		BoardModel.CellState.MISS:
+			_set_mask(cell, 2, 1.0)
+		BoardModel.CellState.HIT, BoardModel.CellState.SUNK:
+			_set_mask(cell, 1, 1.0)
 	return marker
 
 

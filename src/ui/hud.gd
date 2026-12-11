@@ -10,6 +10,9 @@ signal start_battle_requested
 signal randomize_requested
 signal clear_requested
 signal quit_requested
+signal difficulty_selected(difficulty: AiOpponent.Difficulty)
+signal sound_toggled(enabled: bool)
+signal ui_clicked
 
 const FEED_SHADER := preload("res://assets/shaders/feed_overlay.gdshader")
 
@@ -52,6 +55,14 @@ func _ready() -> void:
 	_build_menu()
 	_build_placement()
 	_build_end()
+	_wire_click_sounds(root)
+
+
+func _wire_click_sounds(node: Node) -> void:
+	for child in node.get_children():
+		if child is BaseButton:
+			(child as BaseButton).pressed.connect(func(): ui_clicked.emit())
+		_wire_click_sounds(child)
 
 
 # ---------- budowa ----------
@@ -123,6 +134,15 @@ func _build_top_bar() -> void:
 		cinematic_button.text = "Kamera dowódcy: wł." if on else "Kamera dowódcy: wył."
 		cinematic_toggled.emit(on))
 	obox.add_child(cinematic_button)
+	var sound_button := Button.new()
+	sound_button.focus_mode = Control.FOCUS_NONE
+	sound_button.toggle_mode = true
+	sound_button.button_pressed = true
+	sound_button.text = "Dźwięk: wł."
+	sound_button.toggled.connect(func(on: bool):
+		sound_button.text = "Dźwięk: wł." if on else "Dźwięk: wył."
+		sound_toggled.emit(on))
+	obox.add_child(sound_button)
 	row.add_child(opts)
 
 
@@ -259,6 +279,27 @@ func _build_menu() -> void:
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub.add_theme_color_override("font_color", Palette.TEXT_MUTED)
 	box.add_child(sub)
+	box.add_child(_gap(6))
+	var diff_cap := Label.new()
+	diff_cap.text = "POZIOM PRZECIWNIKA"
+	diff_cap.theme_type_variation = "Caption"
+	box.add_child(diff_cap)
+	var diff_row := HBoxContainer.new()
+	diff_row.add_theme_constant_override("separation", 6)
+	var diff_group := ButtonGroup.new()
+	var labels := {AiOpponent.Difficulty.EASY: "Łatwy", AiOpponent.Difficulty.NORMAL: "Normalny", AiOpponent.Difficulty.HARD: "Trudny"}
+	for d in labels:
+		var b := _toggle(labels[d], diff_group)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.button_pressed = d == AiOpponent.Difficulty.NORMAL
+		b.pressed.connect(func(): difficulty_selected.emit(d))
+		diff_row.add_child(b)
+	box.add_child(diff_row)
+	var diff_hint := Label.new()
+	diff_hint.theme_type_variation = "Caption"
+	diff_hint.text = "Trudny liczy mapę prawdopodobieństwa wszystkich możliwych ułożeń twojej floty."
+	diff_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(diff_hint)
 	box.add_child(_gap(10))
 	var play := Button.new()
 	play.text = "Nowa bitwa"
@@ -368,12 +409,12 @@ func show_placement(on: bool, remaining: Array = []) -> void:
 		start_button.disabled = not remaining.is_empty()
 
 
-func show_end(won: bool, shots: int, hits: int) -> void:
+func show_end(won: bool, shots: int, hits: int, difficulty_name := "") -> void:
 	end_screen.visible = true
 	end_title.text = "Zwycięstwo" if won else "Porażka"
 	end_title.add_theme_color_override("font_color", Palette.HOLO if won else Palette.SUNK)
 	var acc := 0.0 if shots == 0 else 100.0 * hits / shots
-	end_stats.text = "Strzały: %d\nTrafienia: %d\nCelność: %.0f%%" % [shots, hits, acc]
+	end_stats.text = "Przeciwnik: %s\nStrzały: %d\nTrafienia: %d\nCelność: %.0f%%" % [difficulty_name, shots, hits, acc]
 
 
 func hide_end() -> void:

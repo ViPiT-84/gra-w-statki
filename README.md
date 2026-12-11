@@ -15,6 +15,12 @@ Platforma docelowa: komputer (Windows, Linux, macOS), renderer Forward+.
 - Stany pól rozróżnione kształtem i kolorem (paleta bezpieczna dla daltonistów), skala interfejsu Ctrl +/−.
 - Przeciwnik komputerowy, ekran końcowy ze statystykami.
 
+## Nowe w M2 (decyzja 002)
+
+- **Trzy poziomy przeciwnika** do wyboru w menu. Średnio do wygranej potrzebuje: łatwy 88, normalny 74, trudny 55 strzałów. Trudny liczy mapę prawdopodobieństwa wszystkich możliwych ułożeń floty.
+- **Woda proceduralna**: fale, piana wokół kadłubów, pierścienie fal po każdym strzale, plamy paliwa po trafieniach.
+- **Dźwięk proceduralny** generowany w kodzie (bez plików audio): wystrzał, plusk, wybuch, skrzypienie tonącego kadłuba, sonar na początku tury, kliknięcia, szum sali dowodzenia. Przycisk „Dźwięk” wycisza.
+
 ## Uruchomienie
 
 1. Pobierz [Godot 4.7](https://godotengine.org/download) (wersja standardowa, nie .NET).
@@ -35,6 +41,7 @@ godot --headless --script res://tests/run_tests.gd
 | `src/views/table/` | Stół operacyjny: plansze 3D, kamery mapa/diorama, wybór pola |
 | `src/views/attack_3d/` | Reżyser sekwencji strzału i efekty proceduralne |
 | `src/ui/` | HUD, karty floty, motyw i paleta |
+| `src/audio/` | Synteza dźwięków i odtwarzacz efektów |
 | `assets/` | Shadery i fonty (Inter Tight, JetBrains Mono, licencja OFL) |
 | `tools/` | Zrzuty ekranu: `xvfb-run godot --script res://tools/capture.gd -- <katalog>` |
 | `scenes/` | Sceny Godota |
