@@ -4,6 +4,17 @@ Gra w statki w silniku **Godot 4.7** (licencja MIT): plansza w 2D i w rzucie izo
 
 Platforma docelowa: komputer (Windows, Linux, macOS), renderer Forward+.
 
+![Diorama](docs/zrzuty/09_po_turze_wroga.png)
+
+## Co już działa (przyrost M1)
+
+- Stół operacyjny 3D z dwiema planszami. **Mapa 2D** (klawisz 1) i **Diorama** izometryczna (klawisz 2), płynne przejście kamery.
+- Rozstawianie floty myszą lub klawiaturą (R obraca), z podglądem i walidacją, albo losowo.
+- **Kamera dowódcy**: każdy strzał to krótka sekwencja 3D. Pudło to plusk i pierścień na wodzie, trafienie to wybuch i ogień, zatopienie to przechył i pójście na dno.
+- Sekwencje można pominąć (Spacja), pominąć całą turę wroga (Esc), przyspieszyć (Tempo) albo wyłączyć.
+- Stany pól rozróżnione kształtem i kolorem (paleta bezpieczna dla daltonistów), skala interfejsu Ctrl +/−.
+- Przeciwnik komputerowy, ekran końcowy ze statystykami.
+
 ## Uruchomienie
 
 1. Pobierz [Godot 4.7](https://godotengine.org/download) (wersja standardowa, nie .NET).
@@ -20,11 +31,12 @@ godot --headless --script res://tests/run_tests.gd
 
 | Katalog | Zawartość |
 |---|---|
-| `src/core/` | Logika gry niezależna od grafiki: plansza, statki, zasady floty, przeciwnik komputerowy |
-| `src/views/board_2d/` | Widok planszy 2D |
-| `src/views/iso/` | Widok izometryczny (etap 4) |
-| `src/views/attack_3d/` | Sekwencja strzału 3D (etap 5) |
-| `src/ui/theme/` | Motyw interfejsu (etap 3) |
+| `src/core/` | Logika gry niezależna od grafiki: plansza, statki, sesja gry, przeciwnik komputerowy |
+| `src/views/table/` | Stół operacyjny: plansze 3D, kamery mapa/diorama, wybór pola |
+| `src/views/attack_3d/` | Reżyser sekwencji strzału i efekty proceduralne |
+| `src/ui/` | HUD, karty floty, motyw i paleta |
+| `assets/` | Shadery i fonty (Inter Tight, JetBrains Mono, licencja OFL) |
+| `tools/` | Zrzuty ekranu: `xvfb-run godot --script res://tools/capture.gd -- <katalog>` |
 | `scenes/` | Sceny Godota |
 | `tests/` | Testy logiki |
 | `docs/` | Dokumentacja projektu i role zespołu |
