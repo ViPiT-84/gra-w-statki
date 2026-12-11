@@ -5,8 +5,8 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 // piana na grzbietach i przy kadłubach, pierścienie fal po strzałach,
 // a na tym siatka dwóch plansz w kolorze bieli map morskich.
 
-uniform vec4 deep_color : source_color = vec4(0.015, 0.07, 0.10, 1.0);
-uniform vec4 shallow_color : source_color = vec4(0.06, 0.22, 0.26, 1.0);
+uniform vec4 deep_color : source_color = vec4(0.015, 0.075, 0.105, 1.0);
+uniform vec4 shallow_color : source_color = vec4(0.06, 0.24, 0.28, 1.0);
 uniform vec4 foam_color : source_color = vec4(0.92, 0.95, 0.96, 1.0);
 uniform vec4 grid_color : source_color = vec4(0.86, 0.91, 0.93, 1.0);
 uniform vec4 scorch_color : source_color = vec4(0.05, 0.04, 0.03, 1.0);
@@ -15,7 +15,7 @@ uniform sampler2D ripple_normal_b : hint_normal, filter_linear_mipmap, repeat_en
 uniform sampler2D foam_noise : filter_linear_mipmap, repeat_enable;
 
 uniform float wave_scale = 1.0;
-uniform float grid_opacity = 0.55;
+uniform float grid_opacity = 0.5;
 
 uniform vec2 board_a_center = vec2(-6.6, 0.0);
 uniform vec2 board_b_center = vec2(6.6, 0.0);
@@ -84,16 +84,15 @@ float grid_line(vec2 cell_uv, float width) {
 }
 
 // Siatka jednej planszy; zwraca kolor do dodania i aktualizuje pianę/ślady.
-vec3 board_overlay(vec2 xz, vec2 center, sampler2D mask, vec2 hover, vec4 hover_col, inout float foam, inout float scorch, inout float hover_fill) {
+vec3 board_overlay(vec2 xz, vec2 center, sampler2D mask, vec2 hover, vec4 hover_col, inout float foam, inout float scorch, inout float hover_fill, inout float board_tint) {
 	vec2 local = xz - center + vec2(board_half);
 	vec2 size = vec2(board_half * 2.0);
+	vec2 fw = fwidth(local);
 	vec3 add = vec3(0.0);
 	// Piana przy kadłubach liczona także tuż poza planszą (miękka maska).
 	vec2 uv = local / size;
 	if (uv.x > -0.1 && uv.y > -0.1 && uv.x < 1.1 && uv.y < 1.1) {
 		vec4 m = texture(mask, uv);
-		float near_ship = smoothstep(0.06, 0.3, m.r) * (1.0 - smoothstep(0.55, 0.9, m.r));
-		foam += near_ship * 0.9;
 		scorch += smoothstep(0.25, 0.8, m.g);
 	}
 	if (local.x < 0.0 || local.y < 0.0 || local.x > size.x || local.y > size.y) {
@@ -101,10 +100,13 @@ vec3 board_overlay(vec2 xz, vec2 center, sampler2D mask, vec2 hover, vec4 hover_
 	}
 	vec2 cell = floor(local);
 	vec2 cell_uv = fract(local);
-	float lines = grid_line(cell_uv, 0.025);
-	vec2 edge = min(local, size - local);
-	float border = 1.0 - smoothstep(0.0, 0.05, min(edge.x, edge.y));
-	add += grid_color.rgb * (lines * grid_opacity * 0.35 + border * 0.9);
+	// Szerokość linii w pikselach ekranu, żeby siatka była ostra w każdym widoku.
+	vec2 dl = min(cell_uv, 1.0 - cell_uv) / max(fw, vec2(1e-4));
+	float lines = 1.0 - smoothstep(0.6, 1.4, min(dl.x, dl.y));
+	vec2 edge = min(local, size - local) / max(fw, vec2(1e-4));
+	float border = 1.0 - smoothstep(1.2, 2.4, min(edge.x, edge.y));
+	add += grid_color.rgb * (lines * grid_opacity + border);
+	board_tint = 1.0;
 	if (cell == hover) {
 		float frame = grid_line(cell_uv, 0.07);
 		add += hover_col.rgb * frame * 1.4;
@@ -121,25 +123,30 @@ void fragment() {
 	NORMAL_MAP = normalize(mix(n1, n2, 0.5));
 	NORMAL_MAP_DEPTH = 0.55;
 
-	float h = clamp(crest * 6.0 + 0.5, 0.0, 1.0);
+	float h = clamp(crest * 3.0 + 0.5, 0.0, 1.0);
 	vec3 water = mix(deep_color.rgb, shallow_color.rgb, h);
 
-	float foam = smoothstep(0.75, 1.0, h) * 0.5;
+	// Drobne grzywacze tylko na najwyższych grzbietach.
+	float foam = smoothstep(0.9, 1.0, h) * 0.6;
 	float scorch = 0.0;
 	float hover_fill = 0.0;
+	float board_tint = 0.0;
 	vec3 overlay = vec3(0.0);
-	overlay += board_overlay(xz, board_a_center, mask_a, hover_a, hover_color_a, foam, scorch, hover_fill);
-	overlay += board_overlay(xz, board_b_center, mask_b, hover_b, hover_color_b, foam, scorch, hover_fill);
+	overlay += board_overlay(xz, board_a_center, mask_a, hover_a, hover_color_a, foam, scorch, hover_fill, board_tint);
+	overlay += board_overlay(xz, board_b_center, mask_b, hover_b, hover_color_b, foam, scorch, hover_fill, board_tint);
 	foam += ripple_field(xz) * 0.9;
 
 	float noise = texture(foam_noise, xz * 0.35 + flow).r;
-	float foam_amount = clamp(foam * smoothstep(0.35, 0.75, noise + foam * 0.3), 0.0, 1.0);
+	float fine = texture(foam_noise, xz * 1.7 - flow * 2.0).r;
+	float foam_amount = clamp(foam * smoothstep(0.55, 0.8, fine * 0.7 + noise * 0.3 + foam * 0.25), 0.0, 1.0);
 
-	vec3 col = mix(water, foam_color.rgb, foam_amount);
+	// Pole planszy lekko przyciemnione, żeby siatka i okręty odcinały się od morza.
+	vec3 col = mix(water, water * 0.8, board_tint * 0.5);
+	col = mix(col, foam_color.rgb, foam_amount);
 	col = mix(col, scorch_color.rgb, clamp(scorch, 0.0, 1.0) * 0.55 * noise);
 	col = mix(col, grid_color.rgb, hover_fill);
 	ALBEDO = col;
-	EMISSION = overlay * 0.6;
+	EMISSION = overlay * 0.9;
 	ROUGHNESS = mix(0.06, 0.7, foam_amount);
 	METALLIC = 0.0;
 	SPECULAR = 0.6;

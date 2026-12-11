@@ -20,7 +20,7 @@ signal difficulty_selected(difficulty: AiOpponent.Difficulty)
 signal ui_clicked
 
 const FEED_SHADER := preload("res://assets/shaders/feed_overlay.gdshader")
-const SIDE_WIDTH := 300
+const SIDE_WIDTH := 280
 const LOG_ROWS := 16
 
 var root: Control
@@ -371,8 +371,13 @@ func _build_action() -> void:
 	hint_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	hint_label.offset_bottom = -16
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_label.add_theme_constant_override("outline_size", 6)
-	hint_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+	var hint_box := StyleBoxFlat.new()
+	hint_box.bg_color = Color("#0e1215d0")
+	hint_box.content_margin_left = 14
+	hint_box.content_margin_right = 14
+	hint_box.content_margin_top = 5
+	hint_box.content_margin_bottom = 5
+	hint_label.add_theme_stylebox_override("normal", hint_box)
 	root.add_child(hint_label)
 
 
@@ -625,6 +630,7 @@ func set_turn_number(n: int) -> void:
 
 func set_hint(text: String) -> void:
 	hint_label.text = text
+	hint_label.self_modulate.a = 1.0 if text != "" else 0.0
 
 
 func set_cursor(text: String) -> void:

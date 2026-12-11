@@ -1,10 +1,12 @@
 extends Node3D
-## Główny skrypt gry: buduje stół operacyjny i prowadzi przepływ
-## menu → rozstawienie → bitwa → ekran końcowy.
+## Główny skrypt gry: buduje scenę morską i prowadzi przepływ
+## menu → (połączenie) → rozstawienie → bitwa → ekran końcowy.
+## Tryby: gra z komputerem albo gra sieciowa przez LAN (NetMatch).
 
-enum State { MENU, PLACEMENT, PLAYER_TURN, ANIMATING, OVER }
+enum State { MENU, PLACEMENT, WAITING, PLAYER_TURN, ENEMY_TURN, ANIMATING, OVER }
 
 const BOARD_OFFSET := 6.6
+const DIFFICULTY_NAMES := {AiOpponent.Difficulty.EASY: "łatwy", AiOpponent.Difficulty.NORMAL: "normalny", AiOpponent.Difficulty.HARD: "trudny"}
 
 var state: State = State.MENU
 var session: GameSession
@@ -12,16 +14,21 @@ var rig: CameraRig
 var director: AttackDirector
 var sound: Sound
 var hud: Hud
+var net: NetMatch
+var ocean: Ocean
 var player_grid: BoardGrid3D
 var enemy_grid: BoardGrid3D
 
+var online := false
 var _cursor := Vector2i(4, 4)
 var _horizontal := true
 var _speeds := [1.0, 2.0, 3.0]
 var _speed_index := 0
 var _difficulty: AiOpponent.Difficulty = AiOpponent.Difficulty.NORMAL
-const DIFFICULTY_NAMES := {AiOpponent.Difficulty.EASY: "łatwy", AiOpponent.Difficulty.NORMAL: "normalny", AiOpponent.Difficulty.HARD: "trudny"}
-var _sunk := {ShotEvent.Shooter.PLAYER: [], ShotEvent.Shooter.ENEMY: []}
+var _turn := 0
+var _last_shooter := -1
+var _own_hits := {}          # indeks okrętu własnego -> liczba trafień (stan pokazany)
+var _enemy_sunk: Array[int] = []  # długości zatopionych okrętów wroga (stan pokazany)
 
 
 func _ready() -> void:
@@ -51,25 +58,37 @@ func _ready() -> void:
 	director.event_presented.connect(_on_event_presented)
 	director.queue_finished.connect(_on_queue_finished)
 
+	# Ścieżka /root/Game/Net musi być identyczna u obu graczy (RPC).
+	net = NetMatch.new()
+	net.name = "Net"
+	add_child(net)
+	net.status_changed.connect(func(t: String): hud.set_net_status(t))
+	net.connected.connect(_on_net_connected)
+	net.match_started.connect(_on_net_match_started)
+	net.peer_left.connect(_on_net_peer_left)
+	net.outgoing_resolved.connect(_on_net_event)
+	net.incoming_resolved.connect(_on_net_event)
+
 	hud = Hud.new()
 	add_child(hud)
 	hud.view_selected.connect(_set_view)
 	hud.speed_toggled.connect(_cycle_speed)
 	hud.cinematic_toggled.connect(func(on: bool): director.cinematic = on)
 	hud.new_game_requested.connect(_new_game)
-	hud.start_battle_requested.connect(_start_battle)
+	hud.host_requested.connect(_host_game)
+	hud.join_requested.connect(_join_game)
+	hud.menu_requested.connect(_back_to_menu)
+	hud.action_pressed.connect(_on_action)
 	hud.randomize_requested.connect(_randomize_fleet)
 	hud.clear_requested.connect(_clear_fleet)
 	hud.quit_requested.connect(func(): get_tree().quit())
 	hud.sound_toggled.connect(func(on: bool): sound.enabled = on)
 	hud.ui_clicked.connect(func(): sound.play("click", -6.0))
 	hud.difficulty_selected.connect(func(d: AiOpponent.Difficulty): _difficulty = d)
+	hud.speed_button.text = "TEMPO 1×"
 
 	_prepare_session()
 	_enter(State.MENU)
-
-
-var ocean: Ocean
 
 
 func _build_world() -> void:
@@ -96,7 +115,11 @@ func _build_world() -> void:
 	env.glow_hdr_threshold = 1.2
 	env.fog_enabled = true
 	env.fog_light_color = Color("#8d9eab")
-	env.fog_density = 0.012
+	# Mgła tylko w oddali (horyzont w kamerze dowódcy); kamery strategiczne stoją 60 m nad wodą.
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = 70.0
+	env.fog_depth_end = 160.0
+	env.fog_depth_curve = 1.6
 	env.fog_sky_affect = 0.0
 	env.ssao_enabled = true
 	var world := WorldEnvironment.new()
@@ -104,7 +127,7 @@ func _build_world() -> void:
 	add_child(world)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-28, -140, 0)
+	sun.rotation_degrees = Vector3(-34, 150, 0)
 	sun.light_energy = 1.3
 	sun.light_color = Color("#ffe6c4")
 	sun.shadow_enabled = true
@@ -128,48 +151,143 @@ func _build_world() -> void:
 # ---------- przepływ gry ----------
 
 func _prepare_session() -> void:
-	session = GameSession.new(-1, _difficulty)
-	_sunk = {ShotEvent.Shooter.PLAYER: [], ShotEvent.Shooter.ENEMY: []}
+	session = GameSession.new(-1, _difficulty, online)
+	net.session = session
+	_turn = 0
+	_last_shooter = -1
+	_own_hits = {}
+	_enemy_sunk = []
 	ocean.clear_ripples()
 	player_grid.setup(session.player_board, true, "FLOTA WŁASNA")
 	enemy_grid.setup(session.enemy_board, false, "WODY WROGA")
-	hud.player_card.set_sunk([])
-	hud.enemy_card.set_sunk([])
+	hud.clear_log()
+	hud.set_turn_number(0)
+	_refresh_cards()
 
 
 func _new_game() -> void:
+	if net.active:
+		net.leave()
+	online = false
 	hud.hide_end()
+	hud.set_mode("Kampania · poziom %s" % DIFFICULTY_NAMES[_difficulty])
 	_prepare_session()
 	_enter(State.PLACEMENT)
+
+
+func _host_game() -> void:
+	online = true
+	_prepare_session()
+	net.host()
+
+
+func _join_game(address: String) -> void:
+	if address.strip_edges() == "":
+		hud.set_net_status("Wpisz adres IP gospodarza")
+		return
+	online = true
+	_prepare_session()
+	net.join(address)
+
+
+func _on_net_connected() -> void:
+	hud.hide_end()
+	hud.set_mode("Gra sieciowa · " + ("gospodarz" if net.is_host else "gość"))
+	_enter(State.PLACEMENT)
+	hud.flash_toast("Przeciwnik połączony", Palette.VALID)
+
+
+func _on_net_match_started(my_turn: bool) -> void:
+	_cursor = Vector2i(4, 4)
+	_enter(State.PLAYER_TURN if my_turn else State.ENEMY_TURN)
+
+
+func _on_net_peer_left() -> void:
+	if state == State.OVER:
+		hud.set_net_status("Przeciwnik opuścił grę")
+		return
+	director.skip_all()
+	hud.flash_toast("Przeciwnik się rozłączył", Palette.INVALID)
+	net.leave()
+	online = false
+	_enter(State.MENU)
+	hud.set_net_status("Połączenie zakończone")
+
+
+func _on_net_event(event: ShotEvent) -> void:
+	if state != State.ANIMATING:
+		_enter(State.ANIMATING)
+	var events: Array[ShotEvent] = [event]
+	director.play(events)
+
+
+func _back_to_menu() -> void:
+	if net.active:
+		net.leave()
+		hud.set_net_status("")
+	online = false
+	director.skip_all()
+	hud.hide_end()
+	_enter(State.MENU)
 
 
 func _enter(new_state: State) -> void:
 	state = new_state
 	hud.show_menu(state == State.MENU)
-	hud.show_placement(state == State.PLACEMENT, _remaining_fleet())
+	var fleet_done := _remaining_fleet().is_empty()
+	hud.set_placement(state == State.PLACEMENT or state == State.WAITING, session.player_board.ships.size())
+	if state != State.PLACEMENT and state != State.WAITING:
+		_refresh_cards()
 	player_grid.hide_ghost()
 	player_grid.set_hover(Vector2i(-1, -1))
 	enemy_grid.set_hover(Vector2i(-1, -1))
 	match state:
 		State.MENU:
-			hud.set_turn("Oczekiwanie na rozkazy")
+			hud.set_turn("Oczekiwanie na rozkazy", false)
 			hud.set_hint("")
 			hud.set_cursor("")
 		State.PLACEMENT:
-			hud.set_turn("Rozstaw swoją flotę")
-			hud.set_hint("Mysz lub strzałki: pozycja · R: obrót · Enter: postaw statek")
+			hud.set_turn("Rozstawienie floty", true)
+			hud.set_hint("Mysz/strzałki: pozycja · R lub PPM: obrót · Enter: postaw okręt")
+			hud.set_action("GOTOWY" if online else "ROZPOCZNIJ BITWĘ", fleet_done)
 			_cursor = Vector2i(0, 0)
 			_refresh_cursor()
+		State.WAITING:
+			hud.set_turn("Czekam na przeciwnika", false)
+			hud.set_hint("Przeciwnik kończy rozstawianie floty")
+			hud.set_action("CZEKAM…", false)
+			hud.set_cursor("")
 		State.PLAYER_TURN:
-			hud.set_turn("Twoja salwa")
+			_count_turn(ShotEvent.Shooter.PLAYER)
+			hud.set_turn("Twoja salwa", true)
 			sound.play("ping", -8.0, 0.0)
-			hud.set_hint("Wybierz cel na wodach wroga · 1/2 zmienia widok")
+			hud.set_hint("Wybierz cel na wodach wroga · 1/2 zmienia widok · Spacja pomija animację")
 			_refresh_cursor()
+		State.ENEMY_TURN:
+			hud.set_turn("Ruch przeciwnika", false)
+			hud.set_hint("Przeciwnik wybiera cel")
+			hud.set_action("RUCH PRZECIWNIKA", false)
+			hud.set_cursor("")
 		State.ANIMATING:
+			hud.set_action("SALWA W TOKU", false)
 			hud.set_cursor("")
 		State.OVER:
-			enemy_grid.reveal_all(Palette.HOLO)
-			hud.show_end(session.player_won(), session.player_shots, session.player_hits, DIFFICULTY_NAMES[session.ai.difficulty])
+			if not online:
+				enemy_grid.reveal_all(Palette.HOLO)
+			hud.set_action("KONIEC BITWY", false)
+			var acc := 0.0 if session.player_shots == 0 else 100.0 * session.player_hits / session.player_shots
+			var opponent := "Przeciwnik: gracz sieciowy" if online else "Poziom: %s" % DIFFICULTY_NAMES[session.ai.difficulty]
+			hud.show_end(session.player_won(), "Tury  %d\nStrzały  %d\nTrafienia  %d\nCelność  %d%%\n%s" % [_turn, session.player_shots, session.player_hits, roundi(acc), opponent])
+
+
+func _count_turn(shooter: int) -> void:
+	if shooter != _last_shooter and shooter == ShotEvent.Shooter.PLAYER:
+		_turn += 1
+		hud.set_turn_number(_turn)
+	if _turn == 0:
+		_turn = 1
+		hud.set_turn_number(_turn)
+	_last_shooter = shooter
 
 
 func _remaining_fleet() -> Array:
@@ -179,22 +297,39 @@ func _remaining_fleet() -> Array:
 
 
 func _randomize_fleet() -> void:
+	if state != State.PLACEMENT:
+		return
+	session.player_board.ships.clear()
 	session.randomize_player_fleet()
 	player_grid.rebuild_ships()
 	_enter(State.PLACEMENT)
 
 
 func _clear_fleet() -> void:
+	if state != State.PLACEMENT:
+		return
 	session.player_board.ships.clear()
 	player_grid.rebuild_ships()
 	_enter(State.PLACEMENT)
+
+
+func _on_action() -> void:
+	match state:
+		State.PLACEMENT:
+			_start_battle()
+		State.PLAYER_TURN:
+			_fire_at_cursor()
 
 
 func _start_battle() -> void:
 	if not _remaining_fleet().is_empty():
 		return
 	_cursor = Vector2i(4, 4)
-	_enter(State.PLAYER_TURN)
+	if online:
+		_enter(State.WAITING)
+		net.set_ready()
+	else:
+		_enter(State.PLAYER_TURN)
 
 
 func _place_at_cursor() -> void:
@@ -204,14 +339,21 @@ func _place_at_cursor() -> void:
 	if session.player_board.place_ship(_cursor, remaining[0], _horizontal) != null:
 		sound.play("click", -2.0)
 		player_grid.rebuild_ships()
-		hud.show_placement(true, _remaining_fleet())
-		_refresh_cursor()
+		_enter(State.PLACEMENT)
 	else:
-		hud.flash_toast("Tu nie zmieścisz statku", Palette.INVALID)
+		hud.flash_toast("Tu nie zmieścisz okrętu", Palette.INVALID)
 		sound.play("error", -4.0, 0.0)
 
 
 func _fire_at_cursor() -> void:
+	if online:
+		if not net.fire(_cursor):
+			hud.flash_toast("To pole było już ostrzelane", Palette.TEXT_MUTED)
+			sound.play("error", -4.0, 0.0)
+			return
+		_enter(State.ANIMATING)
+		hud.set_turn("Salwa w drodze", true)
+		return
 	var events := session.player_shoot(_cursor)
 	if events.is_empty():
 		hud.flash_toast("To pole było już ostrzelane", Palette.TEXT_MUTED)
@@ -222,9 +364,11 @@ func _fire_at_cursor() -> void:
 
 
 func _on_sequence_started(event: ShotEvent) -> void:
-	var who := "SALWA WŁASNA" if event.shooter == ShotEvent.Shooter.PLAYER else "OSTRZAŁ WROGA"
-	hud.set_turn("Twoja salwa" if event.shooter == ShotEvent.Shooter.PLAYER else "Wróg prowadzi ostrzał")
+	var mine := event.shooter == ShotEvent.Shooter.PLAYER
+	_count_turn(event.shooter)
+	hud.set_turn("Twoja salwa" if mine else "Przeciwnik prowadzi ostrzał", mine)
 	if director.cinematic and not director.skipping_all:
+		var who := "SALWA WŁASNA" if mine else "OSTRZAŁ WROGA"
 		hud.show_feed(true, "KAMERA DOWÓDCY  ·  %s  ·  CEL %s" % [who, BoardGrid3D.cell_name(event.cell)])
 
 
@@ -232,25 +376,48 @@ func _on_event_presented(event: ShotEvent) -> void:
 	hud.show_feed(false)
 	var mine := event.shooter == ShotEvent.Shooter.PLAYER
 	var cell := BoardGrid3D.cell_name(event.cell)
+	hud.add_log(maxi(_turn, 1), mine, cell, event.result)
+	if event.result != BoardModel.ShotResult.MISS:
+		if mine:
+			if event.result == BoardModel.ShotResult.SUNK and event.ship:
+				_enemy_sunk.append(event.ship.length)
+		else:
+			var idx := session.player_board.ships.find(event.ship)
+			if idx >= 0:
+				_own_hits[idx] = _own_hits.get(idx, 0) + 1
+		_refresh_cards()
 	match event.result:
 		BoardModel.ShotResult.MISS:
-			hud.flash_toast("Pudło · %s" % cell, Palette.MISS)
+			hud.flash_toast(("Pudło · %s" if mine else "Wróg spudłował · %s") % cell, Palette.MISS)
 		BoardModel.ShotResult.HIT:
 			hud.flash_toast(("Trafiony · %s" if mine else "Wróg trafił · %s") % cell, Palette.HIT)
 		BoardModel.ShotResult.SUNK:
-			hud.flash_toast("Zatopiony!" if mine else "Straciłeś statek", Palette.SUNK)
-			var board := session.enemy_board if mine else session.player_board
-			_sunk[event.shooter].append(board.ships.find(event.ship))
-			if mine:
-				hud.enemy_card.set_sunk(_sunk[event.shooter])
-			else:
-				hud.player_card.set_sunk(_sunk[event.shooter])
+			var cls: String = ShipMeshFactory.CLASS_NAMES.get(event.ship.length if event.ship else 1, "Okręt")
+			hud.flash_toast(("%s wroga zatopiony" if mine else "Straciliśmy okręt: %s") % cls, Palette.SUNK)
+
+
+func _refresh_cards() -> void:
+	hud.player_card.set_state(_own_hits)
+	# Wróg: znamy tylko zatopione okręty, przypisujemy je do wierszy o tej samej długości.
+	var enemy_state := {}
+	var used := {}
+	for length in _enemy_sunk:
+		for i in FleetRules.CLASSIC_FLEET.size():
+			if FleetRules.CLASSIC_FLEET[i] == length and not used.has(i):
+				used[i] = true
+				enemy_state[i] = length
+				break
+	hud.enemy_card.set_state(enemy_state)
 
 
 func _on_queue_finished() -> void:
 	hud.show_feed(false)
+	if state == State.MENU:
+		return
 	if session.is_over():
 		_enter(State.OVER)
+	elif online:
+		_enter(State.PLAYER_TURN if net.my_turn else State.ENEMY_TURN)
 	else:
 		_enter(State.PLAYER_TURN)
 
@@ -263,7 +430,7 @@ func _set_view(view: CameraRig.View) -> void:
 func _cycle_speed() -> void:
 	_speed_index = (_speed_index + 1) % _speeds.size()
 	director.speed = _speeds[_speed_index]
-	hud.speed_button.text = "Tempo %d×" % int(_speeds[_speed_index])
+	hud.speed_button.text = "TEMPO %d×" % int(_speeds[_speed_index])
 
 
 # ---------- wejście ----------
@@ -286,8 +453,9 @@ func _refresh_cursor() -> void:
 		player_grid.set_hover(_cursor, Palette.VALID if valid else Palette.INVALID)
 	elif state == State.PLAYER_TURN:
 		var open := session.enemy_board.cell_state(_cursor) == BoardModel.CellState.UNKNOWN
-		grid.set_hover(_cursor, Palette.HOLO if open else Palette.TEXT_MUTED)
-	hud.set_cursor("Cel  %s" % BoardGrid3D.cell_name(_cursor))
+		grid.set_hover(_cursor, Palette.ACCENT if open else Palette.TEXT_MUTED)
+		hud.set_action("OGNIA  ·  %s" % BoardGrid3D.cell_name(_cursor) if open else "POLE OSTRZELANE", open)
+	hud.set_cursor(BoardGrid3D.cell_name(_cursor))
 
 
 func _unhandled_input(event: InputEvent) -> void:

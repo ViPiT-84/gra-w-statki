@@ -192,6 +192,8 @@ func show_marker(cell: Vector2i, state: BoardModel.CellState) -> Node3D:
 			tile.position.y = 0.1
 			marker.add_child(tile)
 			_add_cross(marker, Palette.SUNK.lightened(0.25), 0.14)
+	for g in marker.get_children():
+		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_markers_root.add_child(marker)
 	_markers[cell] = marker
 	match state:

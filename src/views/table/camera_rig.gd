@@ -40,8 +40,10 @@ func _pose(v: View) -> Dictionary:
 			size = 40.0
 		View.DIORAMA:
 			basis = Basis.from_euler(Vector3(deg_to_rad(ISO_PITCH), deg_to_rad(ISO_YAW), 0), EULER_ORDER_YXZ)
-			size = 44.0
-	var origin := focus + basis.z * 60.0
+			size = 35.0
+	# Izometria: przesunięcie w prawo ekranu, bo lewa kolumna paneli jest wyższa od prawej.
+	var shift := 1.3 if v == View.DIORAMA else 0.0
+	var origin := focus - basis.x * shift + basis.z * 60.0
 	return {"transform": Transform3D(basis, origin), "size": size}
 
 
@@ -64,10 +66,12 @@ func set_view(v: View, animate := true) -> void:
 	var to_q: Quaternion = to_transform.basis.get_rotation_quaternion()
 	var from_size: float = strategic.size
 	var to_size: float = to.size
+	var from_origin: Vector3 = strategic.global_transform.origin
+	var to_origin: Vector3 = to_transform.origin
 	_tween = create_tween()
 	_tween.tween_method(func(t: float):
 		var b := Basis(from_q.slerp(to_q, t))
-		strategic.global_transform = Transform3D(b, focus + b.z * 60.0)
+		strategic.global_transform = Transform3D(b, from_origin.lerp(to_origin, t))
 		strategic.size = lerpf(from_size, to_size, t),
 		0.0, 1.0, 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 

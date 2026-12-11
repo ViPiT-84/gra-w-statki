@@ -3,7 +3,7 @@ extends RefCounted
 ## Efekty proceduralne na cząsteczkach GPU: plusk, wybuch, ogień, dym, bąble.
 
 
-static func _particles(amount: int, lifetime: float, one_shot: bool, color_ramp: Gradient, size: float) -> GPUParticles3D:
+static func _particles(amount: int, lifetime: float, one_shot: bool, color_ramp: Gradient, size: float, additive := false, puff := false) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
 	p.amount = amount
 	p.lifetime = lifetime
@@ -16,14 +16,20 @@ static func _particles(amount: int, lifetime: float, one_shot: bool, color_ramp:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if additive:
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mat.vertex_color_use_as_albedo = true
-	mat.albedo_texture = _soft_dot()
+	mat.albedo_texture = _puff() if puff else _soft_dot()
+	mat.disable_receive_shadows = true
 	quad.material = mat
 	p.draw_pass_1 = quad
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var pm := ParticleProcessMaterial.new()
 	var ramp := GradientTexture1D.new()
 	ramp.gradient = color_ramp
 	pm.color_ramp = ramp
+	pm.angle_min = -180.0
+	pm.angle_max = 180.0
 	p.process_material = pm
 	if one_shot:
 		p.emitting = true
@@ -32,6 +38,7 @@ static func _particles(amount: int, lifetime: float, one_shot: bool, color_ramp:
 
 
 static var _dot_cache: Texture2D
+static var _puff_cache: Texture2D
 
 static func _soft_dot() -> Texture2D:
 	if _dot_cache:
@@ -50,6 +57,27 @@ static func _soft_dot() -> Texture2D:
 	return tex
 
 
+## Kłąb dymu/pary: miękki brzeg poszarpany szumem, żeby cząstki nie wyglądały jak kulki.
+static func _puff() -> Texture2D:
+	if _puff_cache:
+		return _puff_cache
+	var noise := FastNoiseLite.new()
+	noise.seed = 5
+	noise.frequency = 0.09
+	noise.fractal_octaves = 4
+	var size := 96
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	for y in size:
+		for x in size:
+			var d := Vector2(x - size / 2.0, y - size / 2.0).length() / (size / 2.0)
+			var n := noise.get_noise_2d(x, y) * 0.5 + 0.5
+			var a := clampf((1.0 - d) * 1.6 - (1.0 - n) * 0.9, 0.0, 1.0)
+			var shade := 0.75 + n * 0.25
+			img.set_pixel(x, y, Color(shade, shade, shade, a * a))
+	_puff_cache = ImageTexture.create_from_image(img)
+	return _puff_cache
+
+
 static func _ramp(colors: Array) -> Gradient:
 	var offsets := PackedFloat32Array()
 	for i in colors.size():
@@ -60,54 +88,101 @@ static func _ramp(colors: Array) -> Gradient:
 	return g
 
 
-## Pudło: kolumna wody i rozchodzący się pierścień.
+## Pudło: wysoka kolumna wody, rozbryzg i opadająca mgiełka.
 static func splash(at: Vector3) -> Node3D:
 	var root := Node3D.new()
 	root.position = at
-	var p := _particles(90, 1.3, true, _ramp([Color(0.85, 0.95, 1.0, 0.95), Palette.MISS, Color(Palette.MISS, 0.0)]), 0.16)
-	var pm: ParticleProcessMaterial = p.process_material
+	var white := Color(0.93, 0.96, 0.98, 0.95)
+	var column := _particles(70, 1.4, true, _ramp([white, Color(0.85, 0.9, 0.93, 0.8), Color(0.8, 0.86, 0.9, 0.0)]), 0.28, false, true)
+	var pm: ParticleProcessMaterial = column.process_material
 	pm.direction = Vector3.UP
-	pm.spread = 14.0
-	pm.initial_velocity_min = 3.5
-	pm.initial_velocity_max = 6.5
-	pm.gravity = Vector3(0, -11, 0)
+	pm.spread = 6.0
+	pm.initial_velocity_min = 4.0
+	pm.initial_velocity_max = 7.5
+	pm.gravity = Vector3(0, -9.8, 0)
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	pm.emission_sphere_radius = 0.12
-	pm.scale_min = 0.6
-	pm.scale_max = 1.4
-	root.add_child(p)
-	root.add_child(_shockwave_ring(Palette.MISS))
-	_auto_free(root, 1.6)
+	pm.emission_sphere_radius = 0.1
+	pm.scale_min = 0.7
+	pm.scale_max = 1.6
+	root.add_child(column)
+	var spray := _particles(80, 1.1, true, _ramp([white, Color(0.9, 0.94, 0.96, 0.0)]), 0.07)
+	var sp: ParticleProcessMaterial = spray.process_material
+	sp.direction = Vector3.UP
+	sp.spread = 40.0
+	sp.initial_velocity_min = 2.0
+	sp.initial_velocity_max = 5.0
+	sp.gravity = Vector3(0, -9.8, 0)
+	root.add_child(spray)
+	var mist := _particles(24, 2.4, true, _ramp([Color(0.9, 0.93, 0.95, 0.0), Color(0.88, 0.92, 0.94, 0.45), Color(0.85, 0.9, 0.92, 0.0)]), 0.9, false, true)
+	var mm: ParticleProcessMaterial = mist.process_material
+	mm.direction = Vector3.UP
+	mm.spread = 60.0
+	mm.initial_velocity_min = 0.3
+	mm.initial_velocity_max = 1.0
+	mm.gravity = Vector3(0.2, 0.05, 0)
+	mm.damping_min = 0.5
+	mm.damping_max = 1.0
+	mm.scale_min = 0.8
+	mm.scale_max = 1.8
+	mm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	mm.emission_sphere_radius = 0.3
+	mist.explosiveness = 0.5
+	mist.position.y = 0.3
+	root.add_child(mist)
+	_auto_free(root, 2.6)
 	return root
 
 
-## Trafienie: błysk, kula ognia i odłamki.
+## Trafienie: błysk, kula ognia, odłamki i słup ciemnego dymu.
 static func explosion(at: Vector3, big := false) -> Node3D:
 	var root := Node3D.new()
 	root.position = at
-	var fire := _particles(120 if big else 70, 0.9, true, _ramp([Color(1, 0.95, 0.7, 1), Palette.HIT, Palette.SUNK, Color(0.15, 0.12, 0.1, 0)]), 0.35 if big else 0.26)
+	var k := 1.5 if big else 1.0
+	var fire := _particles(int(60 * k), 0.8, true, _ramp([Color(1, 0.92, 0.7, 1), Color(1.0, 0.55, 0.15, 0.95), Color(0.55, 0.2, 0.05, 0.6), Color(0.1, 0.08, 0.07, 0)]), 0.45 * k, true, true)
 	var pm: ParticleProcessMaterial = fire.process_material
 	pm.direction = Vector3.UP
-	pm.spread = 75.0
-	pm.initial_velocity_min = 1.5
-	pm.initial_velocity_max = 4.5 if big else 3.0
-	pm.gravity = Vector3(0, -2, 0)
-	pm.damping_min = 2.0
-	pm.damping_max = 4.0
-	pm.scale_min = 0.7
-	pm.scale_max = 1.8
+	pm.spread = 70.0
+	pm.initial_velocity_min = 1.0
+	pm.initial_velocity_max = 3.0 * k
+	pm.gravity = Vector3(0, 0.5, 0)
+	pm.damping_min = 3.0
+	pm.damping_max = 5.0
+	pm.scale_min = 0.6
+	pm.scale_max = 1.6
 	root.add_child(fire)
 
+	var smoke := _particles(int(40 * k), 3.0, true, _ramp([Color(0.2, 0.17, 0.15, 0.0), Color(0.16, 0.15, 0.14, 0.85), Color(0.3, 0.3, 0.31, 0.5), Color(0.4, 0.4, 0.42, 0)]), 0.7 * k, false, true)
+	var sm: ParticleProcessMaterial = smoke.process_material
+	sm.direction = Vector3.UP
+	sm.spread = 25.0
+	sm.initial_velocity_min = 0.8
+	sm.initial_velocity_max = 2.2 * k
+	sm.gravity = Vector3(0.35, 0.4, 0)
+	sm.damping_min = 0.8
+	sm.damping_max = 1.4
+	sm.scale_min = 0.8
+	sm.scale_max = 2.4
+	smoke.explosiveness = 0.6
+	root.add_child(smoke)
+
+	var debris := _particles(int(30 * k), 1.2, true, _ramp([Color(1, 0.85, 0.5, 1), Color(1, 0.4, 0.1, 0.8), Color(0.2, 0.1, 0.05, 0)]), 0.05, true)
+	var dm: ParticleProcessMaterial = debris.process_material
+	dm.direction = Vector3.UP
+	dm.spread = 60.0
+	dm.initial_velocity_min = 3.0
+	dm.initial_velocity_max = 6.0 * k
+	dm.gravity = Vector3(0, -9.8, 0)
+	root.add_child(debris)
+
 	var light := OmniLight3D.new()
-	light.light_color = Palette.HIT
+	light.light_color = Color(1.0, 0.6, 0.25)
 	light.light_energy = 9.0 if big else 6.0
 	light.omni_range = 6.0
 	light.position.y = 0.6
 	root.add_child(light)
 	light.ready.connect(func():
 		light.create_tween().tween_property(light, "light_energy", 0.0, 0.7))
-	root.add_child(_shockwave_ring(Palette.HIT))
-	_auto_free(root, 1.4)
+	_auto_free(root, 3.4)
 	return root
 
 
@@ -115,7 +190,7 @@ static func explosion(at: Vector3, big := false) -> Node3D:
 static func burning(at: Vector3) -> Node3D:
 	var root := Node3D.new()
 	root.position = at
-	var fire := _particles(28, 0.8, false, _ramp([Color(1, 0.9, 0.5, 0.9), Palette.HIT, Color(Palette.SUNK, 0)]), 0.18)
+	var fire := _particles(28, 0.8, false, _ramp([Color(1, 0.85, 0.5, 0.9), Color(1.0, 0.45, 0.1, 0.8), Color(0.4, 0.12, 0.03, 0)]), 0.22, true, true)
 	var pm: ParticleProcessMaterial = fire.process_material
 	pm.direction = Vector3.UP
 	pm.spread = 12.0
@@ -126,7 +201,7 @@ static func burning(at: Vector3) -> Node3D:
 	pm.emission_sphere_radius = 0.1
 	fire.emitting = true
 	root.add_child(fire)
-	var smoke := _particles(18, 2.2, false, _ramp([Color(0.25, 0.25, 0.27, 0.0), Color(0.22, 0.22, 0.24, 0.55), Color(0.1, 0.1, 0.12, 0)]), 0.4)
+	var smoke := _particles(26, 3.2, false, _ramp([Color(0.18, 0.17, 0.16, 0.0), Color(0.15, 0.14, 0.14, 0.7), Color(0.35, 0.35, 0.37, 0.0)]), 0.55, false, true)
 	var sm: ParticleProcessMaterial = smoke.process_material
 	sm.direction = Vector3.UP
 	sm.spread = 18.0
@@ -145,7 +220,7 @@ static func burning(at: Vector3) -> Node3D:
 static func bubbles(at: Vector3, length: int) -> Node3D:
 	var root := Node3D.new()
 	root.position = at
-	var p := _particles(40 * length, 1.6, true, _ramp([Color(0.9, 1, 1, 0.9), Palette.MISS, Color(Palette.MISS, 0)]), 0.12)
+	var p := _particles(40 * length, 1.6, true, _ramp([Color(0.95, 0.97, 0.98, 0.9), Color(0.85, 0.9, 0.92, 0.6), Color(0.8, 0.86, 0.9, 0)]), 0.14, false, true)
 	var pm: ParticleProcessMaterial = p.process_material
 	pm.direction = Vector3.UP
 	pm.spread = 30.0
@@ -158,29 +233,6 @@ static func bubbles(at: Vector3, length: int) -> Node3D:
 	root.add_child(p)
 	_auto_free(root, 2.2)
 	return root
-
-
-static func _shockwave_ring(color: Color) -> Node3D:
-	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.45
-	torus.outer_radius = 0.5
-	ring.mesh = torus
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = color
-	mat.emission_enabled = true
-	mat.emission = color
-	mat.emission_energy_multiplier = 2.0
-	ring.material_override = mat
-	ring.scale = Vector3(0.3, 0.2, 0.3)
-	ring.position.y = 0.04
-	ring.ready.connect(func():
-		var tw := ring.create_tween().set_parallel()
-		tw.tween_property(ring, "scale", Vector3(2.4, 0.2, 2.4), 0.8).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-		tw.tween_property(mat, "albedo_color:a", 0.0, 0.8))
-	return ring
 
 
 static func _auto_free(node: Node, seconds: float) -> void:
