@@ -309,11 +309,13 @@ static func _tripod(parent: Node3D, x: float, base_y: float, h: float, size: flo
 	_cyl(parent, 0.003 * size, 0.005 * size, pole_h, Vector3(x - 0.01 * size, top + 0.04 * size + pole_h * 0.5, 0), dark, Vector3.ZERO, 6)
 	_box(parent, Vector3(0.006, 0.006, 0.2) * size, Vector3(x - 0.01 * size, top + 0.04 * size + pole_h * 0.62, 0), dark)
 	_box(parent, Vector3(0.02, 0.016, 0.03) * size, Vector3(x - 0.004 * size, top + 0.04 * size + pole_h * 0.8, 0), dark)
+	_mast_tops.append(Vector3(x - 0.01 * size, top + 0.04 * size + pole_h + 0.01, 0))
 
 
 static func _pole_mast(parent: Node3D, x: float, base_y: float, h: float, yard: float, dark: Material) -> void:
 	_cyl(parent, 0.004, 0.007, h, Vector3(x, base_y + h * 0.5, 0), dark, Vector3.ZERO, 6)
 	_box(parent, Vector3(0.006, 0.006, yard), Vector3(x, base_y + h * 0.75, 0), dark)
+	_mast_tops.append(Vector3(x, base_y + h + 0.01, 0))
 
 
 ## Wieża artyleryjska: barbeta, pancerna wieża o skośnej czołownicy, lufy z osłonami.
@@ -496,8 +498,16 @@ static func burn_texture() -> Texture2D:
 	return _burn_tex
 
 
+## Szczyty masztów zbierane podczas budowy okrętu (miejsca na lampki).
+static var _mast_tops: Array[Vector3] = []
+static var _light_mesh: QuadMesh
+static var _light_mat: ShaderMaterial
+
+
 static func build(length: int, tint: Color = Color.WHITE, foam := true) -> Node3D:
 	var root := Node3D.new()
+	_mast_tops.clear()
+	var bridge_x := 0.0
 	root.name = CLASS_NAMES.get(length, "Okret")
 	var hull_mat := _hull_mat(tint, length == 1)
 	var grey := _ship_mat(0, HULL_GREY, tint)
@@ -526,6 +536,7 @@ static func build(length: int, tint: Color = Color.WHITE, foam := true) -> Node3
 			var y3 := _level(root, L * 0.075, y2, L * 0.065, 0.16, 0.06, grey, dark, glass, 0.3)
 			_level(root, L * 0.075, y3, 0.09, 0.1, 0.035, deck_grey, dark)
 			_box(root, Vector3(0.025, 0.02, 0.2), Vector3(L * 0.075, y3 + 0.05, 0), dark)
+			bridge_x = L * 0.075
 			_tripod(root, L * 0.035, y2, 0.26, 1.2, deck_grey, dark)
 			_funnel(root, -L * 0.075, y, 0.065, 0.26, 8.0, deck_grey, black)
 			_level(root, -L * 0.17, 0.12, L * 0.12, 0.2, 0.08, deck_grey, dark)
@@ -548,6 +559,7 @@ static func build(length: int, tint: Color = Color.WHITE, foam := true) -> Node3
 			var y3 := _level(root, L * 0.14, y2, 0.11, 0.14, 0.05, grey, dark, glass, 0.24)
 			_level(root, L * 0.14, y3, 0.06, 0.07, 0.03, deck_grey, dark)
 			_box(root, Vector3(0.02, 0.016, 0.15), Vector3(L * 0.14, y3 + 0.042, 0), dark)
+			bridge_x = L * 0.14
 			_tripod(root, L * 0.085, y, 0.24, 1.0, deck_grey, dark)
 			_funnel(root, -L * 0.005, y, 0.045, 0.19, 6.0, deck_grey, black)
 			_level(root, -L * 0.13, 0.11, L * 0.15, 0.18, 0.06, deck_grey, dark)
@@ -567,6 +579,7 @@ static func build(length: int, tint: Color = Color.WHITE, foam := true) -> Node3
 			var y := _level(root, L * 0.13, 0.095, L * 0.15, 0.17, 0.07, deck_grey, dark)
 			var y2 := _level(root, L * 0.15, y, 0.12, 0.12, 0.05, grey, dark, glass, 0.19)
 			_box(root, Vector3(0.016, 0.014, 0.1), Vector3(L * 0.15, y2 + 0.008, 0), dark)
+			bridge_x = L * 0.15
 			_pole_mast(root, L * 0.09, y, 0.24, 0.12, dark)
 			_level(root, -L * 0.03, 0.095, L * 0.2, 0.11, 0.035, deck_grey, dark)
 			_funnel(root, -L * 0.01, 0.131, 0.034, 0.15, 8.0, deck_grey, black)
@@ -589,6 +602,7 @@ static func build(length: int, tint: Color = Color.WHITE, foam := true) -> Node3
 			_prism(root, Vector3(-0.08, 0.1, 0.034), Vector3(-0.065, 0.045, 0.027), 0.1, Vector3(L * 0.05, 0.056, 0), sub_mat)
 			_box(root, Vector3(0.035, 0.005, 0.15), Vector3(L * 0.05 + 0.04, 0.12, 0), sub_mat)
 			_cyl(root, 0.004, 0.004, 0.09, Vector3(L * 0.05 + 0.01, 0.19, 0.008), dark, Vector3.ZERO, 6)
+			_mast_tops.append(Vector3(L * 0.05 + 0.01, 0.245, 0.008))
 			_cyl(root, 0.003, 0.003, 0.07, Vector3(L * 0.05 - 0.02, 0.18, -0.008), dark, Vector3.ZERO, 6)
 			_cyl(root, 0.006, 0.006, 0.05, Vector3(L * 0.05 - 0.045, 0.17, 0), dark, Vector3.ZERO, 6)
 			# Działo pokładowe.
@@ -610,4 +624,42 @@ static func build(length: int, tint: Color = Color.WHITE, foam := true) -> Node3
 		f.material_override = foam_material()
 		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(f)
+		_add_lights(root, length, bridge_x, dims)
 	return root
+
+
+## Lampki (wersja 1.0): błyskające światła na szczytach masztów (czerwone na głównym,
+## białe na pozostałych) i stałe światła burtowe przy mostku: czerwone z lewej, zielone z prawej.
+## Wszystkie w węźle „Lampy”, który gaśnie, gdy okręt idzie na dno.
+static func _add_lights(root: Node3D, length: int, bridge_x: float, dims: Vector3) -> void:
+	if _light_mesh == null:
+		_light_mesh = QuadMesh.new()
+		_light_mesh.size = Vector2(0.34, 0.34)
+		_light_mat = ShaderMaterial.new()
+		_light_mat.shader = preload("res://assets/shaders/mast_light.gdshader")
+	var lamps := Node3D.new()
+	lamps.name = "Lampy"
+	root.add_child(lamps)
+	var seed_phase := randf()
+	for i in _mast_tops.size():
+		var color := Color(1.0, 0.18, 0.12) if i == 0 else Color(1.0, 0.92, 0.75)
+		_lamp(lamps, _mast_tops[i], color, 1.6 + i * 0.7 + length * 0.1, seed_phase + i * 0.37, false, 1.0)
+	if length >= 2:
+		var y := dims.y + 0.1
+		_lamp(lamps, Vector3(bridge_x, y, -dims.x * 0.4), Color(1.0, 0.15, 0.1), 1.0, seed_phase, true, 0.55)
+		_lamp(lamps, Vector3(bridge_x, y, dims.x * 0.4), Color(0.2, 1.0, 0.4), 1.0, seed_phase + 0.5, true, 0.55)
+
+
+static func _lamp(parent: Node3D, pos: Vector3, color: Color, period: float, phase: float, steady: bool, scale: float) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _light_mesh
+	mi.material_override = _light_mat
+	mi.position = pos
+	mi.scale = Vector3.ONE * scale
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.layers = 1 | SHIP_LAYER
+	mi.set_instance_shader_parameter("light_color", color)
+	mi.set_instance_shader_parameter("period", period)
+	mi.set_instance_shader_parameter("phase", phase)
+	mi.set_instance_shader_parameter("steady", 1.0 if steady else 0.0)
+	parent.add_child(mi)

@@ -35,6 +35,13 @@ Celność zależna od wiatru (H) zmieniłaby zasady i balans tuż przed 1.0, a d
 - Na planszach grzywacze są słabsze, a opisy pól nie chowają się pod falą: plansza ma być czytelna w każdą pogodę.
 - Ustawienia: „Muzyka (nastrój bitwy)” i „Pogoda dynamiczna” (wyłączona daje spokojne morze z 0.9.0).
 
+## Uzupełnienie kierownika (12.12)
+
+„Muzykę zrób bardziej w morskim klimacie, jakiś ambient z delikatnie słyszalnym śpiewem mew, a na okrętach migające lampki na masztach, żeby więcej się działo.”
+
+- Muzyka przerobiona na morski ambient: przybój (szum filtrowany falami co ok. 6 s), dzwon boi, ciche serie krzyków mew w spokojnym i smutnym utworze, syrena mgłowa w groźnym. Pętle wydłużone do 24–32 s, żeby mniej się powtarzały.
+- Lampki: błyskające światło na szczycie każdego masztu (czerwone na głównym, białe na pozostałych) i stałe światła burtowe przy mostku (czerwone z lewej, zielone z prawej). Jeden wspólny materiał (`assets/shaders/mast_light.gdshader`), parametry na lampkę. Wrak gaśnie.
+
 ## Testy
 
 - Testy logiki: 51, 0 błędów. Playtest OK, fuzz na 5 ziarnach z nowym działaniem „pogoda” (przełącznik, zmiana pogody, piorun), test sieci OK.

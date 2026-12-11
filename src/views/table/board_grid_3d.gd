@@ -298,6 +298,10 @@ func add_fire(cell: Vector2i) -> void:
 func mark_wreck(ship: Ship, instant := false) -> void:
 	var node: Node3D = _ship_nodes.get(ship)
 	if node:
+		# Wrak nie świeci: lampki gasną.
+		var lamps := node.get_node_or_null("Lampy") as Node3D
+		if lamps:
+			lamps.visible = false
 		var foam := node.get_node_or_null("Piana") as GeometryInstance3D
 		if foam:
 			if instant:

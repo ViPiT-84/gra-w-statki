@@ -55,7 +55,8 @@ Przez internet gospodarz musi przekierować port UDP 24680 na routerze. Test dw�
 ## Nowe w 1.0 (decyzje 013 i 014)
 
 - **Pogoda dynamiczna**: cisza, wiatr, deszcz i sztorm z piorunami, zmiana co 4 tury.
-- **Klimat bitwy**: przy wielu wrakach i małej flocie niebo robi się czerwone i mroczne; muzyka spokojna, smutna albo groźna.
+- **Klimat bitwy**: przy wielu wrakach i małej flocie niebo robi się czerwone i mroczne; morska muzyka ambient (przybój, mewy, dzwon boi) spokojna, smutna albo groźna.
+- **Lampki na masztach** i światła burtowe okrętów.
 - **Podpowiedzi** przy każdym przycisku, ze skrótami klawiszowymi.
 - **Menu pod prawym przyciskiem** na wodach wroga (broń, kierunek torpedy, widok) i **etykieta pola** przy kursorze.
 - **Animowane akcenty**: rozbłyski i dźwięk przy najechaniu, radar przy turze wroga, linia zmiany tury, rozbłyski w dzienniku i na liście floty.
