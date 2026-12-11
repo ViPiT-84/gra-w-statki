@@ -277,9 +277,8 @@ static func wreck_site(at: Vector3, length: int, along_x: bool, seed: float) -> 
 	root.ready.connect(func():
 		var tw := root.create_tween()
 		tw.tween_method(func(v: float): oil.set_instance_shader_parameter("spread", v), 0.0, 1.0, 4.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-		root.get_tree().create_timer(9.0).timeout.connect(func():
-			if is_instance_valid(heavy):
-				heavy.emitting = false))
+		# Tween związany z węzłem dymu: znika razem z nim (np. przy nowej bitwie).
+		heavy.create_tween().tween_property(heavy, "emitting", false, 0.0).set_delay(9.0))
 	return root
 
 
@@ -300,4 +299,4 @@ static func _smoke_setup(p: GPUParticles3D, ext: Vector3, v_min: float, v_max: f
 
 static func _auto_free(node: Node, seconds: float) -> void:
 	node.ready.connect(func():
-		node.get_tree().create_timer(seconds).timeout.connect(node.queue_free))
+		node.create_tween().tween_callback(node.queue_free).set_delay(seconds))

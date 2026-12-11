@@ -15,6 +15,7 @@ var show_log := true
 var show_hints := true
 var auto_exclude := true
 var sound_on := true
+var time_of_day := 0  # Game.TIMES_OF_DAY: 0 dzień, 1 zachód słońca
 var player_name := "Dowódca"
 
 
@@ -31,6 +32,7 @@ static func load_or_default() -> GameSettings:
 		s.show_log = bool(cfg.get_value("view", "log", s.show_log))
 		s.show_hints = bool(cfg.get_value("view", "hints", s.show_hints))
 		s.auto_exclude = bool(cfg.get_value("game", "auto_exclude", s.auto_exclude))
+		s.time_of_day = clampi(int(cfg.get_value("view", "time_of_day", s.time_of_day)), 0, 1)
 		if int(cfg.get_value("meta", "format", 1)) < FORMAT:
 			# Zapis sprzed 0.3.0 trzymał stare domyślne; przechodzimy na nowe raz.
 			s.anim_speed = 1.5
@@ -50,4 +52,5 @@ func save() -> void:
 	cfg.set_value("view", "log", show_log)
 	cfg.set_value("view", "hints", show_hints)
 	cfg.set_value("game", "auto_exclude", auto_exclude)
+	cfg.set_value("view", "time_of_day", time_of_day)
 	cfg.save(PATH)

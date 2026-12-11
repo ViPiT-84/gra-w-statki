@@ -37,6 +37,12 @@ jobs:
       - name: Testy
         run: ./godot --headless --script res://tests/run_tests.gd
 
+      - name: Playtest (pełne partie, menu, nowa bitwa w trakcie salwy)
+        run: |
+          timeout 300 ./godot --headless --script res://tools/playtest.gd 2>&1 | tee playtest.log
+          grep -q "PLAYTEST: OK" playtest.log
+          ! grep -q "Lambda capture" playtest.log
+
       - name: Test gry sieciowej (dwa procesy)
         run: |
           timeout 120 ./godot --headless --script res://tools/net_selftest.gd -- host > host.log 2>&1 &

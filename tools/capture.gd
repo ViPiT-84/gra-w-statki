@@ -76,6 +76,7 @@ func _run() -> void:
 		game._fire_at_cursor()
 		while game.state == game.State.ANIMATING:
 			await process_frame
+	await _shot("07a_baner_zatopienia", 12)
 	# Wrak: plama ropy, szczątki i dym w miejscu zatonięcia (zbliżenie z osobnej kamery).
 	var cells := ship.cells()
 	var center: Vector3 = game.enemy_grid.to_global((game.enemy_grid.cell_local(cells[0]) + game.enemy_grid.cell_local(cells[-1])) * 0.5)
@@ -112,4 +113,26 @@ func _run() -> void:
 	game._resume()
 	await _shot("13_powrot_do_bitwy", 20)
 	print("stan po powrocie: ", game.state, " pauza: ", paused)
+	# Ślady trafień na własnym okręcie i zachód słońca (decyzja 008).
+	var own: Ship = game.session.player_board.ships[0]
+	for c in own.cells().slice(0, 2):
+		game.player_grid.add_damage(c)
+		game.player_grid.add_fire(c)
+	var oc := own.cells()
+	var own_center: Vector3 = game.player_grid.to_global((game.player_grid.cell_local(oc[0]) + game.player_grid.cell_local(oc[-1])) * 0.5)
+	var cam2 := Camera3D.new()
+	root.add_child(cam2)
+	var hit_pos: Vector3 = game.player_grid.to_global(game.player_grid.cell_local(oc[0]))
+	cam2.position = hit_pos + Vector3(1.2, 1.0, 1.8)
+	cam2.look_at(hit_pos + Vector3(0, 0.1, 0))
+	cam2.fov = 45
+	cam2.make_current()
+	await _shot("14_uszkodzony_okret", 40)
+	game.apply_time_of_day(1)
+	await _shot("15_zachod_okret", 40)
+	cam2.position = own_center + Vector3(-1.0, 0.9, 5.5)
+	cam2.look_at(own_center + Vector3(0, 0.6, -6.0))
+	await _shot("16_zachod_horyzont", 30)
+	game.rig.strategic.make_current()
+	await _shot("17_zachod_mapa", 30)
 	quit()

@@ -55,8 +55,10 @@ func _process(_delta: float) -> void:
 		if node.has_meta("sinking") or not node.has_meta("base_y"):
 			continue
 		var phase: float = node.get_meta("phase")
-		node.position.y = node.get_meta("base_y") + sin(t * 1.1 + phase) * 0.018
-		var roll := sin(t * 0.8 + phase * 1.7) * 0.035
+		# Uszkodzony okręt osiada niżej i przechyla się na burtę (decyzja 008).
+		var dmg: int = node.get_meta("damage", 0)
+		node.position.y = node.get_meta("base_y") - dmg * 0.012 + sin(t * 1.1 + phase) * 0.018
+		var roll := sin(t * 0.8 + phase * 1.7) * 0.035 + dmg * 0.03
 		var pitch := sin(t * 0.6 + phase) * 0.012
 		node.rotation = Vector3(roll, node.get_meta("yaw"), pitch) if ship.horizontal else Vector3(pitch, node.get_meta("yaw"), roll)
 
@@ -272,6 +274,32 @@ func mark_wreck(ship: Ship, instant := false) -> void:
 	var center := (cell_local(cells[0]) + cell_local(cells[-1])) * 0.5
 	center.y = 0.0
 	add_child(AttackEffects.wreck_site(center, ship.length, ship.horizontal, randf()))
+
+
+## Ślad trafienia na widocznym okręcie: osmalenie pokładu i burt (dwa Decale związane
+## z okrętem) oraz rosnący przechył. Okręty wroga są ukryte do zatopienia, więc tylko nasze.
+func add_damage(cell: Vector2i) -> void:
+	var ship := board.ship_at(cell)
+	if ship == null or not _ship_nodes.has(ship):
+		return
+	var node: Node3D = _ship_nodes[ship]
+	node.set_meta("damage", int(node.get_meta("damage", 0)) + 1)
+	var cells := ship.cells()
+	var idx := cells.find(cell)
+	var along := (float(idx) - (cells.size() - 1) * 0.5) * 1.0
+	# Pozycja w układzie okrętu: oś X wzdłuż kadłuba (także po obrocie okrętu pionowego).
+	var x := along
+	for horizontal in [false, true]:
+		var d := Decal.new()
+		d.texture_albedo = ShipMeshFactory.burn_texture()
+		d.size = Vector3(0.75, 0.5, 0.75) if not horizontal else Vector3(0.75, 0.8, 0.45)
+		d.cull_mask = ShipMeshFactory.SHIP_LAYER
+		d.normal_fade = 0.3
+		d.upper_fade = 0.05
+		d.lower_fade = 0.05
+		d.position = Vector3(x + randf_range(-0.12, 0.12), 0.12, 0.0)
+		d.rotation = Vector3(PI * 0.5, 0.0, 0.0) if horizontal else Vector3(0.0, randf() * TAU, 0.0)
+		node.add_child(d)
 
 
 func clear_fire(cell: Vector2i) -> void:

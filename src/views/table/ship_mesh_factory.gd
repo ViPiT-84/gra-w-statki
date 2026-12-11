@@ -369,6 +369,45 @@ static func _aa(parent: Node3D, pos: Vector3, grey: Material, dark: Material) ->
 		_cyl(parent, 0.0025, 0.0025, 0.05, pos + Vector3(0.018, 0.03, dz), dark, Vector3(0, 0, -55), 4)
 
 
+## Warstwa renderowania okrętów: ślady trafień (Decal) mają rzutować się tylko na okręty, nie na wodę.
+const SHIP_LAYER := 2
+
+
+static func _set_ship_layers(node: Node) -> void:
+	for child in node.get_children():
+		if child is GeometryInstance3D:
+			var g := child as GeometryInstance3D
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			g.layers = 1 | SHIP_LAYER
+		_set_ship_layers(child)
+
+
+static var _burn_tex: Texture2D
+
+
+## Tekstura osmalenia po trafieniu: ciemny środek z poszarpanym, rdzawym brzegiem.
+static func burn_texture() -> Texture2D:
+	if _burn_tex:
+		return _burn_tex
+	var n := 128
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var noise := FastNoiseLite.new()
+	noise.seed = 7
+	noise.frequency = 0.06
+	for y in n:
+		for x in n:
+			var p := Vector2(x, y) / float(n) * 2.0 - Vector2.ONE
+			var d := p.length() + noise.get_noise_2d(x, y) * 0.35
+			var a := clampf(1.0 - smoothstep(0.35, 0.95, d), 0.0, 1.0)
+			var core := 1.0 - smoothstep(0.0, 0.3, d)
+			var c := Color(0.06, 0.05, 0.045).lerp(Color(0.32, 0.17, 0.08), smoothstep(0.3, 0.8, d))
+			c = c.lerp(Color(0.01, 0.01, 0.01), core)
+			c.a = a * 0.95
+			img.set_pixel(x, y, c)
+	_burn_tex = ImageTexture.create_from_image(img)
+	return _burn_tex
+
+
 static func build(length: int, tint: Color = Color.WHITE, foam := true) -> Node3D:
 	var root := Node3D.new()
 	root.name = CLASS_NAMES.get(length, "Okret")
@@ -474,9 +513,7 @@ static func build(length: int, tint: Color = Color.WHITE, foam := true) -> Node3
 		_bow_fittings(root, L, dims.x, dims.y, dark)
 	hull.mesh.surface_set_material(0, hull_mat)
 	hull.mesh.surface_set_material(1, deck_mat)
-	for child in root.get_children():
-		if child is GeometryInstance3D:
-			(child as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_set_ship_layers(root)
 	if foam:
 		var f := MeshInstance3D.new()
 		f.name = "Piana"
