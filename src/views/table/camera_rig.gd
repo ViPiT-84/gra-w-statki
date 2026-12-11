@@ -12,7 +12,7 @@ const ISO_YAW := 45.0
 var view: View = View.DIORAMA
 var strategic: Camera3D
 var attack: Camera3D
-var focus := Vector3(0, 0, 0.6)
+var focus := Vector3(0, 0, 0.3)
 var _tween: Tween
 
 
@@ -37,10 +37,10 @@ func _pose(v: View) -> Dictionary:
 	match v:
 		View.MAP:
 			basis = Basis.from_euler(Vector3(deg_to_rad(-90), 0, 0))
-			size = 30.0
+			size = 40.0
 		View.DIORAMA:
 			basis = Basis.from_euler(Vector3(deg_to_rad(ISO_PITCH), deg_to_rad(ISO_YAW), 0), EULER_ORDER_YXZ)
-			size = 34.0
+			size = 44.0
 	var origin := focus + basis.z * 60.0
 	return {"transform": Transform3D(basis, origin), "size": size}
 

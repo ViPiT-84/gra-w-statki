@@ -30,9 +30,13 @@ func _ready() -> void:
 	add_child(rig)
 	player_grid = BoardGrid3D.new()
 	player_grid.position.x = -BOARD_OFFSET
+	player_grid.ocean = ocean
+	player_grid.index = 0
 	add_child(player_grid)
 	enemy_grid = BoardGrid3D.new()
 	enemy_grid.position.x = BOARD_OFFSET
+	enemy_grid.ocean = ocean
+	enemy_grid.index = 1
 	add_child(enemy_grid)
 
 	sound = Sound.new()
@@ -65,54 +69,60 @@ func _ready() -> void:
 	_enter(State.MENU)
 
 
+var ocean: Ocean
+
+
 func _build_world() -> void:
+	# Niebo z chmurami i nisko stojące słońce: odbicia na wodzie i horyzont w kamerze dowódcy.
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color("#2f4a63")
+	sky_mat.sky_horizon_color = Color("#9fb0bc")
+	sky_mat.sky_curve = 0.12
+	sky_mat.ground_bottom_color = Color("#0c1a22")
+	sky_mat.ground_horizon_color = Color("#6f8190")
+	sky_mat.sun_angle_max = 12.0
+	sky_mat.sun_curve = 0.08
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Palette.ROOM
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#3a5866")
-	env.ambient_light_energy = 0.35
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.8
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.glow_enabled = true
-	env.glow_intensity = 0.9
-	env.glow_bloom = 0.08
-	env.glow_hdr_threshold = 0.9
-	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	env.set_glow_level(2, 1.0)
-	env.set_glow_level(4, 0.6)
+	env.glow_intensity = 0.5
+	env.glow_hdr_threshold = 1.2
+	env.fog_enabled = true
+	env.fog_light_color = Color("#8d9eab")
+	env.fog_density = 0.012
+	env.fog_sky_affect = 0.0
+	env.ssao_enabled = true
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-55, -30, 0)
-	sun.light_energy = 1.1
-	sun.light_color = Color("#cfe6ff")
+	sun.rotation_degrees = Vector3(-28, -140, 0)
+	sun.light_energy = 1.3
+	sun.light_color = Color("#ffe6c4")
 	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 60.0
 	add_child(sun)
 
-	# Blat stołu operacyjnego z podświetloną krawędzią.
-	var table := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(30, 0.6, 15.5)
-	table.mesh = box
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Palette.TABLE
-	mat.roughness = 0.85
-	mat.metallic = 0.0
-	table.material_override = mat
-	table.position = Vector3(0, -0.32, 0.4)
-	add_child(table)
-	var rim := MeshInstance3D.new()
-	var rim_box := BoxMesh.new()
-	rim_box.size = Vector3(30.16, 0.5, 15.66)
-	rim.mesh = rim_box
-	var rim_mat := StandardMaterial3D.new()
-	rim_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	rim_mat.albedo_color = Palette.HOLO_DIM
-	rim.material_override = rim_mat
-	rim.position = Vector3(0, -0.4, 0.4)
-	add_child(rim)
+	ocean = Ocean.new()
+	add_child(ocean)
+
+	# Linia boi rozdzielająca wody obu flot.
+	var buoy_red := ShipMeshFactory._mat(Color("#b3261e"), 0.6, 0.1)
+	var buoy_white := ShipMeshFactory._mat(Color("#e8e8e2"), 0.6, 0.1)
+	for i in 7:
+		var buoy := Node3D.new()
+		buoy.position = Vector3(0, 0.02, -4.5 + i * 1.5)
+		ShipMeshFactory._cyl(buoy, 0.07, 0.12, 0.2, Vector3(0, 0.05, 0), buoy_red)
+		ShipMeshFactory._cyl(buoy, 0.03, 0.06, 0.12, Vector3(0, 0.21, 0), buoy_white)
+		add_child(buoy)
 
 
 # ---------- przepływ gry ----------
@@ -120,7 +130,8 @@ func _build_world() -> void:
 func _prepare_session() -> void:
 	session = GameSession.new(-1, _difficulty)
 	_sunk = {ShotEvent.Shooter.PLAYER: [], ShotEvent.Shooter.ENEMY: []}
-	player_grid.setup(session.player_board, true, "TWOJE WODY")
+	ocean.clear_ripples()
+	player_grid.setup(session.player_board, true, "FLOTA WŁASNA")
 	enemy_grid.setup(session.enemy_board, false, "WODY WROGA")
 	hud.player_card.set_sunk([])
 	hud.enemy_card.set_sunk([])

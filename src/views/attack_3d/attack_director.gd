@@ -104,6 +104,8 @@ func _present(event: ShotEvent) -> void:
 
 const SUNK_TILT := Vector2(-12.0, 18.0)  # stopnie: przechył x, z
 const SUNK_DEPTH := -1.2
+## Zatopiony wrogi okręt pokazujemy w kolorze nadpalonej stali.
+const SUNK_TINT := Color(0.55, 0.45, 0.4)
 
 
 func _add_sinking(event: ShotEvent, grid: BoardGrid3D) -> void:
@@ -111,7 +113,8 @@ func _add_sinking(event: ShotEvent, grid: BoardGrid3D) -> void:
 	# Statek wroga pojawia się dopiero po wybuchu, żeby nie zdradzić jego pozycji wcześniej.
 	_tween.tween_callback(func():
 		_sfx("creak", -2.0)
-		var node := grid.reveal_ship(ship, Palette.SUNK)
+		var node := grid.reveal_ship(ship, SUNK_TINT)
+		node.set_meta("sinking", true)
 		grid.add_child(AttackEffects.bubbles(node.position, ship.length)))
 	_tween.tween_method(func(t: float):
 		var node := grid.ship_node(ship)
@@ -164,7 +167,8 @@ func _apply_result(event: ShotEvent, grid: BoardGrid3D, target: Vector3, with_ef
 			if with_effects:
 				grid.add_child(AttackEffects.explosion(grid.to_local(target) + Vector3(0, 0.25, 0), true))
 			else:
-				var node := grid.reveal_ship(event.ship, Palette.SUNK)
+				var node := grid.reveal_ship(event.ship, SUNK_TINT)
+				node.set_meta("sinking", true)
 				node.rotation.x = deg_to_rad(SUNK_TILT.x)
 				node.rotation.z = deg_to_rad(SUNK_TILT.y)
 				node.position.y = SUNK_DEPTH
