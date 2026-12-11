@@ -1,0 +1,52 @@
+name: Zrzuty ekranu Rejsu
+
+# Opcjonalny podgląd wyglądu (nie blokuje zmian): rendering programowy pod xvfb,
+# wynik w artefakcie "zrzuty-rejs". Uruchamiany ręcznie albo przy zmianach interfejsu.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "src/ui/**"
+      - "src/views/**"
+      - "src/game.gd"
+      - "tools/capture_rejs.gd"
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pobierz Godot
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -sSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          chmod +x godot
+
+      - name: Import projektu
+        run: ./godot --headless --import || true
+
+      - name: Xvfb i sterownik Vulkan (programowy)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1
+
+      - name: Zrzuty
+        run: |
+          mkdir -p shots
+          timeout 600 xvfb-run -a ./godot --resolution 1600x900 --script res://tools/capture_rejs.gd -- "$PWD/shots" 2>&1 | tee capture.log
+          ls -la shots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zrzuty-rejs
+          path: |
+            shots
+            capture.log
