@@ -1,0 +1,54 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/game_controller.gd" id="1_ctrl"]
+[ext_resource type="Script" path="res://src/views/board_2d/board_view_2d.gd" id="2_board"]
+
+[node name="Main" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ctrl")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.043, 0.082, 0.122, 1)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Layout" type="VBoxContainer" parent="Center"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Status" type="Label" parent="Center/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="Boards" type="HBoxContainer" parent="Center/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 64
+
+[node name="PlayerBoard" type="Control" parent="Center/Layout/Boards"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("2_board")
+reveal_ships = true
+
+[node name="EnemyBoard" type="Control" parent="Center/Layout/Boards"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("2_board")

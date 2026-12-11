@@ -1,0 +1,85 @@
+class_name BoardModel
+extends RefCounted
+## Model jednej planszy, niezależny od widoku (2D, izometria, 3D).
+## Widoki tylko słuchają sygnałów i rysują stan.
+
+signal shot_resolved(cell: Vector2i, result: ShotResult, ship: Ship)
+signal fleet_destroyed
+
+enum ShotResult { MISS, HIT, SUNK, INVALID }
+enum CellState { UNKNOWN, MISS, HIT, SUNK }
+
+var size: int
+var ships: Array[Ship] = []
+var _shots: Dictionary = {}  # Vector2i -> CellState
+
+
+func _init(p_size: int = FleetRules.BOARD_SIZE) -> void:
+	size = p_size
+
+
+func in_bounds(cell: Vector2i) -> bool:
+	return cell.x >= 0 and cell.y >= 0 and cell.x < size and cell.y < size
+
+
+func ship_at(cell: Vector2i) -> Ship:
+	for ship in ships:
+		if ship.occupies(cell):
+			return ship
+	return null
+
+
+func can_place(origin: Vector2i, length: int, horizontal: bool) -> bool:
+	var candidate := Ship.new(origin, length, horizontal)
+	for cell in candidate.cells():
+		if not in_bounds(cell):
+			return false
+		for dx in range(-1, 2):
+			for dy in range(-1, 2):
+				var neighbour := cell + Vector2i(dx, dy)
+				var blocking := FleetRules.ALLOW_TOUCHING == false or (dx == 0 and dy == 0)
+				if blocking and ship_at(neighbour) != null:
+					return false
+	return true
+
+
+func place_ship(origin: Vector2i, length: int, horizontal: bool) -> Ship:
+	if not can_place(origin, length, horizontal):
+		return null
+	var ship := Ship.new(origin, length, horizontal)
+	ships.append(ship)
+	return ship
+
+
+func cell_state(cell: Vector2i) -> CellState:
+	return _shots.get(cell, CellState.UNKNOWN)
+
+
+func shoot(cell: Vector2i) -> ShotResult:
+	if not in_bounds(cell) or _shots.has(cell):
+		return ShotResult.INVALID
+	var ship := ship_at(cell)
+	if ship == null:
+		_shots[cell] = CellState.MISS
+		shot_resolved.emit(cell, ShotResult.MISS, null)
+		return ShotResult.MISS
+	ship.register_hit(cell)
+	if ship.is_sunk():
+		for c in ship.cells():
+			_shots[c] = CellState.SUNK
+		shot_resolved.emit(cell, ShotResult.SUNK, ship)
+		if all_sunk():
+			fleet_destroyed.emit()
+		return ShotResult.SUNK
+	_shots[cell] = CellState.HIT
+	shot_resolved.emit(cell, ShotResult.HIT, ship)
+	return ShotResult.HIT
+
+
+func all_sunk() -> bool:
+	if ships.is_empty():
+		return false
+	for ship in ships:
+		if not ship.is_sunk():
+			return false
+	return true
