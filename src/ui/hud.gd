@@ -18,6 +18,10 @@ signal clear_requested
 signal quit_requested
 signal difficulty_selected(difficulty: AiOpponent.Difficulty)
 signal ui_clicked
+signal volume_changed(value: float)
+signal fullscreen_toggled(on: bool)
+signal ui_scale_selected(scale: float)
+signal auto_exclude_toggled(on: bool)
 
 const FEED_SHADER := preload("res://assets/shaders/feed_overlay.gdshader")
 const SIDE_WIDTH := 280
@@ -54,6 +58,11 @@ var end_title: Label
 var end_stats: Label
 var end_again: Button
 var end_note: Label
+var volume_slider: HSlider
+var fullscreen_check: CheckButton
+var exclude_check: CheckButton
+var scale_buttons := {}
+var sound_button: Button
 var _notice_tween: Tween
 
 
@@ -185,6 +194,7 @@ func _build_top_bar() -> void:
 	snd.toggle_mode = true
 	snd.button_pressed = true
 	snd.toggled.connect(func(on: bool): sound_toggled.emit(on))
+	sound_button = snd
 	row.add_child(snd)
 	row.add_child(_vsep())
 	var menu_btn := _plain("MENU")
@@ -517,6 +527,49 @@ func _build_menu() -> void:
 	net_status.text = "LAN lub internet (port UDP %d)." % NetMatch.PORT
 	box.add_child(net_status)
 
+	box.add_child(_gap(18))
+	box.add_child(_menu_section("Ustawienia"))
+	var vol_row := HBoxContainer.new()
+	vol_row.add_theme_constant_override("separation", 12)
+	var vol_label := Label.new()
+	vol_label.text = "Głośność"
+	vol_label.custom_minimum_size.x = 150
+	vol_row.add_child(vol_label)
+	volume_slider = HSlider.new()
+	volume_slider.min_value = 0.0
+	volume_slider.max_value = 1.0
+	volume_slider.step = 0.05
+	volume_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	volume_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	volume_slider.focus_mode = Control.FOCUS_NONE
+	volume_slider.value_changed.connect(func(v: float): volume_changed.emit(v))
+	vol_row.add_child(volume_slider)
+	box.add_child(vol_row)
+	var scale_row := HBoxContainer.new()
+	scale_row.add_theme_constant_override("separation", 4)
+	var scale_label := Label.new()
+	scale_label.text = "Skala interfejsu"
+	scale_label.custom_minimum_size.x = 150
+	scale_row.add_child(scale_label)
+	var scale_group := ButtonGroup.new()
+	for sc in [1.0, 1.25, 1.5]:
+		var b := _toggle("%d%%" % roundi(sc * 100), scale_group)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func(): ui_scale_selected.emit(sc))
+		scale_buttons[sc] = b
+		scale_row.add_child(b)
+	box.add_child(scale_row)
+	fullscreen_check = CheckButton.new()
+	fullscreen_check.text = "Pełny ekran"
+	fullscreen_check.focus_mode = Control.FOCUS_NONE
+	fullscreen_check.toggled.connect(func(on: bool): fullscreen_toggled.emit(on))
+	box.add_child(fullscreen_check)
+	exclude_check = CheckButton.new()
+	exclude_check.text = "Wykluczaj pola wokół zatopionych"
+	exclude_check.focus_mode = Control.FOCUS_NONE
+	exclude_check.toggled.connect(func(on: bool): auto_exclude_toggled.emit(on))
+	box.add_child(exclude_check)
+
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(spacer)
@@ -687,6 +740,16 @@ func set_end_note(text: String, color: Color) -> void:
 	end_note.text = text
 	end_note.visible = text != ""
 	end_note.add_theme_color_override("font_color", color)
+
+
+## Ustawia kontrolki ustawień bez wysyłania sygnałów (np. po wczytaniu pliku).
+func apply_settings(settings: GameSettings) -> void:
+	volume_slider.set_value_no_signal(settings.volume)
+	fullscreen_check.set_pressed_no_signal(settings.fullscreen)
+	exclude_check.set_pressed_no_signal(settings.auto_exclude)
+	sound_button.set_pressed_no_signal(settings.sound_on)
+	for sc in scale_buttons:
+		(scale_buttons[sc] as Button).set_pressed_no_signal(is_equal_approx(sc, settings.ui_scale))
 
 
 func set_again_visible(on: bool) -> void:

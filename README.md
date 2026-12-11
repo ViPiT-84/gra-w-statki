@@ -39,7 +39,18 @@ Platforma docelowa: komputer (Windows, Linux, macOS), renderer Forward+.
 
 Przez internet gospodarz musi przekierować port UDP 24680 na routerze. Test dwóch procesów na jednym komputerze: `tools/net_selftest.gd` (opis w pliku).
 
-## Uruchomienie
+## Nowe w M4 (pierwsze wydanie, v0.1.0)
+
+- **Uczciwa gra sieciowa**: przed bitwą każdy gracz wysyła skrót SHA-256 swojej floty z losową solą, po partii obaj ją ujawniają i gra sprawdza każdą odpowiedź na strzały. Oszustwo jest pokazywane na ekranie końcowym.
+- **Wykluczanie pól wokół zatopionego okrętu** (decyzja 004): przygaszone kropki, strzał w nie jest zablokowany. Można to wyłączyć w ustawieniach.
+- **Ustawienia w menu**: głośność, skala interfejsu, pełny ekran, wykluczanie pól. Zapis w `user://ustawienia.cfg`.
+- **Gotowe paczki** na Windows, Linux i macOS budowane automatycznie przez GitHub Actions po wypchnięciu tagu `v*`.
+
+## Pobranie gotowej gry
+
+Gotowe paczki są w zakładce [Releases](https://github.com/ViPiT-84/gra-w-statki/releases). Rozpakuj i uruchom, instrukcja w `CZYTAJ.txt`.
+
+## Uruchomienie ze źródeł
 
 1. Pobierz [Godot 4.7](https://godotengine.org/download) (wersja standardowa, nie .NET).
 2. W menedżerze projektów wybierz **Importuj** i wskaż plik `project.godot`.
@@ -50,6 +61,14 @@ Przez internet gospodarz musi przekierować port UDP 24680 na routerze. Test dw�
 ```
 godot --headless --script res://tests/run_tests.gd
 ```
+
+Te same testy i test gry sieciowej uruchamia GitHub Actions przy każdym pull requeście.
+
+## Wydanie nowej wersji
+
+1. Podnieś `config/version` w `project.godot` i wersje w `export_presets.cfg`.
+2. Dopisz notatki w `docs/wydania/vX.Y.Z.md`.
+3. Wypchnij tag `vX.Y.Z`. Workflow zbuduje paczki i opublikuje wydanie.
 
 ## Struktura
 

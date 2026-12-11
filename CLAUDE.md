@@ -11,3 +11,4 @@
 - Zmiany wyglądu sprawdzamy zrzutami: `xvfb-run -a godot --resolution 1600x900 --script res://tools/capture.gd -- /tmp/shots`.
 - Gra sieciowa: węzeł `NetMatch` musi mieć ścieżkę `/root/Game/Net` u obu graczy (RPC). Każda strona rozstrzyga strzały w swoją flotę, przeciwnik dostaje tylko wynik. Zmiany protokołu sprawdzamy `tools/net_selftest.gd` (dwa procesy: `host` i `client`).
 - Plansze nie mają własnej geometrii: siatkę, podświetlenie i ślady rysuje shader `assets/shaders/ocean.gdshader` (klasa `Ocean`).
+- Wydania: tag `v*` uruchamia `.github/workflows/build.yml` (testy, test sieci, eksport trzech platform, publikacja). Notatki wydania muszą istnieć w `docs/wydania/<tag>.md`.

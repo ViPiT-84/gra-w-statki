@@ -217,6 +217,9 @@ func test_network_sessions_stay_in_sync() -> void:
 
 func test_game_flow_reaches_battle() -> void:
 	var game = load("res://scenes/main.tscn").instantiate()
+	if game == null or not game.has_method("_new_game"):
+		check(false, "scena gry wczytuje się bez błędów skryptu")
+		return
 	root.add_child(game)
 	check(game.state == game.State.MENU, "gra startuje w menu")
 	game._new_game()
@@ -227,6 +230,14 @@ func test_game_flow_reaches_battle() -> void:
 	game._on_action()
 	check(game.state == game.State.PLAYER_TURN, "przycisk akcji rozpoczyna bitwę")
 	check(game.hud.action_button.text.begins_with("OGNIA"), "w turze gracza przycisk akcji to OGNIA")
+	# Wykluczenie pól wokół zatopionego okrętu blokuje strzał (decyzja 004).
+	var ship: Ship = game.session.enemy_board.ships[0]
+	game.auto_exclude = true
+	game._exclude_around(ship)
+	var near: Vector2i = game.session.enemy_board.neighbours_of(ship)[0]
+	game._cursor = near
+	game._refresh_cursor()
+	check(game.hud.action_button.disabled, "w pole wykluczone nie da się strzelić")
 	game.queue_free()
 
 
@@ -274,3 +285,13 @@ func test_fleet_proof_detects_lies() -> void:
 	rng.seed = 78
 	FleetPlacer.place_random(other, FleetRules.CLASSIC_FLEET, rng)
 	check(not FleetProof.verify(commit, salt, FleetProof.encode(other), shadow).ok, "podmiana floty jest wykrywana")
+
+
+func test_neighbours_of_sunk_ship() -> void:
+	var board := BoardModel.new()
+	var ship := board.place_ship(Vector2i(0, 0), 2, true)
+	var n := board.neighbours_of(ship)
+	check(n.size() == 4, "okręt 2-masztowy w rogu ma 4 sąsiednie pola (jest %d)" % n.size())
+	check(n.has(Vector2i(2, 1)) and not n.has(Vector2i(1, 0)), "sąsiedzi obejmują skos i pomijają sam okręt")
+	var mid := BoardModel.new()
+	check(mid.neighbours_of(mid.place_ship(Vector2i(4, 4), 1, true)).size() == 8, "pojedynczy okręt w środku ma 8 sąsiadów")

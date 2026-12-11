@@ -1,0 +1,24 @@
+GRA W STATKI 0.1.0
+
+Uruchomienie
+  Windows: Statki.exe (przy pierwszym uruchomieniu SmartScreen może ostrzec,
+           bo plik nie jest podpisany: "Więcej informacji" -> "Uruchom mimo to").
+  Linux:   ./statki.x86_64 (w razie potrzeby: chmod +x statki.x86_64)
+  macOS:   rozpakuj Statki.zip, kliknij Statki.app prawym przyciskiem -> Otwórz
+           (aplikacja nie jest notaryzowana przez Apple).
+
+Sterowanie
+  Mysz: celowanie i strzał, prawy przycisk obraca okręt przy rozstawianiu
+  Strzałki/WASD + Enter: celowanie z klawiatury, R: obrót okrętu
+  1 / 2: mapa 2D / izometria, Spacja: pomiń animację, Esc: pomiń całą turę
+  Ctrl +/-: skala interfejsu
+
+Gra sieciowa
+  Jeden gracz: Menu -> Utwórz grę (pokaże swój adres IP).
+  Drugi gracz: wpisuje ten adres -> Dołącz. Port UDP 24680.
+  Przez internet gospodarz musi przekierować port UDP 24680 na routerze.
+  Po partii gra sprawdza, czy przeciwnik odpowiadał uczciwie.
+
+Ustawienia zapisują się automatycznie (głośność, pełny ekran, skala, wykluczanie pól).
+
+Licencje: silnik Godot (MIT), fonty Barlow i IBM Plex Mono (SIL OFL 1.1, pliki OFL-*.txt).

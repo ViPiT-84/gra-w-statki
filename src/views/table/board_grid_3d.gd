@@ -204,6 +204,28 @@ func show_marker(cell: Vector2i, state: BoardModel.CellState) -> Node3D:
 	return marker
 
 
+## Pole wykluczone (sąsiaduje z zatopionym okrętem, więc nie może tam stać inny):
+## mała, przygaszona kropka, wyraźnie słabsza od znacznika pudła.
+func show_excluded(cell: Vector2i) -> void:
+	if _markers.has(cell):
+		return
+	var marker := Node3D.new()
+	marker.position = cell_local(cell)
+	var dot := MeshInstance3D.new()
+	var disk := CylinderMesh.new()
+	disk.top_radius = 0.07
+	disk.bottom_radius = 0.07
+	disk.height = 0.02
+	disk.radial_segments = 16
+	dot.mesh = disk
+	dot.material_override = _glow_mat(Palette.TEXT_MUTED, 0.6)
+	dot.position.y = 0.1
+	dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	marker.add_child(dot)
+	_markers_root.add_child(marker)
+	_markers[cell] = marker
+
+
 func add_fire(cell: Vector2i) -> void:
 	if _fires.has(cell):
 		return

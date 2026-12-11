@@ -116,3 +116,15 @@ func all_sunk() -> bool:
 		if not ship.is_sunk():
 			return false
 	return true
+
+
+## Pola wokół okrętu (także po skosie), na których z zasady nie może stać inny okręt.
+func neighbours_of(ship: Ship) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for c in ship.cells():
+		for dx in range(-1, 2):
+			for dy in range(-1, 2):
+				var n := c + Vector2i(dx, dy)
+				if in_bounds(n) and not ship.occupies(n) and not out.has(n):
+					out.append(n)
+	return out
