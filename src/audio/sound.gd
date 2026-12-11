@@ -12,6 +12,13 @@ var enabled := true:
 			for p in _players:
 				p.stop()
 
+## Głośność efektów 0..1 (ustawienia).
+var volume := 1.0:
+	set(value):
+		volume = clampf(value, 0.0, 1.0)
+		if _ambient:
+			_ambient.volume_db = -14.0 + _gain_db()
+
 var _rng := RandomNumberGenerator.new()
 var _bank := {}
 var _players: Array[AudioStreamPlayer] = []
@@ -36,7 +43,7 @@ func _ready() -> void:
 		_players.append(p)
 	_ambient = AudioStreamPlayer.new()
 	_ambient.stream = SfxBank.ambient(_rng)
-	_ambient.volume_db = -14.0
+	_ambient.volume_db = -14.0 + _gain_db()
 	add_child(_ambient)
 	_ambient.play()
 
@@ -46,9 +53,13 @@ func play(name: String, volume_db := 0.0, pitch_jitter := 0.06) -> void:
 		return
 	var player := _free_player()
 	player.stream = _bank[name]
-	player.volume_db = volume_db
+	player.volume_db = volume_db + _gain_db()
 	player.pitch_scale = 1.0 + _rng.randf_range(-pitch_jitter, pitch_jitter)
 	player.play()
+
+
+func _gain_db() -> float:
+	return linear_to_db(maxf(volume, 0.001))
 
 
 func _free_player() -> AudioStreamPlayer:

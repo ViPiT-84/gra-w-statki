@@ -31,7 +31,6 @@ uniform vec4 ripples[8];
 uniform float now = 0.0;
 
 varying vec3 world_pos;
-varying vec2 flat_xz;
 varying float crest;
 
 // Jedna fala Gerstnera: kierunek, stromość, długość fali.
@@ -76,7 +75,6 @@ void vertex() {
 	VERTEX += offset;
 	NORMAL = normalize(cross(binormal, tangent));
 	world_pos = p + offset;
-	flat_xz = p.xz;
 	crest = offset.y;
 }
 
@@ -134,8 +132,8 @@ void fragment() {
 	float hover_fill = 0.0;
 	float board_tint = 0.0;
 	vec3 overlay = vec3(0.0);
-	overlay += board_overlay(flat_xz, board_a_center, mask_a, hover_a, hover_color_a, foam, scorch, hover_fill, board_tint);
-	overlay += board_overlay(flat_xz, board_b_center, mask_b, hover_b, hover_color_b, foam, scorch, hover_fill, board_tint);
+	overlay += board_overlay(xz, board_a_center, mask_a, hover_a, hover_color_a, foam, scorch, hover_fill, board_tint);
+	overlay += board_overlay(xz, board_b_center, mask_b, hover_b, hover_color_b, foam, scorch, hover_fill, board_tint);
 	foam += ripple_field(xz) * 0.9;
 
 	float noise = texture(foam_noise, xz * 0.35 + flow).r;

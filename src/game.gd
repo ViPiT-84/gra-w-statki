@@ -29,6 +29,10 @@ var _turn := 0
 var _last_shooter := -1
 var _own_hits := {}          # indeks okrętu własnego -> liczba trafień (stan pokazany)
 var _enemy_sunk: Array[int] = []  # długości zatopionych okrętów wroga (stan pokazany)
+var _verdict := {}  # gra sieciowa: wynik FleetProof po partii
+var _excluded := {}  # pola wokół zatopionych okrętów wroga (decyzja 004)
+var auto_exclude := true  # ustawienie: automatyczne wykluczanie pól
+var settings: GameSettings
 
 
 func _ready() -> void:
@@ -68,6 +72,7 @@ func _ready() -> void:
 	net.peer_left.connect(_on_net_peer_left)
 	net.outgoing_resolved.connect(_on_net_event)
 	net.incoming_resolved.connect(_on_net_event)
+	net.verified.connect(_on_net_verified)
 
 	hud = Hud.new()
 	add_child(hud)
@@ -82,11 +87,36 @@ func _ready() -> void:
 	hud.randomize_requested.connect(_randomize_fleet)
 	hud.clear_requested.connect(_clear_fleet)
 	hud.quit_requested.connect(func(): get_tree().quit())
-	hud.sound_toggled.connect(func(on: bool): sound.enabled = on)
+	hud.sound_toggled.connect(func(on: bool):
+		sound.enabled = on
+		settings.sound_on = on
+		settings.save())
+	hud.volume_changed.connect(func(v: float):
+		sound.volume = v
+		settings.volume = v
+		settings.save())
+	hud.fullscreen_toggled.connect(func(on: bool):
+		settings.fullscreen = on
+		_apply_display()
+		settings.save())
+	hud.ui_scale_selected.connect(func(sc: float):
+		settings.ui_scale = sc
+		_apply_display()
+		settings.save())
+	hud.auto_exclude_toggled.connect(func(on: bool):
+		auto_exclude = on
+		settings.auto_exclude = on
+		settings.save())
 	hud.ui_clicked.connect(func(): sound.play("click", -6.0))
 	hud.difficulty_selected.connect(func(d: AiOpponent.Difficulty): _difficulty = d)
 	hud.speed_button.text = "TEMPO 1×"
 
+	settings = GameSettings.load_or_default()
+	sound.volume = settings.volume
+	sound.enabled = settings.sound_on
+	auto_exclude = settings.auto_exclude
+	hud.apply_settings(settings)
+	_apply_display()
 	AttackEffects._puff()  # tekstura dymu liczona raz przy starcie, nie przy pierwszym wybuchu
 	_prepare_session()
 	_enter(State.MENU)
@@ -158,6 +188,8 @@ func _prepare_session() -> void:
 	_last_shooter = -1
 	_own_hits = {}
 	_enemy_sunk = []
+	_verdict = {}
+	_excluded = {}
 	ocean.clear_ripples()
 	player_grid.setup(session.player_board, true, "FLOTA WŁASNA")
 	enemy_grid.setup(session.enemy_board, false, "WODY WROGA")
@@ -205,7 +237,11 @@ func _on_net_match_started(my_turn: bool) -> void:
 
 
 func _on_net_peer_left() -> void:
+	var checked := net.was_checked()
 	net.leave()
+	if session.is_over() and not checked:
+		_verdict = {"ok": false, "reason": "przeciwnik rozłączył się przed sprawdzeniem floty"}
+		_show_verdict()
 	if state == State.OVER:
 		hud.flash_toast("Przeciwnik opuścił grę", Palette.TEXT_MUTED)
 		return
@@ -226,6 +262,21 @@ func _on_net_event(event: ShotEvent) -> void:
 		_enter(State.ANIMATING)
 	var events: Array[ShotEvent] = [event]
 	director.play(events)
+
+
+func _on_net_verified(ok: bool, reason: String) -> void:
+	_verdict = {"ok": ok, "reason": reason}
+	_show_verdict()
+
+
+func _show_verdict() -> void:
+	if state != State.OVER or _verdict.is_empty():
+		return
+	if _verdict.ok:
+		enemy_grid.reveal_all(Palette.HOLO)
+		hud.set_end_note("Flota przeciwnika sprawdzona: wszystkie odpowiedzi były uczciwe.", Palette.VALID)
+	else:
+		hud.set_end_note("Nie można potwierdzić wyniku: %s." % _verdict.reason, Palette.INVALID)
 
 
 func _back_to_menu() -> void:
@@ -285,7 +336,15 @@ func _enter(new_state: State) -> void:
 			hud.set_action("KONIEC BITWY", false)
 			var acc := 0.0 if session.player_shots == 0 else 100.0 * session.player_hits / session.player_shots
 			var opponent := "Przeciwnik: gracz sieciowy" if online else "Poziom: %s" % DIFFICULTY_NAMES[session.ai.difficulty]
+			hud.set_end_note("Sprawdzam flotę przeciwnika…" if online and _verdict.is_empty() else "", Palette.TEXT_MUTED)
 			hud.show_end(session.player_won(), "Tury  %d\nStrzały  %d\nTrafienia  %d\nCelność  %d%%\n%s" % [_turn, session.player_shots, session.player_hits, roundi(acc), opponent])
+			_show_verdict()
+			if online and _verdict.is_empty():
+				# Przeciwnik, który nie ujawni floty w 10 s, nie dostaje potwierdzenia wyniku.
+				get_tree().create_timer(10.0).timeout.connect(func():
+					if state == State.OVER and online and _verdict.is_empty():
+						_verdict = {"ok": false, "reason": "przeciwnik nie ujawnił swojej floty"}
+						_show_verdict())
 
 
 func _count_turn(shooter: int) -> void:
@@ -357,6 +416,10 @@ func _place_at_cursor() -> void:
 
 
 func _fire_at_cursor() -> void:
+	if _is_excluded(_cursor):
+		hud.flash_toast("Tu nie może stać okręt: pole obok zatopionego", Palette.TEXT_MUTED)
+		sound.play("error", -4.0, 0.0)
+		return
 	if online:
 		if not net.fire(_cursor):
 			hud.flash_toast("To pole było już ostrzelane", Palette.TEXT_MUTED)
@@ -392,6 +455,7 @@ func _on_event_presented(event: ShotEvent) -> void:
 		if mine:
 			if event.result == BoardModel.ShotResult.SUNK and event.ship:
 				_enemy_sunk.append(event.ship.length)
+				_exclude_around(event.ship)
 		else:
 			var idx := session.player_board.ships.find(event.ship)
 			if idx >= 0:
@@ -405,6 +469,20 @@ func _on_event_presented(event: ShotEvent) -> void:
 		BoardModel.ShotResult.SUNK:
 			var cls: String = ShipMeshFactory.CLASS_NAMES.get(event.ship.length if event.ship else 1, "Okręt")
 			hud.flash_toast(("%s wroga zatopiony" if mine else "Straciliśmy okręt: %s") % cls, Palette.SUNK)
+
+
+func _exclude_around(ship: Ship) -> void:
+	for cell in session.enemy_board.neighbours_of(ship):
+		if session.enemy_board.cell_state(cell) == BoardModel.CellState.UNKNOWN:
+			_excluded[cell] = true
+			if auto_exclude:
+				enemy_grid.show_excluded(cell)
+
+
+## W sieci kropki są tylko podpowiedzią: zgłoszenia zatopień przychodzą od przeciwnika
+## i są sprawdzane dopiero po partii, więc fałszywe nie mogą zablokować strzału.
+func _is_excluded(cell: Vector2i) -> bool:
+	return auto_exclude and not online and _excluded.has(cell)
 
 
 func _refresh_cards() -> void:
@@ -463,9 +541,15 @@ func _refresh_cursor() -> void:
 		player_grid.show_ghost(_cursor, remaining[0], _horizontal, valid)
 		player_grid.set_hover(_cursor, Palette.VALID if valid else Palette.INVALID)
 	elif state == State.PLAYER_TURN:
-		var open := session.enemy_board.cell_state(_cursor) == BoardModel.CellState.UNKNOWN
+		var unknown := session.enemy_board.cell_state(_cursor) == BoardModel.CellState.UNKNOWN
+		var open := unknown and not _is_excluded(_cursor)
 		grid.set_hover(_cursor, Palette.ACCENT if open else Palette.TEXT_MUTED)
-		hud.set_action("OGNIA  ·  %s" % BoardGrid3D.cell_name(_cursor) if open else "POLE OSTRZELANE", open)
+		var label := "OGNIA  ·  %s" % BoardGrid3D.cell_name(_cursor)
+		if not unknown:
+			label = "POLE OSTRZELANE"
+		elif not open:
+			label = "POLE WYKLUCZONE"
+		hud.set_action(label, open)
 	hud.set_cursor(BoardGrid3D.cell_name(_cursor))
 
 
@@ -540,6 +624,18 @@ func _activate() -> void:
 
 
 func _scale_ui(delta: float) -> void:
+	settings.ui_scale = clampf(snappedf(settings.ui_scale + delta, 0.05), 0.8, 2.0)
+	_apply_display()
+	settings.save()
+	hud.apply_settings(settings)
+	hud.flash_toast("Skala interfejsu %d%%" % roundi(settings.ui_scale * 100), Palette.TEXT_MUTED)
+
+
+func _apply_display() -> void:
 	var w := get_window()
-	w.content_scale_factor = clampf(w.content_scale_factor + delta, 0.8, 2.0)
-	hud.flash_toast("Skala interfejsu %d%%" % roundi(w.content_scale_factor * 100), Palette.TEXT_MUTED)
+	w.content_scale_factor = settings.ui_scale
+	if DisplayServer.get_name() == "headless":
+		return
+	var want := Window.MODE_FULLSCREEN if settings.fullscreen else Window.MODE_WINDOWED
+	if w.mode != want and not (want == Window.MODE_WINDOWED and w.mode == Window.MODE_MAXIMIZED):
+		w.mode = want

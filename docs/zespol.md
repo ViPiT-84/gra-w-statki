@@ -14,4 +14,5 @@
 2. M1, pionowy wycinek: stół 3D, mapa/diorama, kamera dowódcy, rozstawienie, HUD. **Gotowe** (decyzja 001).
 3. M2: dźwięk proceduralny, woda proceduralna, poziomy trudności AI. **Gotowe** (decyzja 002).
 4. M3, uwagi kierownika: realistyczne okręty i morze, gra sieciowa, nowy układ interfejsu i fonty. **Gotowe** (decyzja 003).
-5. M4, kolejka: weryfikacja uczciwości w sieci (skrót floty ujawniany po partii), zapis i kinowa powtórka, testy scen (GdUnit4), ekran ustawień, eksport na Windows/Linux/macOS.
+5. M4, pierwsze wydanie v0.1.0: weryfikacja uczciwości w sieci, wykluczanie pól (decyzja 004), ustawienia, eksport i automatyczne wydania. **Gotowe.**
+6. M5, kolejka: zapis i kinowa powtórka, ręczne notatki na planszy (wariant C z decyzji 004), testy scen (GdUnit4), podpisywanie paczek.
