@@ -1,4 +1,4 @@
-GRA W STATKI 0.1.0
+GRA W STATKI 0.2.0
 
 Uruchomienie
   Windows: Statki.exe (przy pierwszym uruchomieniu SmartScreen może ostrzec,
@@ -11,7 +11,7 @@ Sterowanie
   Mysz: celowanie i strzał, prawy przycisk obraca okręt przy rozstawianiu
   Strzałki/WASD + Enter: celowanie z klawiatury, R: obrót okrętu
   1 / 2: mapa 2D / izometria, Spacja: pomiń animację, Esc: pomiń całą turę
-  Ctrl +/-: skala interfejsu
+  Tab: chowa i przywraca panele boczne
 
 Gra sieciowa
   Jeden gracz: Menu -> Utwórz grę (pokaże swój adres IP).
@@ -19,6 +19,6 @@ Gra sieciowa
   Przez internet gospodarz musi przekierować port UDP 24680 na routerze.
   Po partii gra sprawdza, czy przeciwnik odpowiadał uczciwie.
 
-Ustawienia zapisują się automatycznie (głośność, pełny ekran, skala, wykluczanie pól).
+Ustawienia zapisują się automatycznie. Zakładka Widok w menu: kamera dowódcy, tempo animacji, które panele widać w bitwie.
 
 Licencje: silnik Godot (MIT), fonty Barlow i IBM Plex Mono (SIL OFL 1.1, pliki OFL-*.txt).

@@ -98,10 +98,54 @@ func attack_pose(target: Vector3, from_side: float, close: bool) -> Transform3D:
 	return Transform3D(Basis.looking_at(target + Vector3(0, 0.25, 0) - pos, Vector3.UP), pos)
 
 
-func enter_attack(target: Vector3, from_side: float) -> void:
-	attack.global_transform = attack_pose(target, from_side, false)
+## Ujęcie startowe kamery dowódcy: perspektywa z bardzo wąskim kątem ustawiona tam,
+## skąd patrzy kamera strategiczna. Wygląda prawie jak widok ortogonalny, więc
+## przełączenie kamer nie daje skoku obrazu, a potem płynnie najeżdżamy na cel.
+const ESTABLISH_FOV := 8.0
+
+func establishing_pose() -> Transform3D:
+	var vp := get_viewport().get_visible_rect().size
+	var aspect := vp.x / maxf(vp.y, 1.0)
+	var half_h := strategic.size / aspect * 0.5
+	var dist := half_h / tan(deg_to_rad(ESTABLISH_FOV * 0.5))
+	var basis := strategic.global_transform.basis
+	var center := strategic.global_transform.origin - basis.z * 60.0
+	return Transform3D(basis, center + basis.z * dist)
+
+
+## Pośrednie ujęcie najazdu (t = 0 widok mapy, t = 1 kamera dowódcy przy celu).
+## Punkt, na który patrzymy, przesuwa się ze środka mapy na cel, odległość maleje
+## wykładniczo, a kąt widzenia rośnie, więc cel cały czas jest w kadrze i nic nie skacze.
+var environment: Environment
+
+func approach(target: Vector3, from_side: float, t: float) -> void:
+	var e := smoothstep(0.0, 1.0, t)
+	var start := establishing_pose()
+	var close := attack_pose(target, from_side, true)
+	var start_center := strategic.global_transform.origin - strategic.global_transform.basis.z * 60.0
+	var look := start_center.lerp(target + Vector3(0, 0.25, 0), e)
+	var d0 := start.origin.distance_to(start_center)
+	var d1 := close.origin.distance_to(target + Vector3(0, 0.25, 0))
+	var dist := d0 * pow(d1 / d0, e)
+	var q := start.basis.get_rotation_quaternion().slerp(close.basis.get_rotation_quaternion(), e)
+	var basis := Basis(q)
+	attack.global_transform = Transform3D(basis, look + basis.z * dist)
+	attack.fov = lerpf(ESTABLISH_FOV, 48.0, e)
+	if environment:
+		# Mgła horyzontu tylko w bliskim ujęciu; z daleka zasłoniłaby całą scenę.
+		environment.fog_depth_begin = lerpf(dist + 40.0, 70.0, e)
+		environment.fog_depth_end = lerpf(dist + 200.0, 160.0, e)
+
+
+func enter_attack() -> void:
+	attack.global_transform = establishing_pose()
+	attack.fov = ESTABLISH_FOV
+	attack.far = 4000.0
 	attack.make_current()
 
 
 func exit_attack() -> void:
 	strategic.make_current()
+	if environment:
+		environment.fog_depth_begin = 70.0
+		environment.fog_depth_end = 160.0

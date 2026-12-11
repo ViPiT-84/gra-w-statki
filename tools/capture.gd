@@ -21,6 +21,23 @@ func _shot(name: String, frames := 20) -> void:
 	print("zapisano ", name)
 
 
+var _t0 := 0.0
+var _clock := 0.0
+
+
+## Zegar gry (suma delt klatek), bo pod xvfb klatki są wolniejsze niż czas rzeczywisty.
+func _process(delta: float) -> bool:
+	_clock += delta
+	return false
+
+
+## Zrzut w zadanej chwili (sekundy) od ostatniego strzału.
+func _at(seconds: float, name: String) -> void:
+	while _clock - _t0 < seconds:
+		await process_frame
+	await _shot(name, 1)
+
+
 func _run() -> void:
 	var game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
@@ -41,11 +58,13 @@ func _run() -> void:
 	# Strzał w pole ze statkiem, żeby pokazać trafienie.
 	var ship: Ship = game.session.enemy_board.ships[0]
 	game._cursor = ship.cells()[0]
+	_t0 = _clock
 	game._fire_at_cursor()
-	await _shot("05_sekwencja_start", 2)
-	await _shot("06_sekwencja_lot", 4)
-	await _shot("06b_sekwencja_trafienie", 4)
-	await _shot("06c_sekwencja_ogien", 4)
+	await _at(0.5, "05_sekwencja_namierzanie")
+	await _at(1.4, "06_sekwencja_najazd")
+	await _at(2.6, "06a_sekwencja_lot")
+	await _at(3.05, "06b_sekwencja_trafienie")
+	await _at(3.9, "06c_sekwencja_ogien")
 	while game.state == game.State.ANIMATING:
 		await process_frame
 	await _shot("07_po_trafieniu", 30)
@@ -64,9 +83,9 @@ func _run() -> void:
 		var c := Vector2i(x, 9)
 		if game.session.enemy_board.ship_at(c) == null and game.session.enemy_board.cell_state(c) == BoardModel.CellState.UNKNOWN:
 			game._cursor = c
+			_t0 = _clock
 			game._fire_at_cursor()
-			await _shot("08_pudlo_lot", 6)
-			await _shot("08b_pudlo_plusk", 4)
+			await _at(3.1, "08b_pudlo_plusk")
 			break
 	game.director.skip_all()
 	while game.state == game.State.ANIMATING:

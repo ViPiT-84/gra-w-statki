@@ -204,6 +204,27 @@ func show_marker(cell: Vector2i, state: BoardModel.CellState) -> Node3D:
 	return marker
 
 
+## Znacznik namierzania celu: cztery pomarańczowe narożniki nad polem.
+## Reżyser strzału animuje jego skalę („zaciśnięcie” na celu) i usuwa go po strzale.
+func make_target_lock(cell: Vector2i) -> Node3D:
+	var lock := Node3D.new()
+	lock.position = cell_local(cell) + Vector3(0, 0.16, 0)
+	var mat := _glow_mat(Palette.ACCENT, 3.0)
+	for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		for axis in 2:
+			var bar := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = Vector3(0.22, 0.03, 0.05) if axis == 0 else Vector3(0.05, 0.03, 0.22)
+			bar.mesh = box
+			bar.material_override = mat
+			bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var off := Vector3(0.11, 0, 0) if axis == 0 else Vector3(0, 0, 0.11)
+			bar.position = Vector3(corner.x * 0.47, 0, corner.y * 0.47) - Vector3(off.x * corner.x, 0, off.z * corner.y)
+			lock.add_child(bar)
+	add_child(lock)
+	return lock
+
+
 ## Pole wykluczone (sąsiaduje z zatopionym okrętem, więc nie może tam stać inny):
 ## mała, przygaszona kropka, wyraźnie słabsza od znacznika pudła.
 func show_excluded(cell: Vector2i) -> void:
