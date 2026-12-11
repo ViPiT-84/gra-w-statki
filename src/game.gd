@@ -16,6 +16,7 @@ var sound: Sound
 var hud: Hud
 var net: NetMatch
 var ocean: Ocean
+var world_env: WorldEnvironment
 var player_grid: BoardGrid3D
 var enemy_grid: BoardGrid3D
 
@@ -38,6 +39,7 @@ var settings: GameSettings
 func _ready() -> void:
 	_build_world()
 	rig = CameraRig.new()
+	rig.environment = world_env.environment
 	add_child(rig)
 	player_grid = BoardGrid3D.new()
 	player_grid.position.x = -BOARD_OFFSET
@@ -61,6 +63,8 @@ func _ready() -> void:
 	director.sequence_started.connect(_on_sequence_started)
 	director.event_presented.connect(_on_event_presented)
 	director.queue_finished.connect(_on_queue_finished)
+	director.camera_entered.connect(_on_camera_entered)
+	director.camera_left.connect(func(): hud.show_feed(false))
 
 	# Ścieżka /root/Game/Net musi być identyczna u obu graczy (RPC).
 	net = NetMatch.new()
@@ -77,8 +81,19 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.view_selected.connect(_set_view)
-	hud.speed_toggled.connect(_cycle_speed)
-	hud.cinematic_toggled.connect(func(on: bool): director.cinematic = on)
+	hud.speed_selected.connect(func(sp: float):
+		director.speed = sp
+		settings.anim_speed = sp
+		settings.save())
+	hud.camera_mode_selected.connect(func(m: int):
+		director.camera_mode = m as AttackDirector.CameraMode
+		settings.camera_mode = m
+		settings.save())
+	hud.panels_changed.connect(func():
+		settings.show_fleets = hud.show_fleets
+		settings.show_log = hud.show_log
+		settings.show_hints = hud.show_hints
+		settings.save())
 	hud.new_game_requested.connect(_new_game)
 	hud.host_requested.connect(_host_game)
 	hud.join_requested.connect(_join_game)
@@ -99,22 +114,19 @@ func _ready() -> void:
 		settings.fullscreen = on
 		_apply_display()
 		settings.save())
-	hud.ui_scale_selected.connect(func(sc: float):
-		settings.ui_scale = sc
-		_apply_display()
-		settings.save())
 	hud.auto_exclude_toggled.connect(func(on: bool):
 		auto_exclude = on
 		settings.auto_exclude = on
 		settings.save())
 	hud.ui_clicked.connect(func(): sound.play("click", -6.0))
 	hud.difficulty_selected.connect(func(d: AiOpponent.Difficulty): _difficulty = d)
-	hud.speed_button.text = "TEMPO 1×"
 
 	settings = GameSettings.load_or_default()
 	sound.volume = settings.volume
 	sound.enabled = settings.sound_on
 	auto_exclude = settings.auto_exclude
+	director.speed = settings.anim_speed
+	director.camera_mode = settings.camera_mode as AttackDirector.CameraMode
 	hud.apply_settings(settings)
 	_apply_display()
 	AttackEffects._puff()  # tekstura dymu liczona raz przy starcie, nie przy pierwszym wybuchu
@@ -154,6 +166,7 @@ func _build_world() -> void:
 	env.fog_sky_affect = 0.0
 	env.ssao_enabled = true
 	var world := WorldEnvironment.new()
+	world_env = world
 	world.environment = env
 	add_child(world)
 
@@ -441,9 +454,12 @@ func _on_sequence_started(event: ShotEvent) -> void:
 	var mine := event.shooter == ShotEvent.Shooter.PLAYER
 	_count_turn(event.shooter)
 	hud.set_turn("Twoja salwa" if mine else "Przeciwnik prowadzi ostrzał", mine)
-	if director.cinematic and not director.skipping_all:
-		var who := "SALWA WŁASNA" if mine else "OSTRZAŁ WROGA"
-		hud.show_feed(true, "KAMERA DOWÓDCY  ·  %s  ·  CEL %s" % [who, BoardGrid3D.cell_name(event.cell)])
+	hud.flash_toast(("Namierzam %s" if mine else "Wróg namierza %s") % BoardGrid3D.cell_name(event.cell), Palette.ACCENT if mine else Palette.TEXT_MUTED)
+
+
+func _on_camera_entered(event: ShotEvent) -> void:
+	var who := "SALWA WŁASNA" if event.shooter == ShotEvent.Shooter.PLAYER else "OSTRZAŁ WROGA"
+	hud.show_feed(true, "KAMERA DOWÓDCY  ·  %s  ·  CEL %s" % [who, BoardGrid3D.cell_name(event.cell)])
 
 
 func _on_event_presented(event: ShotEvent) -> void:
@@ -516,12 +532,6 @@ func _set_view(view: CameraRig.View) -> void:
 	hud.set_view_buttons(view)
 
 
-func _cycle_speed() -> void:
-	_speed_index = (_speed_index + 1) % _speeds.size()
-	director.speed = _speeds[_speed_index]
-	hud.speed_button.text = "TEMPO %d×" % int(_speeds[_speed_index])
-
-
 # ---------- wejście ----------
 
 func _active_grid() -> BoardGrid3D:
@@ -573,12 +583,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				if state == State.PLACEMENT:
 					_horizontal = not _horizontal
 					_refresh_cursor()
-			KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
-				if event.ctrl_pressed:
-					_scale_ui(0.1)
-			KEY_MINUS, KEY_KP_SUBTRACT:
-				if event.ctrl_pressed:
-					_scale_ui(-0.1)
+			KEY_TAB:
+				if state != State.MENU:
+					hud.toggle_focus()
+					get_viewport().set_input_as_handled()
 
 	if state != State.PLACEMENT and state != State.PLAYER_TURN:
 		return
@@ -623,17 +631,10 @@ func _activate() -> void:
 		_fire_at_cursor()
 
 
-func _scale_ui(delta: float) -> void:
-	settings.ui_scale = clampf(snappedf(settings.ui_scale + delta, 0.05), 0.8, 2.0)
-	_apply_display()
-	settings.save()
-	hud.apply_settings(settings)
-	hud.flash_toast("Skala interfejsu %d%%" % roundi(settings.ui_scale * 100), Palette.TEXT_MUTED)
-
-
 func _apply_display() -> void:
 	var w := get_window()
-	w.content_scale_factor = settings.ui_scale
+	# Skalowanie interfejsu zostało usunięte (wersja 0.1.0 mogła zapisać za dużą skalę).
+	w.content_scale_factor = 1.0
 	if DisplayServer.get_name() == "headless":
 		return
 	var want := Window.MODE_FULLSCREEN if settings.fullscreen else Window.MODE_WINDOWED

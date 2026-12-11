@@ -12,7 +12,7 @@ Platforma docelowa: komputer (Windows, Linux, macOS), renderer Forward+.
 - Rozstawianie floty myszą lub klawiaturą (R obraca), z podglądem i walidacją, albo losowo.
 - **Kamera dowódcy**: każdy strzał to krótka sekwencja 3D. Pudło to plusk i pierścień na wodzie, trafienie to wybuch i ogień, zatopienie to przechył i pójście na dno.
 - Sekwencje można pominąć (Spacja), pominąć całą turę wroga (Esc), przyspieszyć (Tempo) albo wyłączyć.
-- Stany pól rozróżnione kształtem i kolorem (paleta bezpieczna dla daltonistów), skala interfejsu Ctrl +/−.
+- Stany pól rozróżnione kształtem i kolorem (paleta bezpieczna dla daltonistów), panele boczne chowane klawiszem Tab.
 - Przeciwnik komputerowy, ekran końcowy ze statystykami.
 
 ## Nowe w M2 (decyzja 002)
@@ -43,8 +43,14 @@ Przez internet gospodarz musi przekierować port UDP 24680 na routerze. Test dw�
 
 - **Uczciwa gra sieciowa**: przed bitwą każdy gracz wysyła skrót SHA-256 swojej floty z losową solą, po partii obaj ją ujawniają i gra sprawdza każdą odpowiedź na strzały. Oszustwo jest pokazywane na ekranie końcowym.
 - **Wykluczanie pól wokół zatopionego okrętu** (decyzja 004): przygaszone kropki, strzał w nie jest zablokowany. Można to wyłączyć w ustawieniach.
-- **Ustawienia w menu**: głośność, skala interfejsu, pełny ekran, wykluczanie pól. Zapis w `user://ustawienia.cfg`.
+- **Ustawienia w menu**: głośność, pełny ekran, wykluczanie pól. Zapis w `user://ustawienia.cfg`.
 - **Gotowe paczki** na Windows, Linux i macOS budowane automatycznie przez GitHub Actions po wypchnięciu tagu `v*`.
+
+## Nowe w 0.2.0 (decyzja 005)
+
+- **Czytelny strzał**: namierzanie pola na mapie, płynny najazd kamery bez cięcia, pocisk w nieruchomym kadrze, powrót tą samą drogą.
+- **Zakładka „Widok” w menu**: kamera dowódcy (każdy strzał / tylko trafienia / wyłączona), tempo animacji, włączanie i wyłączanie paneli. Klawisz Tab chowa panele w bitwie.
+- **Skalowanie interfejsu usunięte.**
 
 ## Pobranie gotowej gry
 

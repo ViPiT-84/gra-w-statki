@@ -5,8 +5,6 @@ extends CanvasLayer
 ## jeden duży przycisk akcji w prawym dolnym rogu, środek ekranu wolny dla planszy.
 
 signal view_selected(view: CameraRig.View)
-signal speed_toggled
-signal cinematic_toggled(enabled: bool)
 signal sound_toggled(enabled: bool)
 signal new_game_requested
 signal host_requested
@@ -20,7 +18,9 @@ signal difficulty_selected(difficulty: AiOpponent.Difficulty)
 signal ui_clicked
 signal volume_changed(value: float)
 signal fullscreen_toggled(on: bool)
-signal ui_scale_selected(scale: float)
+signal speed_selected(speed: float)
+signal camera_mode_selected(mode: int)
+signal panels_changed
 signal auto_exclude_toggled(on: bool)
 
 const FEED_SHADER := preload("res://assets/shaders/feed_overlay.gdshader")
@@ -38,7 +38,6 @@ var mode_label: Label
 var hint_label: Label
 var cursor_label: Label
 var action_button: Button
-var speed_button: Button
 var map_button: Button
 var diorama_button: Button
 var player_card: FleetCard
@@ -61,7 +60,15 @@ var end_note: Label
 var volume_slider: HSlider
 var fullscreen_check: CheckButton
 var exclude_check: CheckButton
-var scale_buttons := {}
+var speed_buttons := {}
+var camera_buttons := {}
+var fleets_check: CheckButton
+var log_check: CheckButton
+var hints_check: CheckButton
+var show_fleets := true
+var show_log := true
+var show_hints := true
+var _focus := false
 var sound_button: Button
 var _notice_tween: Tween
 
@@ -180,16 +187,6 @@ func _build_top_bar() -> void:
 	row.add_child(map_button)
 	row.add_child(diorama_button)
 	row.add_child(_vsep())
-	speed_button = _plain("TEMPO 1×")
-	speed_button.tooltip_text = "Szybkość sekwencji strzału"
-	speed_button.pressed.connect(func(): speed_toggled.emit())
-	row.add_child(speed_button)
-	var cam := _plain("KAMERA DOWÓDCY")
-	cam.toggle_mode = true
-	cam.button_pressed = true
-	cam.tooltip_text = "Sekwencja 3D przy każdym strzale"
-	cam.toggled.connect(func(on: bool): cinematic_toggled.emit(on))
-	row.add_child(cam)
 	var snd := _plain("DŹWIĘK")
 	snd.toggle_mode = true
 	snd.button_pressed = true
@@ -482,9 +479,33 @@ func _build_menu() -> void:
 	title.text = "STATKI"
 	title.theme_type_variation = "Title"
 	box.add_child(title)
-	box.add_child(_gap(18))
+	box.add_child(_gap(10))
+	var tab_row := HBoxContainer.new()
+	tab_row.add_theme_constant_override("separation", 4)
+	var tab_group := ButtonGroup.new()
+	var game_tab_btn := _toggle("GRA", tab_group)
+	var view_tab_btn := _toggle("WIDOK", tab_group)
+	game_tab_btn.button_pressed = true
+	for b in [game_tab_btn, view_tab_btn]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab_row.add_child(b)
+	box.add_child(tab_row)
+	var game_tab := VBoxContainer.new()
+	game_tab.add_theme_constant_override("separation", 10)
+	box.add_child(game_tab)
+	var view_tab := VBoxContainer.new()
+	view_tab.add_theme_constant_override("separation", 10)
+	view_tab.visible = false
+	box.add_child(view_tab)
+	game_tab_btn.pressed.connect(func():
+		game_tab.visible = true
+		view_tab.visible = false)
+	view_tab_btn.pressed.connect(func():
+		game_tab.visible = false
+		view_tab.visible = true)
+	game_tab.add_child(_gap(18))
 
-	box.add_child(_menu_section("Pojedynek z komputerem"))
+	game_tab.add_child(_menu_section("Pojedynek z komputerem"))
 	var diff_row := HBoxContainer.new()
 	diff_row.add_theme_constant_override("separation", 4)
 	var diff_group := ButtonGroup.new()
@@ -495,19 +516,19 @@ func _build_menu() -> void:
 		b.button_pressed = d == AiOpponent.Difficulty.NORMAL
 		b.pressed.connect(func(): difficulty_selected.emit(d))
 		diff_row.add_child(b)
-	box.add_child(diff_row)
+	game_tab.add_child(diff_row)
 	var play := Button.new()
 	play.text = "NOWA BITWA"
 	play.theme_type_variation = "ActionButton"
 	play.focus_mode = Control.FOCUS_NONE
 	play.pressed.connect(func(): new_game_requested.emit())
-	box.add_child(play)
-	box.add_child(_gap(18))
+	game_tab.add_child(play)
+	game_tab.add_child(_gap(18))
 
-	box.add_child(_menu_section("Gra sieciowa"))
+	game_tab.add_child(_menu_section("Gra sieciowa"))
 	var host := _plain("UTWÓRZ GRĘ")
 	host.pressed.connect(func(): host_requested.emit())
-	box.add_child(host)
+	game_tab.add_child(host)
 	var join_row := HBoxContainer.new()
 	join_row.add_theme_constant_override("separation", 4)
 	address_edit = LineEdit.new()
@@ -518,17 +539,17 @@ func _build_menu() -> void:
 	join.pressed.connect(func(): join_requested.emit(address_edit.text))
 	address_edit.text_submitted.connect(func(t: String): join_requested.emit(t))
 	join_row.add_child(join)
-	box.add_child(join_row)
+	game_tab.add_child(join_row)
 	net_status = Label.new()
 	net_status.theme_type_variation = "Mono"
 	net_status.add_theme_font_size_override("font_size", 13)
 	net_status.add_theme_color_override("font_color", Palette.TEXT_MUTED)
 	net_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	net_status.text = "LAN lub internet (port UDP %d)." % NetMatch.PORT
-	box.add_child(net_status)
+	game_tab.add_child(net_status)
 
-	box.add_child(_gap(18))
-	box.add_child(_menu_section("Ustawienia"))
+	game_tab.add_child(_gap(18))
+	game_tab.add_child(_menu_section("Ustawienia"))
 	var vol_row := HBoxContainer.new()
 	vol_row.add_theme_constant_override("separation", 12)
 	var vol_label := Label.new()
@@ -544,31 +565,62 @@ func _build_menu() -> void:
 	volume_slider.focus_mode = Control.FOCUS_NONE
 	volume_slider.value_changed.connect(func(v: float): volume_changed.emit(v))
 	vol_row.add_child(volume_slider)
-	box.add_child(vol_row)
-	var scale_row := HBoxContainer.new()
-	scale_row.add_theme_constant_override("separation", 4)
-	var scale_label := Label.new()
-	scale_label.text = "Skala interfejsu"
-	scale_label.custom_minimum_size.x = 150
-	scale_row.add_child(scale_label)
-	var scale_group := ButtonGroup.new()
-	for sc in [1.0, 1.25, 1.5]:
-		var b := _toggle("%d%%" % roundi(sc * 100), scale_group)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(func(): ui_scale_selected.emit(sc))
-		scale_buttons[sc] = b
-		scale_row.add_child(b)
-	box.add_child(scale_row)
+	game_tab.add_child(vol_row)
 	fullscreen_check = CheckButton.new()
 	fullscreen_check.text = "Pełny ekran"
 	fullscreen_check.focus_mode = Control.FOCUS_NONE
 	fullscreen_check.toggled.connect(func(on: bool): fullscreen_toggled.emit(on))
-	box.add_child(fullscreen_check)
+	game_tab.add_child(fullscreen_check)
 	exclude_check = CheckButton.new()
 	exclude_check.text = "Wykluczaj pola wokół zatopionych"
 	exclude_check.focus_mode = Control.FOCUS_NONE
 	exclude_check.toggled.connect(func(on: bool): auto_exclude_toggled.emit(on))
-	box.add_child(exclude_check)
+	game_tab.add_child(exclude_check)
+
+
+	# ---- zakładka WIDOK: co pokazuje interfejs i jak wygląda strzał ----
+	view_tab.add_child(_gap(8))
+	view_tab.add_child(_menu_section("Kamera dowódcy"))
+	var cam_row := HBoxContainer.new()
+	cam_row.add_theme_constant_override("separation", 4)
+	var cam_group := ButtonGroup.new()
+	var cam_labels := {AttackDirector.CameraMode.ALWAYS: "KAŻDY STRZAŁ", AttackDirector.CameraMode.HITS_ONLY: "TYLKO TRAFIENIA", AttackDirector.CameraMode.OFF: "WYŁĄCZONA"}
+	for m in cam_labels:
+		var b := _toggle(cam_labels[m], cam_group)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func(): camera_mode_selected.emit(m))
+		camera_buttons[m] = b
+		cam_row.add_child(b)
+	view_tab.add_child(cam_row)
+	var speed_row := HBoxContainer.new()
+	speed_row.add_theme_constant_override("separation", 4)
+	var speed_label := Label.new()
+	speed_label.text = "Tempo animacji"
+	speed_label.custom_minimum_size.x = 150
+	speed_row.add_child(speed_label)
+	var speed_group := ButtonGroup.new()
+	for sp in [1.0, 1.5, 2.0]:
+		var b := _toggle(("%.1f×" % sp).replace(".0×", "×").replace(".", ","), speed_group)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func(): speed_selected.emit(sp))
+		speed_buttons[sp] = b
+		speed_row.add_child(b)
+	view_tab.add_child(speed_row)
+	view_tab.add_child(_gap(8))
+	view_tab.add_child(_menu_section("Panele w bitwie"))
+	fleets_check = _panel_check("Stan obu flot", func(on: bool): show_fleets = on)
+	view_tab.add_child(fleets_check)
+	log_check = _panel_check("Dziennik ostrzału", func(on: bool): show_log = on)
+	view_tab.add_child(log_check)
+	hints_check = _panel_check("Podpowiedzi sterowania", func(on: bool): show_hints = on)
+	view_tab.add_child(hints_check)
+	var tab_hint := Label.new()
+	tab_hint.theme_type_variation = "Mono"
+	tab_hint.add_theme_font_size_override("font_size", 12)
+	tab_hint.add_theme_color_override("font_color", Palette.TEXT_MUTED)
+	tab_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tab_hint.text = "W bitwie klawisz Tab chowa i przywraca panele boczne."
+	view_tab.add_child(tab_hint)
 
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -580,8 +632,20 @@ func _build_menu() -> void:
 	keys.theme_type_variation = "Mono"
 	keys.add_theme_font_size_override("font_size", 12)
 	keys.add_theme_color_override("font_color", Palette.HOLO_DIM)
-	keys.text = "1/2 widok · strzałki + Enter celowanie · R obrót · Ctrl +/− skala"
+	keys.text = "1/2 widok · strzałki + Enter celowanie · R obrót · Tab panele"
 	box.add_child(keys)
+
+
+func _panel_check(text: String, apply: Callable) -> CheckButton:
+	var c := CheckButton.new()
+	c.text = text
+	c.button_pressed = true
+	c.focus_mode = Control.FOCUS_NONE
+	c.toggled.connect(func(on: bool):
+		apply.call(on)
+		_refresh_layout()
+		panels_changed.emit())
+	return c
 
 
 func _menu_section(text: String) -> Control:
@@ -664,16 +728,33 @@ func _gap(h: float) -> Control:
 
 func show_menu(on: bool) -> void:
 	menu.visible = on
-	var battle_ui := not on
-	for c in [top_bar, side_left, side_right, action_area, hint_label]:
-		c.visible = battle_ui
+	_refresh_layout()
+
+
+## Jedno miejsce, które decyduje, co widać w bitwie (menu, ujęcie kamery, zakładka Widok, Tab).
+func _refresh_layout() -> void:
+	var battle := not menu.visible and not feed.visible
+	var placing := placement_tools.visible
+	top_bar.visible = battle
+	action_area.visible = battle
+	var fleets := show_fleets and not _focus
+	player_card.visible = fleets or placing
+	enemy_card.visible = fleets and not placing
+	side_left.visible = battle and (fleets or placing)
+	side_right.visible = battle and show_log and not _focus
+	hint_label.visible = battle and show_hints
+
+
+func toggle_focus() -> void:
+	_focus = not _focus
+	_refresh_layout()
 
 
 func set_placement(on: bool, placed: int) -> void:
 	placement_tools.visible = on
-	enemy_card.visible = not on
 	if on:
 		player_card.set_placing(placed)
+	_refresh_layout()
 
 
 func set_mode(text: String) -> void:
@@ -748,8 +829,17 @@ func apply_settings(settings: GameSettings) -> void:
 	fullscreen_check.set_pressed_no_signal(settings.fullscreen)
 	exclude_check.set_pressed_no_signal(settings.auto_exclude)
 	sound_button.set_pressed_no_signal(settings.sound_on)
-	for sc in scale_buttons:
-		(scale_buttons[sc] as Button).set_pressed_no_signal(is_equal_approx(sc, settings.ui_scale))
+	for sp in speed_buttons:
+		(speed_buttons[sp] as Button).set_pressed_no_signal(is_equal_approx(sp, settings.anim_speed))
+	for m in camera_buttons:
+		(camera_buttons[m] as Button).set_pressed_no_signal(m == settings.camera_mode)
+	show_fleets = settings.show_fleets
+	show_log = settings.show_log
+	show_hints = settings.show_hints
+	fleets_check.set_pressed_no_signal(show_fleets)
+	log_check.set_pressed_no_signal(show_log)
+	hints_check.set_pressed_no_signal(show_hints)
+	_refresh_layout()
 
 
 func set_again_visible(on: bool) -> void:
@@ -763,8 +853,7 @@ func hide_end() -> void:
 func show_feed(on: bool, text := "") -> void:
 	feed.visible = on
 	feed_label.text = text
-	for c in [top_bar, side_left, side_right, action_area, hint_label]:
-		c.visible = not on and not menu.visible
+	_refresh_layout()
 
 
 func flash_toast(text: String, color: Color) -> void:

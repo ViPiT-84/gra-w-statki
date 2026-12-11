@@ -238,6 +238,15 @@ func test_game_flow_reaches_battle() -> void:
 	game._cursor = near
 	game._refresh_cursor()
 	check(game.hud.action_button.disabled, "w pole wykluczone nie da się strzelić")
+	# Zakładka Widok: wyłączenie dziennika chowa prawą kolumnę, Tab chowa panele boczne.
+	game.hud.log_check.button_pressed = false
+	check(not game.hud.side_right.visible, "wyłączony dziennik ostrzału znika z ekranu")
+	game.hud.log_check.button_pressed = true
+	game.hud.toggle_focus()
+	check(not game.hud.side_left.visible and not game.hud.side_right.visible, "Tab chowa panele boczne")
+	game.hud.toggle_focus()
+	check(game.hud.side_left.visible, "drugi Tab przywraca panele")
+	check(is_equal_approx(game.get_window().content_scale_factor, 1.0), "skala interfejsu jest zawsze 100%")
 	game.queue_free()
 
 

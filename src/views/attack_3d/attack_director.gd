@@ -7,6 +7,9 @@ extends Node
 signal sequence_started(event: ShotEvent)
 signal event_presented(event: ShotEvent)
 signal queue_finished
+## Kamera dowódcy weszła / wyszła (HUD chowa się tylko na czas samego ujęcia).
+signal camera_entered(event: ShotEvent)
+signal camera_left
 
 var rig: CameraRig
 var sound: Sound
@@ -51,55 +54,104 @@ func _grid_for(event: ShotEvent) -> BoardGrid3D:
 	return enemy_grid if event.target_is_enemy_board() else player_grid
 
 
+## Tryby kamery dowódcy (zakładka Widok): zawsze, tylko trafienia, wyłączona.
+enum CameraMode { ALWAYS, HITS_ONLY, OFF }
+var camera_mode: CameraMode = CameraMode.ALWAYS
+
+
+func _wants_cinematic(event: ShotEvent) -> bool:
+	if not cinematic or _skip_all:
+		return false
+	match camera_mode:
+		CameraMode.OFF:
+			return false
+		CameraMode.HITS_ONLY:
+			return event.result != BoardModel.ShotResult.MISS
+	return true
+
+
+## Sekwencja strzału w czterech czytelnych krokach (decyzja 005):
+## 1. namierzanie: pole celu podświetla się na mapie,
+## 2. najazd: kamera płynnie zjeżdża z widoku mapy nad cel,
+## 3. strzał: pocisk wlatuje w kadr, kamera stoi,
+## 4. efekt i powrót tą samą drogą do mapy.
 func _present(event: ShotEvent) -> void:
 	sequence_started.emit(event)
 	var grid := _grid_for(event)
 	var target := grid.cell_center(event.cell)
-	if not cinematic or _skip_all:
-		_apply_result(event, grid, target, false)
+	var lock := grid.make_target_lock(event.cell)
+	lock.scale = Vector3(1.8, 1, 1.8)
+	var free_lock := func():
+		if is_instance_valid(lock):
+			lock.queue_free()
+
+	if not _wants_cinematic(event):
 		_tween = create_tween()
-		_tween.tween_interval(0.0 if _skip_all else 0.35 / speed)
+		_tween.set_speed_scale(speed)
+		if not _skip_all:
+			_tween.tween_property(lock, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			_tween.tween_interval(0.12)
+		_tween.tween_callback(func():
+			free_lock.call()
+			_apply_result(event, grid, target, not _skip_all))
+		_tween.tween_interval(0.0 if _skip_all else 0.45)
 		await _tween.finished
+		free_lock.call()
 		return
 
 	var side := 1.0 if event.target_is_enemy_board() else -1.0
 	var shooter_grid := player_grid if event.target_is_enemy_board() else enemy_grid
-	var launch := shooter_grid.global_position + Vector3(0, 6.0, 0)
+	var launch := shooter_grid.global_position + Vector3(-2.0 * side, 7.0, 4.0)
 	var projectile := _make_projectile()
 
 	_tween = create_tween()
 	_tween.set_speed_scale(speed)
+	# 1. Namierzanie na mapie.
+	_tween.tween_callback(func(): _sfx("ping", -10.0))
+	_tween.tween_property(lock, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tween.tween_interval(0.25)
+	# 2. Najazd kamery: jedno płynne ujęcie z mapy nad cel.
+	_tween.tween_callback(func():
+		rig.enter_attack()
+		camera_entered.emit(event))
+	_tween.tween_method(func(t: float): rig.approach(target, side, t), 0.0, 1.0, 1.4)
+	_tween.tween_interval(0.15)
+	# 3. Strzał: pocisk wlatuje w nieruchomy kadr.
 	_tween.tween_callback(func():
 		_sfx("launch", -4.0)
-		rig.enter_attack(target, side)
 		get_tree().root.add_child(projectile)
 		projectile.global_position = launch)
-	# Najazd kamery dowódcy i lot pocisku równocześnie.
-	_tween.tween_property(rig.attack, "global_transform", rig.attack_pose(target, side, true), 0.9) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_tween.parallel().tween_method(func(t: float):
+	_tween.tween_method(func(t: float):
 		if is_instance_valid(projectile):
-			var mid := (launch + target) * 0.5 + Vector3(0, 4.0, 0)
+			var mid := (launch + target) * 0.5 + Vector3(0, 3.0, 0)
 			projectile.global_position = launch.lerp(mid, t).lerp(mid.lerp(target, t), t),
-		0.0, 1.0, 0.75).set_delay(0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		0.0, 1.0, 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	# 4. Efekt.
 	_tween.tween_callback(func():
 		if is_instance_valid(projectile):
 			projectile.queue_free()
+		free_lock.call()
 		_apply_result(event, grid, target, true))
-
 	match event.result:
 		BoardModel.ShotResult.MISS:
-			_tween.tween_interval(0.75)
+			_tween.tween_interval(0.9)
 		BoardModel.ShotResult.HIT:
-			_tween.tween_interval(0.95)
+			_tween.tween_interval(1.1)
 		BoardModel.ShotResult.SUNK:
-			_tween.tween_interval(0.35)
+			_tween.tween_interval(0.4)
 			_add_sinking(event, grid)
 			_tween.tween_interval(0.3)
-	_tween.tween_callback(rig.exit_attack)
+	# Powrót tą samą drogą do mapy.
+	_tween.tween_method(func(t: float): rig.approach(target, side, t), 1.0, 0.0, 1.0)
+	_tween.tween_callback(func():
+		rig.exit_attack()
+		camera_left.emit())
 	await _tween.finished
+	free_lock.call()
 	if is_instance_valid(projectile):
 		projectile.queue_free()
+	rig.exit_attack()
+	camera_left.emit()
 
 
 const SUNK_TILT := Vector2(-12.0, 18.0)  # stopnie: przechył x, z
