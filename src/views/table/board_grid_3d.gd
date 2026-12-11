@@ -145,7 +145,7 @@ func _add_ship_node(ship: Ship, color: Color) -> void:
 
 func show_ghost(origin: Vector2i, length: int, horizontal: bool, valid: bool) -> void:
 	hide_ghost()
-	_ghost = ShipMeshFactory.build(length, Palette.VALID if valid else Palette.INVALID)
+	_ghost = ShipMeshFactory.build(length, Palette.VALID if valid else Palette.INVALID, false)
 	_ghost.position.y = 0.05
 	var last := origin + (Vector2i(length - 1, 0) if horizontal else Vector2i(0, length - 1))
 	_ghost.position = (cell_local(origin) + cell_local(last)) * 0.5 + Vector3(0, 0.04, 0)

@@ -5,7 +5,8 @@ render_mode diffuse_burley, specular_schlick_ggx;
 // tryb 0: stal nadbudówek (blachy, zacieki, przybrudzenia),
 // tryb 1: kadłub (poszycie z pasów blach, linia wodna, farba przeciwporostowa, rdza),
 // tryb 2: drewniany pokład (deski, uszczelnienia, słoje),
-// tryb 3: kadłub okrętu podwodnego (ciemna, matowa stal z pasami).
+// tryb 3: kadłub okrętu podwodnego (ciemna, matowa stal z pasami),
+// tryb 4: okna mostka (ciemne szkło w ramach, odbija niebo).
 
 uniform int mode = 0;
 uniform vec4 base_color : source_color = vec4(0.43, 0.47, 0.51, 1.0);
@@ -112,6 +113,16 @@ void fragment() {
 		height -= seams * 0.6;
 		rough = 0.78;
 		metal = 0.0;
+	} else if (mode == 4) {
+		vec3 wn = abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		float along = wn.x > wn.z ? lp.z : lp.x;
+		float frame = seam(along, 0.018, 0.0016);
+		col = mix(vec3(0.035, 0.05, 0.065), base_color.rgb * 0.9, frame);
+		rough = mix(0.06, 0.5, frame);
+		metal = mix(0.7, 0.3, frame);
+		if (wn.y > 0.7) {
+			col = base_color.rgb;
+		}
 	} else {
 		// Stal nadbudówek: blachy w układzie trójpłaszczyznowym i przybrudzenia.
 		vec3 n = abs(NORMAL);

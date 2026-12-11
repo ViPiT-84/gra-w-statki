@@ -52,6 +52,12 @@ Przez internet gospodarz musi przekierować port UDP 24680 na routerze. Test dw�
 - **Zakładka „Widok” w menu**: kamera dowódcy (każdy strzał / tylko trafienia / wyłączona), tempo animacji, włączanie i wyłączanie paneli. Klawisz Tab chowa panele w bitwie.
 - **Skalowanie interfejsu usunięte.**
 
+## Nowe w 0.4.0 (decyzja 006)
+
+- **Nowe modele okrętów**: wieże o skośnych pancerzach z osłonami luf, piętrowe nadbudówki z oknami mostka i skrzydłami, maszty trójnożne z marsem, owalne kominy z czarnymi czapami, falochron, kotwice, wyrzutnie torped i bomby głębinowe na niszczycielach.
+- **Nowy okręt podwodny**: kiosk ze sterami głębokości, peryskopy, działo pokładowe, stery na rufie.
+- **Piana przy burtach**: okręty „siedzą” w wodzie, z falą dziobową i spienioną wodą za rufą, która porusza się razem z falami.
+
 ## Nowe w 0.3.0
 
 - **Okręty z teksturami**: poszycie z widocznymi płytami i spawami, rdzawe zacieki, farba przeciwporostowa pod linią wody, iluminatory, drewniany pokład, szalupy, działka przeciwlotnicze i dalmierz.
