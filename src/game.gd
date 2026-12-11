@@ -87,6 +87,7 @@ func _ready() -> void:
 	hud.difficulty_selected.connect(func(d: AiOpponent.Difficulty): _difficulty = d)
 	hud.speed_button.text = "TEMPO 1×"
 
+	AttackEffects._puff()  # tekstura dymu liczona raz przy starcie, nie przy pierwszym wybuchu
 	_prepare_session()
 	_enter(State.MENU)
 
@@ -166,8 +167,7 @@ func _prepare_session() -> void:
 
 
 func _new_game() -> void:
-	if net.active:
-		net.leave()
+	net.leave()
 	online = false
 	hud.hide_end()
 	hud.set_mode("Kampania · poziom %s" % DIFFICULTY_NAMES[_difficulty])
@@ -176,6 +176,7 @@ func _new_game() -> void:
 
 
 func _host_game() -> void:
+	net.leave()
 	online = true
 	_prepare_session()
 	net.host()
@@ -185,6 +186,7 @@ func _join_game(address: String) -> void:
 	if address.strip_edges() == "":
 		hud.set_net_status("Wpisz adres IP gospodarza")
 		return
+	net.leave()
 	online = true
 	_prepare_session()
 	net.join(address)
@@ -203,8 +205,13 @@ func _on_net_match_started(my_turn: bool) -> void:
 
 
 func _on_net_peer_left() -> void:
+	net.leave()
 	if state == State.OVER:
-		hud.set_net_status("Przeciwnik opuścił grę")
+		hud.flash_toast("Przeciwnik opuścił grę", Palette.TEXT_MUTED)
+		return
+	if session.is_over():
+		# Partia już rozstrzygnięta, tylko animacja trwa: pokaż wynik zamiast menu.
+		director.skip_all()
 		return
 	director.skip_all()
 	hud.flash_toast("Przeciwnik się rozłączył", Palette.INVALID)
@@ -222,9 +229,8 @@ func _on_net_event(event: ShotEvent) -> void:
 
 
 func _back_to_menu() -> void:
-	if net.active:
-		net.leave()
-		hud.set_net_status("")
+	net.leave()
+	hud.set_net_status("")
 	online = false
 	director.skip_all()
 	hud.hide_end()
@@ -234,6 +240,7 @@ func _back_to_menu() -> void:
 func _enter(new_state: State) -> void:
 	state = new_state
 	hud.show_menu(state == State.MENU)
+	hud.set_again_visible(not online)
 	var fleet_done := _remaining_fleet().is_empty()
 	hud.set_placement(state == State.PLACEMENT or state == State.WAITING, session.player_board.ships.size())
 	if state != State.PLACEMENT and state != State.WAITING:
@@ -258,7 +265,8 @@ func _enter(new_state: State) -> void:
 			hud.set_action("CZEKAM…", false)
 			hud.set_cursor("")
 		State.PLAYER_TURN:
-			_count_turn(ShotEvent.Shooter.PLAYER)
+			if not online:
+				_count_turn(ShotEvent.Shooter.PLAYER)
 			hud.set_turn("Twoja salwa", true)
 			sound.play("ping", -8.0, 0.0)
 			hud.set_hint("Wybierz cel na wodach wroga · 1/2 zmienia widok · Spacja pomija animację")
@@ -281,7 +289,10 @@ func _enter(new_state: State) -> void:
 
 
 func _count_turn(shooter: int) -> void:
-	if shooter != _last_shooter and shooter == ShotEvent.Shooter.PLAYER:
+	# Tura zaczyna się salwą strony, która rozpoczęła partię (w sieci: gospodarza),
+	# dzięki temu obaj gracze widzą te same numery tur.
+	var opener := ShotEvent.Shooter.PLAYER if (not online or net.is_host) else ShotEvent.Shooter.ENEMY
+	if shooter != _last_shooter and shooter == opener:
 		_turn += 1
 		hud.set_turn_number(_turn)
 	if _turn == 0:

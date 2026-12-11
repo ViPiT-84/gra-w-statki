@@ -21,6 +21,24 @@ Platforma docelowa: komputer (Windows, Linux, macOS), renderer Forward+.
 - **Woda proceduralna**: fale, piana wokół kadłubów, pierścienie fal po każdym strzale, plamy paliwa po trafieniach.
 - **Dźwięk proceduralny** generowany w kodzie (bez plików audio): wystrzał, plusk, wybuch, skrzypienie tonącego kadłuba, sonar na początku tury, kliknięcia, szum sali dowodzenia. Przycisk „Dźwięk” wycisza.
 
+## Nowe w M3 (decyzja 003, uwagi kierownika)
+
+- **Realistyczne okręty**: proceduralne kadłuby z linią wodną, farbą przeciwporostową, drewnianym pokładem, wieżami artyleryjskimi, nadbudówkami i kominami. Cztery klasy: pancernik, krążownik, niszczyciel, okręt podwodny.
+- **Realistyczne morze**: jedno ciągłe morze z falami Gerstnera, drobnymi zmarszczkami, grzywaczami, niebem z nisko stojącym słońcem i mgłą na horyzoncie. Siatka plansz jest rysowana na wodzie jak na mapie morskiej.
+- **Realistyczne efekty**: plusk to kolumna wody z mgiełką, trafienie to kula ognia, odłamki i słup dymu.
+- **Gra sieciowa (LAN lub internet)**: „Utwórz grę” na jednym komputerze, „Dołącz” z adresem IP na drugim (port UDP 24680). Każdy gracz trzyma swoją flotę u siebie, a do przeciwnika idzie tylko wynik strzału.
+- **Nowy układ interfejsu „Mostek okrętu”**, wzorowany na strategiach (Total War, Company of Heroes, Cold Waters, Victoria 3): górny pasek z turą i widokami, po lewej stan obu flot, po prawej dziennik ostrzału, w prawym dolnym rogu cel i przycisk ognia. Fonty Barlow, Barlow Condensed i IBM Plex Mono.
+
+![Mapa 2D](docs/zrzuty/04_bitwa_mapa.png)
+
+## Gra sieciowa
+
+1. Gracz A: menu → **Utwórz grę**. Na ekranie pojawi się jego adres IP.
+2. Gracz B: wpisuje ten adres → **Dołącz**.
+3. Obaj rozstawiają flotę i klikają **Gotowy**. Zaczyna gospodarz, po pudle ruch przechodzi na drugą stronę.
+
+Przez internet gospodarz musi przekierować port UDP 24680 na routerze. Test dwóch procesów na jednym komputerze: `tools/net_selftest.gd` (opis w pliku).
+
 ## Uruchomienie
 
 1. Pobierz [Godot 4.7](https://godotengine.org/download) (wersja standardowa, nie .NET).
@@ -38,11 +56,12 @@ godot --headless --script res://tests/run_tests.gd
 | Katalog | Zawartość |
 |---|---|
 | `src/core/` | Logika gry niezależna od grafiki: plansza, statki, sesja gry, przeciwnik komputerowy |
-| `src/views/table/` | Stół operacyjny: plansze 3D, kamery mapa/diorama, wybór pola |
+| `src/views/table/` | Morze, plansze 3D, modele okrętów, kamery mapa/diorama, wybór pola |
 | `src/views/attack_3d/` | Reżyser sekwencji strzału i efekty proceduralne |
 | `src/ui/` | HUD, karty floty, motyw i paleta |
 | `src/audio/` | Synteza dźwięków i odtwarzacz efektów |
-| `assets/` | Shadery i fonty (Inter Tight, JetBrains Mono, licencja OFL) |
+| `src/net/` | Gra sieciowa: połączenie ENet, protokół strzał/wynik, walidacja odpowiedzi |
+| `assets/` | Shadery (ocean, nakładka kamery) i fonty (Barlow, Barlow Condensed, IBM Plex Mono, licencja OFL) |
 | `tools/` | Zrzuty ekranu: `xvfb-run godot --script res://tools/capture.gd -- <katalog>` |
 | `scenes/` | Sceny Godota |
 | `tests/` | Testy logiki |

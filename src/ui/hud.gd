@@ -52,6 +52,7 @@ var address_edit: LineEdit
 var end_screen: Control
 var end_title: Label
 var end_stats: Label
+var end_again: Button
 var _notice_tween: Tween
 
 
@@ -585,6 +586,7 @@ func _build_end() -> void:
 	again.focus_mode = Control.FOCUS_NONE
 	again.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	again.pressed.connect(func(): new_game_requested.emit())
+	end_again = again
 	row.add_child(again)
 	var to_menu := _plain("MENU")
 	to_menu.pressed.connect(func(): menu_requested.emit())
@@ -673,6 +675,10 @@ func show_end(won: bool, stats: String) -> void:
 	end_title.text = "ZWYCIĘSTWO" if won else "PORAŻKA"
 	end_title.add_theme_color_override("font_color", Palette.TEXT if won else Palette.SUNK)
 	end_stats.text = stats
+
+
+func set_again_visible(on: bool) -> void:
+	end_again.visible = on
 
 
 func hide_end() -> void:

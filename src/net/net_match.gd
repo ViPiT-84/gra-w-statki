@@ -23,6 +23,8 @@ var _peer_id := 0
 var _local_ready := false
 var _remote_ready := false
 var _awaiting := false
+var _started := false
+var _pending_cell := Vector2i(-1, -1)
 
 
 func host() -> Error:
@@ -48,7 +50,7 @@ func join(address: String) -> Error:
 
 
 func leave() -> void:
-	if multiplayer.multiplayer_peer:
+	if multiplayer.multiplayer_peer and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = null
 	active = false
@@ -82,6 +84,8 @@ func _reset() -> void:
 	_local_ready = false
 	_remote_ready = false
 	_awaiting = false
+	_started = false
+	_pending_cell = Vector2i(-1, -1)
 	my_turn = false
 
 
@@ -94,6 +98,8 @@ func _on_peer_connected(id: int) -> void:
 
 
 func _on_peer_disconnected(id: int) -> void:
+	if not active:
+		return
 	if id == _peer_id or not is_host:
 		active = false
 		peer_left.emit()
@@ -123,13 +129,14 @@ func _rpc_ready() -> void:
 
 
 func _try_start() -> void:
-	if _local_ready and _remote_ready:
+	if _local_ready and _remote_ready and not _started:
+		_started = true
 		my_turn = is_host
 		match_started.emit(my_turn)
 
 
 func can_fire(cell: Vector2i) -> bool:
-	return active and my_turn and not _awaiting and session.enemy_board.in_bounds(cell) \
+	return active and _started and my_turn and not _awaiting and session.enemy_board.in_bounds(cell) \
 		and session.enemy_board.cell_state(cell) == BoardModel.CellState.UNKNOWN
 
 
@@ -137,13 +144,14 @@ func fire(cell: Vector2i) -> bool:
 	if not can_fire(cell):
 		return false
 	_awaiting = true
+	_pending_cell = cell
 	_rpc_shot.rpc_id(_peer_id, cell)
 	return true
 
 
 @rpc("any_peer", "call_remote", "reliable")
 func _rpc_shot(cell: Vector2i) -> void:
-	if multiplayer.get_remote_sender_id() != _peer_id or my_turn:
+	if multiplayer.get_remote_sender_id() != _peer_id or my_turn or not _started:
 		return
 	var event := session.resolve_incoming(cell)
 	if event == null:
@@ -159,10 +167,37 @@ func _rpc_shot(cell: Vector2i) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _rpc_result(cell: Vector2i, result: int, cells: Array) -> void:
-	if multiplayer.get_remote_sender_id() != _peer_id or not _awaiting:
+	if multiplayer.get_remote_sender_id() != _peer_id or not _awaiting or cell != _pending_cell:
+		return
+	if not _valid_result(cell, result, cells):
+		status_changed.emit("Odrzucono nieprawidłową odpowiedź przeciwnika")
 		return
 	_awaiting = false
 	var event := session.apply_outgoing(cell, result, cells)
 	if result == BoardModel.ShotResult.MISS:
 		my_turn = false
 	outgoing_resolved.emit(event)
+
+
+## Odpowiedź przeciwnika musi mieć sens: znany wynik, a przy zatopieniu prosty,
+## ciągły odcinek pól na planszy, który zawiera ostrzelane pole.
+func _valid_result(cell: Vector2i, result: int, cells: Array) -> bool:
+	if result != BoardModel.ShotResult.MISS and result != BoardModel.ShotResult.HIT and result != BoardModel.ShotResult.SUNK:
+		return false
+	if result != BoardModel.ShotResult.SUNK:
+		return cells.is_empty()
+	if cells.is_empty() or cells.size() > 4:
+		return false
+	var typed: Array[Vector2i] = []
+	for c in cells:
+		if typeof(c) != TYPE_VECTOR2I or not session.enemy_board.in_bounds(c):
+			return false
+		typed.append(c)
+	typed.sort()
+	if not typed.has(cell):
+		return false
+	var step := Vector2i(1, 0) if typed.size() == 1 or typed[0].y == typed[1].y else Vector2i(0, 1)
+	for i in typed.size():
+		if typed[i] != typed[0] + step * i:
+			return false
+	return true

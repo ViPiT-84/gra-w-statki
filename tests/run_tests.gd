@@ -228,3 +228,16 @@ func test_game_flow_reaches_battle() -> void:
 	check(game.state == game.State.PLAYER_TURN, "przycisk akcji rozpoczyna bitwę")
 	check(game.hud.action_button.text.begins_with("OGNIA"), "w turze gracza przycisk akcji to OGNIA")
 	game.queue_free()
+
+
+func test_network_rejects_malformed_results() -> void:
+	var net := NetMatch.new()
+	net.session = GameSession.new(3, AiOpponent.Difficulty.NORMAL, true)
+	var c := Vector2i(2, 2)
+	check(net._valid_result(c, BoardModel.ShotResult.MISS, []), "zwykłe pudło jest przyjmowane")
+	check(net._valid_result(c, BoardModel.ShotResult.SUNK, [Vector2i(2, 2), Vector2i(3, 2)]), "poprawne zatopienie jest przyjmowane")
+	check(not net._valid_result(c, 7, []), "nieznany wynik jest odrzucany")
+	check(not net._valid_result(c, BoardModel.ShotResult.SUNK, [Vector2i(5, 5)]), "zatopienie bez ostrzelanego pola jest odrzucane")
+	check(not net._valid_result(c, BoardModel.ShotResult.SUNK, [Vector2i(2, 2), Vector2i(4, 2)]), "nieciągły okręt jest odrzucany")
+	check(not net._valid_result(c, BoardModel.ShotResult.SUNK, ["x"]), "zły typ danych jest odrzucany")
+	net.free()

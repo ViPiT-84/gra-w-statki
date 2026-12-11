@@ -9,3 +9,5 @@
 - Logika rozstrzyga strzały od razu (`GameSession.player_shoot` zwraca `ShotEvent`y), a `AttackDirector` tylko je pokazuje. Widoki rysują stan POKAZANY, nie stan logiki.
 - Decyzje zespołu zapisujemy w `docs/decyzje/` (karta, głosy, wynik). Remis rozstrzyga kierownik projektu.
 - Zmiany wyglądu sprawdzamy zrzutami: `xvfb-run -a godot --resolution 1600x900 --script res://tools/capture.gd -- /tmp/shots`.
+- Gra sieciowa: węzeł `NetMatch` musi mieć ścieżkę `/root/Game/Net` u obu graczy (RPC). Każda strona rozstrzyga strzały w swoją flotę, przeciwnik dostaje tylko wynik. Zmiany protokołu sprawdzamy `tools/net_selftest.gd` (dwa procesy: `host` i `client`).
+- Plansze nie mają własnej geometrii: siatkę, podświetlenie i ślady rysuje shader `assets/shaders/ocean.gdshader` (klasa `Ocean`).
