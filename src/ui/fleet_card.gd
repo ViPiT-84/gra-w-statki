@@ -13,7 +13,7 @@ func setup(title: String, own: bool) -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 0)
 	add_child(box)
-	box.add_child(Hud.section_header(title))
+	box.add_child(Hud.section_header(title, Palette.MISS if own else Palette.SUNK, GameIcon.Kind.SHIP))
 	_count_label = Label.new()
 	_count_label.theme_type_variation = "Mono"
 	_count_label.add_theme_font_size_override("font_size", 13)

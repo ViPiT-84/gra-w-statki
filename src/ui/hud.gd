@@ -75,10 +75,17 @@ var end_title: Label
 var end_stats: Label
 var end_again: Button
 var end_note: Label
-var end_reward: Label
 var weapon_bar: WeaponBar
 var shipyard: Shipyard
 var wallet_label: Label
+var medals_label: Label
+var _wallet_row: Control
+var _menu_panel: PanelContainer
+var _menu_tween: Tween
+var _end_panel: PanelContainer
+var _end_rewards: VBoxContainer
+var _end_tween: Tween
+var _wipe: ScreenWipe
 var mode_note: Label
 var classic_button: Button
 var rejs_button: Button
@@ -107,7 +114,9 @@ var _banner_tween: Tween
 var _notice_tween: Tween
 
 
-static func section_header(text: String) -> Control:
+## Nagłówek panelu. Kolor znacznika mówi, czyje to jest (decyzja 012): niebieski — nasze,
+## czerwony — wroga, pomarańcz — reszta. Opcjonalna ikona przed napisem.
+static func section_header(text: String, tick_color: Color = Palette.ACCENT, icon: int = -1) -> Control:
 	var panel := PanelContainer.new()
 	var box := StyleBoxFlat.new()
 	box.bg_color = Palette.PANEL_HEADER
@@ -121,10 +130,12 @@ static func section_header(text: String) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	var tick := ColorRect.new()
-	tick.color = Palette.ACCENT
+	tick.color = tick_color
 	tick.custom_minimum_size = Vector2(3, 14)
 	tick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(tick)
+	if icon >= 0:
+		row.add_child(GameIcon.new(icon as GameIcon.Kind, 18))
 	var label := Label.new()
 	label.text = text.to_upper()
 	label.theme_type_variation = "Caption"
@@ -154,6 +165,8 @@ func _ready() -> void:
 	_build_end()
 	shipyard = Shipyard.new()
 	root.add_child(shipyard)
+	_wipe = ScreenWipe.new()
+	root.add_child(_wipe)
 	_wire_click_sounds(root)
 
 
@@ -161,6 +174,7 @@ func _wire_click_sounds(node: Node) -> void:
 	for child in node.get_children():
 		if child is BaseButton:
 			(child as BaseButton).pressed.connect(func(): ui_clicked.emit())
+			UiTheme.juice(child as BaseButton)
 		_wire_click_sounds(child)
 
 
@@ -586,21 +600,27 @@ func _build_menu() -> void:
 	root.add_child(shade)
 	menu = shade
 	var panel := PanelContainer.new()
+	_menu_panel = panel
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#101519f5")
-	style.border_color = Palette.STEEL_LINE
-	style.border_width_right = 1
+	style.bg_color = Color(0, 0, 0, 0)
+	style.border_color = Palette.ACCENT_DIM
+	style.border_width_right = 2
 	style.content_margin_left = 48
 	style.content_margin_right = 40
-	style.content_margin_top = 48
-	style.content_margin_bottom = 32
+	style.content_margin_top = 26
+	style.content_margin_bottom = 24
 	panel.add_theme_stylebox_override("panel", style)
 	panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	panel.custom_minimum_size.x = 500
+	var backdrop := ChartBackdrop.new()
+	shade.add_child(backdrop)
+	backdrop.follow = panel
 	shade.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
+	var flags := SignalFlags.new("STATKI")
+	box.add_child(flags)
 	var cap := Label.new()
 	cap.text = "BITWA MORSKA  ·  TRYB DOWÓDCY"
 	cap.theme_type_variation = "Caption"
@@ -610,7 +630,6 @@ func _build_menu() -> void:
 	menu_title.text = "STATKI"
 	menu_title.theme_type_variation = "Title"
 	box.add_child(menu_title)
-	box.add_child(_gap(6))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -650,7 +669,7 @@ func _build_main_page(page: VBoxContainer) -> void:
 	page.add_child(resume_button)
 	resume_note = _muted("Gra wstrzymana. Esc też wraca do bitwy.")
 	page.add_child(resume_note)
-	page.add_child(_gap(10))
+	page.add_child(_gap(2))
 
 	page.add_child(_menu_section("Pojedynek z komputerem"))
 	var diff_row := HBoxContainer.new()
@@ -687,20 +706,34 @@ func _build_main_page(page: VBoxContainer) -> void:
 	var yard_row := HBoxContainer.new()
 	yard_row.add_theme_constant_override("separation", 8)
 	var yard := _plain("STOCZNIA")
+	yard.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	UiTheme.with_icon(yard, GameIcon.Kind.ANCHOR, 20)
 	yard.pressed.connect(func(): shipyard_requested.emit())
 	yard_row.add_child(yard)
-	wallet_label = _muted("")
-	wallet_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	wallet_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	yard_row.add_child(wallet_label)
+	_wallet_row = HBoxContainer.new()
+	_wallet_row.add_theme_constant_override("separation", 6)
+	_wallet_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_wallet_row.alignment = BoxContainer.ALIGNMENT_END
+	_wallet_row.add_child(GameIcon.new(GameIcon.Kind.COIN, 22))
+	wallet_label = _wallet_num(GameIcon.GOLD)
+	_wallet_row.add_child(wallet_label)
+	_wallet_row.add_child(_gap_w(10))
+	_wallet_row.add_child(GameIcon.new(GameIcon.Kind.MEDAL, 22))
+	medals_label = _wallet_num(Color("#9cc9f0"))
+	_wallet_row.add_child(medals_label)
+	yard_row.add_child(_wallet_row)
 	page.add_child(yard_row)
 	new_game_button = Button.new()
 	new_game_button.text = "NOWA BITWA"
 	new_game_button.theme_type_variation = "ActionButton"
 	new_game_button.focus_mode = Control.FOCUS_NONE
-	new_game_button.pressed.connect(func(): new_game_requested.emit())
+	new_game_button.pressed.connect(func(): _wipe.cover(func(): new_game_requested.emit()))
 	page.add_child(new_game_button)
-	page.add_child(_gap(10))
+	# Główny przycisk delikatnie „oddycha”, żeby menu nie było martwe.
+	var breathe := new_game_button.create_tween().set_loops()
+	breathe.tween_property(new_game_button, "self_modulate", Color(1.16, 1.12, 1.08), 1.1).set_trans(Tween.TRANS_SINE)
+	breathe.tween_property(new_game_button, "self_modulate", Color.WHITE, 1.1).set_trans(Tween.TRANS_SINE)
+	page.add_child(_gap(2))
 
 	page.add_child(_menu_section("Gra sieciowa"))
 	var host := _plain("UTWÓRZ GRĘ")
@@ -719,7 +752,7 @@ func _build_main_page(page: VBoxContainer) -> void:
 	page.add_child(join_row)
 	net_status = _muted("LAN lub internet (port UDP %d)." % NetMatch.PORT)
 	page.add_child(net_status)
-	page.add_child(_gap(10))
+	page.add_child(_gap(2))
 
 	page.add_child(_menu_section("Opcje"))
 	var settings_btn := _plain("USTAWIENIA")
@@ -916,9 +949,16 @@ func _build_end() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.add_child(center)
 	var panel := PanelContainer.new()
-	var style := UiTheme.panel_box(Color("#101519f5"), Palette.STEEL_LINE, 12)
+	_end_panel = panel
+	var style := UiTheme.panel_box(Color(0, 0, 0, 0), Palette.STEEL_LINE, 12)
 	style.set_content_margin_all(36)
 	panel.add_theme_stylebox_override("panel", style)
+	var backdrop := ChartBackdrop.new()
+	backdrop.rose_center = Vector2(0.88, 0.2)
+	backdrop.rose_radius = 90.0
+	shade.add_child(backdrop)
+	shade.move_child(backdrop, 0)
+	backdrop.follow = panel
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
@@ -937,14 +977,10 @@ func _build_end() -> void:
 	end_stats.theme_type_variation = "Mono"
 	end_stats.add_theme_color_override("font_color", Palette.TEXT_MUTED)
 	box.add_child(end_stats)
-	end_reward = Label.new()
-	end_reward.theme_type_variation = "Mono"
-	end_reward.add_theme_font_size_override("font_size", 14)
-	end_reward.add_theme_color_override("font_color", Palette.VALID)
-	end_reward.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	end_reward.custom_minimum_size.x = 440
-	end_reward.visible = false
-	box.add_child(end_reward)
+	_end_rewards = VBoxContainer.new()
+	_end_rewards.add_theme_constant_override("separation", 6)
+	_end_rewards.visible = false
+	box.add_child(_end_rewards)
 	end_note = Label.new()
 	end_note.theme_type_variation = "Caption"
 	end_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -958,14 +994,29 @@ func _build_end() -> void:
 	again.theme_type_variation = "ActionButton"
 	again.focus_mode = Control.FOCUS_NONE
 	again.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	again.pressed.connect(func(): new_game_requested.emit())
+	again.pressed.connect(func(): _wipe.cover(func(): new_game_requested.emit()))
 	end_again = again
 	row.add_child(again)
 	var to_menu := _plain("MENU")
-	to_menu.pressed.connect(func(): leave_requested.emit())
+	to_menu.pressed.connect(func(): _wipe.cover(func(): leave_requested.emit()))
 	row.add_child(to_menu)
 	box.add_child(row)
 	end_screen.visible = false
+
+
+func _gap_w(w: float) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size.x = w
+	return c
+
+
+func _wallet_num(color: Color) -> Label:
+	var l := Label.new()
+	l.theme_type_variation = "Mono"
+	l.add_theme_font_size_override("font_size", 17)
+	l.add_theme_color_override("font_color", color)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return l
 
 
 func _gap(h: float) -> Control:
@@ -993,8 +1044,36 @@ func open_menu(in_game: bool, paused := true) -> void:
 	new_game_button.theme_type_variation = "" if in_game else "ActionButton"
 	settings_done.text = "WRÓĆ DO BITWY" if in_game else "GOTOWE"
 	show_settings(false)
+	var was_visible := menu.visible
 	menu.visible = true
 	_refresh_layout()
+	if not was_visible:
+		_animate_menu_in()
+
+
+## Wejście menu: panel wsuwa się z lewej, a pozycje pojawiają się po kolei.
+func _animate_menu_in() -> void:
+	if _menu_tween and _menu_tween.is_valid():
+		_menu_tween.kill()
+	menu.modulate.a = 0.0
+	_menu_panel.position.x = -48.0
+	_menu_tween = create_tween().set_parallel(true)
+	_menu_tween.tween_property(menu, "modulate:a", 1.0, 0.22)
+	_menu_tween.tween_property(_menu_panel, "position:x", 0.0, 0.42).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	_stagger(_main_page)
+
+
+func _stagger(page: Control) -> void:
+	var i := 0
+	for child in page.get_children():
+		if not (child is CanvasItem) or not (child as CanvasItem).visible:
+			continue
+		var item := child as CanvasItem
+		item.modulate.a = 0.0
+		var t := item.create_tween()
+		t.tween_interval(0.05 + i * 0.035)
+		t.tween_property(item, "modulate:a", 1.0, 0.24)
+		i += 1
 
 
 func close_menu() -> void:
@@ -1004,8 +1083,11 @@ func close_menu() -> void:
 
 
 func show_settings(on: bool) -> void:
+	var changed := _settings_page.visible != on
 	_main_page.visible = not on
 	_settings_page.visible = on
+	if changed and menu.visible:
+		_stagger(_settings_page if on else _main_page)
 	menu_title.text = "USTAWIENIA" if on else "STATKI"
 
 
@@ -1103,15 +1185,79 @@ func add_log(turn: int, mine: bool, cell: String, result: BoardModel.ShotResult)
 
 
 func show_end(won: bool, stats: String) -> void:
+	var was_visible := end_screen.visible
 	end_screen.visible = true
 	end_title.text = "ZWYCIĘSTWO" if won else "PORAŻKA"
-	end_title.add_theme_color_override("font_color", Palette.TEXT if won else Palette.SUNK)
+	end_title.add_theme_color_override("font_color", GameIcon.GOLD if won else Palette.SUNK)
 	end_stats.text = stats
+	if not was_visible:
+		_animate_end_in()
 
 
-func set_end_reward(text: String) -> void:
-	end_reward.text = text
-	end_reward.visible = text != ""
+## Raport wjeżdża: tło gaśnie, panel „wskakuje”, nagrody pojawiają się po kolei,
+## a monety odliczają się od zera.
+func _animate_end_in() -> void:
+	if _end_tween and _end_tween.is_valid():
+		_end_tween.kill()
+	end_screen.modulate.a = 0.0
+	_end_panel.pivot_offset = _end_panel.size / 2.0
+	_end_panel.scale = Vector2.ONE * 0.9
+	_end_tween = create_tween().set_parallel(true)
+	_end_tween.tween_property(end_screen, "modulate:a", 1.0, 0.25)
+	_end_tween.tween_property(_end_panel, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var i := 0
+	for row in _end_rewards.get_children():
+		var item := row as Control
+		item.modulate.a = 0.0
+		var t := item.create_tween()
+		t.tween_interval(0.35 + i * 0.12)
+		t.tween_property(item, "modulate:a", 1.0, 0.2)
+		if item.has_meta("count_to"):
+			var label: Label = item.get_meta("label")
+			var fmt: String = item.get_meta("fmt")
+			var target: int = item.get_meta("count_to")
+			label.text = fmt % 0
+			t.tween_method(func(v: float): label.text = fmt % roundi(v), 0.0, float(target), 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		if item.has_meta("badge"):
+			var icon: Control = item.get_meta("badge")
+			icon.pivot_offset = icon.custom_minimum_size / 2.0
+			icon.scale = Vector2.ZERO
+			t.tween_property(icon, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		i += 1
+
+
+## Nagrody pod raportem. Każdy wiersz: {icon: GameIcon.Kind, text: String z jednym %d,
+## value: liczba do odliczenia (opcjonalnie), color, badge: wyróżnienie osiągnięcia}.
+func set_end_rewards(lines: Array) -> void:
+	for child in _end_rewards.get_children():
+		_end_rewards.remove_child(child)
+		child.queue_free()
+	for line in lines:
+		var d: Dictionary = line
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var icon := GameIcon.new(d.get("icon", GameIcon.Kind.COIN), 24 if d.get("badge", false) else 20)
+		row.add_child(icon)
+		var label := Label.new()
+		label.theme_type_variation = "Mono"
+		label.add_theme_font_size_override("font_size", 15)
+		label.add_theme_color_override("font_color", d.get("color", Palette.TEXT))
+		label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var fmt: String = d.get("text", "")
+		if d.has("value"):
+			label.text = fmt % int(d["value"])
+			row.set_meta("count_to", int(d["value"]))
+			row.set_meta("fmt", fmt)
+			row.set_meta("label", label)
+		else:
+			label.text = fmt
+		if d.get("badge", false):
+			label.add_theme_font_override("font", UiTheme.display(true, 1))
+			label.add_theme_font_size_override("font_size", 19)
+			row.set_meta("badge", icon)
+		row.add_child(label)
+		_end_rewards.add_child(row)
+	_end_rewards.visible = not lines.is_empty()
 
 
 ## Pasek broni pokazujemy tylko w bitwie Rejsu (gdy gracz może strzelać).
@@ -1123,7 +1269,8 @@ func update_weapons(session: GameSession, selected: String, active: bool) -> voi
 
 
 func refresh_wallet(profile: PlayerProfile) -> void:
-	wallet_label.text = "Monety %d  ·  Medale %d" % [profile.coins, profile.medals]
+	wallet_label.text = str(profile.coins)
+	medals_label.text = str(profile.medals)
 
 
 ## Ustawia przełącznik trybu bez wysyłania sygnału (np. po wczytaniu ustawień).

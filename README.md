@@ -52,6 +52,13 @@ Przez internet gospodarz musi przekierować port UDP 24680 na routerze. Test dw�
 - **Zakładka „Widok” w menu**: kamera dowódcy (każdy strzał / tylko trafienia / wyłączona), tempo animacji, włączanie i wyłączanie paneli. Klawisz Tab chowa panele w bitwie.
 - **Skalowanie interfejsu usunięte.**
 
+## Nowe w 0.9.0 (decyzja 012)
+
+- **Nowy wygląd menu i Stoczni**: tło jak mapa morska z różą wiatrów, łopoczące flagi Międzynarodowego Kodu Sygnałowego, które literują „STATKI”.
+- **Ikony** monet, medali, broni, pancerza i osiągnięć, rysowane w grze (bez plików graficznych).
+- **Animacje i przejścia**: wsuwane menu, przejście pasami przy starcie bitwy, sprężyste przyciski, raport z odliczaniem monet i odznakami osiągnięć.
+- Stocznia w kartach: poziom w rombach, cena z ikoną waluty, osiągnięcia z paskiem postępu.
+
 ## Nowe w 0.8.0 (decyzje 010 i 011)
 
 - Tryb **Rejs (ulepszenia)** przeciwko komputerowi: za każdą partię dostajesz monety, a za osiągnięcia medale.
