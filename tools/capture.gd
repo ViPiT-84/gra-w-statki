@@ -76,8 +76,19 @@ func _run() -> void:
 		game._fire_at_cursor()
 		while game.state == game.State.ANIMATING:
 			await process_frame
-	if ship.length > 1:
-		pass
+	# Wrak: plama ropy, szczątki i dym w miejscu zatonięcia (zbliżenie z osobnej kamery).
+	var cells := ship.cells()
+	var center: Vector3 = game.enemy_grid.to_global((game.enemy_grid.cell_local(cells[0]) + game.enemy_grid.cell_local(cells[-1])) * 0.5)
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	cam.position = center + Vector3(-2.2, 1.5, 3.0)
+	cam.look_at(center)
+	cam.fov = 50
+	cam.make_current()
+	_t0 = _clock
+	await _at(5.0, "07b_wrak")
+	game.rig.strategic.make_current()
+	cam.queue_free()
 	# Pudło: znajdź puste pole.
 	for x in 10:
 		var c := Vector2i(x, 9)
@@ -93,4 +104,12 @@ func _run() -> void:
 	await _shot("09_po_turze_wroga", 30)
 	game._set_view(CameraRig.View.MAP)
 	await _shot("10_mapa_po_turze", 50)
+	# Menu w trakcie bitwy (gra wstrzymana) i ekran ustawień.
+	game._open_menu()
+	await _shot("11_menu_w_bitwie", 20)
+	game.hud.show_settings(true)
+	await _shot("12_ustawienia", 20)
+	game._resume()
+	await _shot("13_powrot_do_bitwy", 20)
+	print("stan po powrocie: ", game.state, " pauza: ", paused)
 	quit()

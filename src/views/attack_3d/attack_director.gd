@@ -24,6 +24,7 @@ var skipping_all: bool:
 var _queue: Array[ShotEvent] = []
 var _tween: Tween
 var _skip_all := false
+var _cancelled := false
 
 
 func play(events: Array[ShotEvent]) -> void:
@@ -32,12 +33,27 @@ func play(events: Array[ShotEvent]) -> void:
 		return
 	playing = true
 	_skip_all = false
+	_cancelled = false
 	while not _queue.is_empty():
 		var event: ShotEvent = _queue.pop_front()
 		await _present(event)
+		if _cancelled:
+			break
 		event_presented.emit(event)
 	playing = false
+	if _cancelled:
+		_cancelled = false
+		return
 	queue_finished.emit()
+
+
+## Porzuca kolejkę (np. nowa bitwa z menu w trakcie animacji): bez dalszych sygnałów.
+func cancel() -> void:
+	if not playing:
+		return
+	_cancelled = true
+	_queue.clear()
+	skip_all()
 
 
 func skip_current() -> void:
@@ -167,7 +183,8 @@ func _add_sinking(event: ShotEvent, grid: BoardGrid3D) -> void:
 		_sfx("creak", -2.0)
 		var node := grid.reveal_ship(ship, SUNK_TINT)
 		node.set_meta("sinking", true)
-		grid.add_child(AttackEffects.bubbles(node.position, ship.length)))
+		grid.add_child(AttackEffects.bubbles(node.position, ship.length))
+		grid.mark_wreck(ship))
 	_tween.tween_method(func(t: float):
 		var node := grid.ship_node(ship)
 		if node:
@@ -224,6 +241,7 @@ func _apply_result(event: ShotEvent, grid: BoardGrid3D, target: Vector3, with_ef
 				node.rotation.x = deg_to_rad(SUNK_TILT.x)
 				node.rotation.z = deg_to_rad(SUNK_TILT.y)
 				node.position.y = SUNK_DEPTH
+				grid.mark_wreck(event.ship, true)
 
 
 func _make_projectile() -> Node3D:

@@ -255,6 +255,25 @@ func add_fire(cell: Vector2i) -> void:
 	_fires[cell] = fire
 
 
+## Okręt idzie na dno: piana przy burtach gaśnie, a na wodzie zostaje wrak
+## (plama ropy, szczątki i dym). `instant` pomija wygaszanie (pominięta animacja).
+func mark_wreck(ship: Ship, instant := false) -> void:
+	var node: Node3D = _ship_nodes.get(ship)
+	if node:
+		var foam := node.get_node_or_null("Piana") as GeometryInstance3D
+		if foam:
+			if instant:
+				foam.visible = false
+			else:
+				var tw := foam.create_tween()
+				tw.tween_method(func(v: float): foam.set_instance_shader_parameter("fade", v), 1.0, 0.0, 0.8)
+				tw.tween_callback(func(): foam.visible = false)
+	var cells := ship.cells()
+	var center := (cell_local(cells[0]) + cell_local(cells[-1])) * 0.5
+	center.y = 0.0
+	add_child(AttackEffects.wreck_site(center, ship.length, ship.horizontal, randf()))
+
+
 func clear_fire(cell: Vector2i) -> void:
 	if _fires.has(cell):
 		_fires[cell].queue_free()

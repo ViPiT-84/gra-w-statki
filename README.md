@@ -52,6 +52,12 @@ Przez internet gospodarz musi przekierować port UDP 24680 na routerze. Test dw�
 - **Zakładka „Widok” w menu**: kamera dowódcy (każdy strzał / tylko trafienia / wyłączona), tempo animacji, włączanie i wyłączanie paneli. Klawisz Tab chowa panele w bitwie.
 - **Skalowanie interfejsu usunięte.**
 
+## Nowe w 0.5.0 (decyzja 007)
+
+- **Powrót do bitwy z menu**: MENU i Esc w trakcie gry otwierają menu z przyciskiem „Wróć do bitwy”. Gra z komputerem jest wtedy wstrzymana.
+- **Nowy ekran ustawień** zamiast zakładek. Esc cofa o jeden poziom.
+- **Ślad wraku**: po zatopieniu piana znika, a na wodzie zostaje plama ropy ze szczątkami i dym.
+
 ## Nowe w 0.4.0 (decyzja 006)
 
 - **Nowe modele okrętów**: wieże o skośnych pancerzach z osłonami luf, piętrowe nadbudówki z oknami mostka i skrzydłami, maszty trójnożne z marsem, owalne kominy z czarnymi czapami, falochron, kotwice, wyrzutnie torped i bomby głębinowe na niszczycielach.
