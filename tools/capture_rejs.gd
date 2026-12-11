@@ -61,6 +61,14 @@ func _run() -> void:
 	game._torpedo_horizontal = false
 	game._refresh_cursor()
 	await _shot("27_torpeda_pionowo", 10)
+	# Etykieta pola i menu pod prawym przyciskiem (decyzja 013).
+	var tag: Array = game._describe_cell(Vector2i(6, 4))
+	game.hud.show_cell_tag(tag[0], tag[1], Vector2(1080, 360))
+	await _shot("32_etykieta_pola", 15)
+	game._open_cell_menu(Vector2i(6, 4), Vector2(1080, 360))
+	await _shot("33_menu_kontekstowe", 15)
+	game.hud._cell_menu.hide()
+	game.hud.hide_cell_tag()
 	# Pęknięcie pancerza: strzał w pole z płytą u wroga.
 	game._select_weapon(Weapons.BASIC)
 	for ship in game.session.enemy_board.ships:

@@ -26,7 +26,7 @@ func _run() -> void:
 	await _frames(5)
 	# Ważone działania: większość czasu gra toczy się normalnie, reszta to zakłócenia.
 	var weights := {"fire": 40, "fire_bad": 6, "new": 3, "random": 4, "start": 5, "menu": 4, "resume": 4,
-		"leave": 1, "skip": 6, "settings": 4, "action": 4, "place": 6}
+		"leave": 1, "skip": 6, "settings": 4, "action": 4, "place": 6, "cell_menu": 5, "tag": 4}
 	var bag: Array = []
 	for k in weights:
 		for i in weights[k]:
@@ -72,6 +72,19 @@ func _run() -> void:
 				game._place_at_cursor()
 			"action":
 				game._on_action()
+			"cell_menu":
+				# Menu pod prawym przyciskiem (decyzja 013): otwarcie i losowy wybór, w dowolnym stanie.
+				var c := Vector2i(rng.randi_range(-1, 10), rng.randi_range(-1, 10))
+				if game.state == game.State.PLAYER_TURN and game.session.enemy_board.in_bounds(c):
+					game._open_cell_menu(c, Vector2(400, 300))
+				game._menu_cell = c
+				game._on_cell_menu([0, 1, 2, 3, 10, 11][rng.randi_range(0, 5)])
+				game.hud.hide_cell_tag()
+			"tag":
+				var c2 := Vector2i(rng.randi_range(0, 9), rng.randi_range(0, 9))
+				if game.state == game.State.PLAYER_TURN or game.state == game.State.PLACEMENT:
+					var tag: Array = game._describe_cell(c2)
+					game.hud.show_cell_tag(tag[0], tag[1], Vector2(rng.randf_range(0, 1600), rng.randf_range(0, 900)))
 		seen[game.state] = true
 		await _frames(rng.randi_range(1, 12))
 	# Zmiany ustawień z testu nie mogą zostać w prawdziwym zapisie gracza.

@@ -118,6 +118,17 @@ static func click() -> AudioStreamWAV:
 	return _to_stream(out)
 
 
+## Najechanie na przycisk (decyzja 013): bardzo krótkie, ciche „tyknięcie” w górę.
+static func hover() -> AudioStreamWAV:
+	var n := int(RATE * 0.035)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		out[i] = sin(TAU * lerpf(2400.0, 3000.0, t / 0.035) * t) * _env(t, 0.001, 0.008) * 0.18
+	return _to_stream(out)
+
+
 ## Błąd: dwa niskie piknięcia.
 static func error() -> AudioStreamWAV:
 	var n := int(RATE * 0.25)

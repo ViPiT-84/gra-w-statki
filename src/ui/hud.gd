@@ -29,6 +29,7 @@ signal quality_selected(level: int)
 signal rejs_selected(on: bool)
 signal shipyard_requested
 signal weapon_selected(weapon: String)
+signal cell_menu_chosen(id: int)
 
 const FEED_SHADER := preload("res://assets/shaders/feed_overlay.gdshader")
 const SIDE_WIDTH := 280
@@ -86,6 +87,14 @@ var _end_panel: PanelContainer
 var _end_rewards: VBoxContainer
 var _end_tween: Tween
 var _wipe: ScreenWipe
+var _cell_menu: PopupMenu
+var _cell_tag: PanelContainer
+var _cell_tag_label: Label
+var _cell_tag_bar: ColorRect
+var _tag_tween: Tween
+var _turn_line: ColorRect
+var _radar: RadarSpinner
+var _last_turn_text := ""
 var mode_note: Label
 var classic_button: Button
 var rejs_button: Button
@@ -165,6 +174,7 @@ func _ready() -> void:
 	_build_end()
 	shipyard = Shipyard.new()
 	root.add_child(shipyard)
+	_build_cell_tools()
 	_wipe = ScreenWipe.new()
 	root.add_child(_wipe)
 	_wire_click_sounds(root)
@@ -199,6 +209,15 @@ func _build_top_bar() -> void:
 	bar.add_theme_stylebox_override("panel", style)
 	root.add_child(bar)
 	top_bar = bar
+	# Akcent zmiany tury: linia przebiega pod paskiem górnym (decyzja 013).
+	_turn_line = ColorRect.new()
+	_turn_line.color = Palette.ACCENT
+	_turn_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_turn_line.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_turn_line.offset_top = 45
+	_turn_line.offset_bottom = 47
+	_turn_line.scale.x = 0.0
+	bar.add_child(_turn_line)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	bar.add_child(row)
@@ -221,6 +240,9 @@ func _build_top_bar() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
+	_radar = RadarSpinner.new()
+	_radar.visible = false
+	row.add_child(_radar)
 	turn_label = Label.new()
 	turn_label.add_theme_font_override("font", UiTheme.display(true, 4))
 	turn_label.add_theme_font_size_override("font_size", 20)
@@ -425,6 +447,12 @@ func _build_action() -> void:
 	action_button.focus_mode = Control.FOCUS_NONE
 	action_button.pressed.connect(func(): action_pressed.emit())
 	box.add_child(action_button)
+	# Przycisk akcji „oddycha”, gdy czeka na Twój strzał (wyłączony stoi spokojnie).
+	var glow := func(v: float):
+		action_button.self_modulate = Color.WHITE if action_button.disabled else Color.WHITE.lerp(Color(1.18, 1.12, 1.06), v)
+	var breathe := action_button.create_tween().set_loops()
+	breathe.tween_method(glow, 0.0, 1.0, 0.9).set_trans(Tween.TRANS_SINE)
+	breathe.tween_method(glow, 1.0, 0.0, 0.9).set_trans(Tween.TRANS_SINE)
 
 	weapon_bar = WeaponBar.new()
 	weapon_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -1004,6 +1032,82 @@ func _build_end() -> void:
 	end_screen.visible = false
 
 
+## Menu kontekstowe pola i etykieta przy kursorze (decyzja 013).
+func _build_cell_tools() -> void:
+	_cell_menu = PopupMenu.new()
+	_cell_menu.theme = root.theme
+	_cell_menu.id_pressed.connect(func(id: int): cell_menu_chosen.emit(id))
+	root.add_child(_cell_menu)
+	_cell_tag = PanelContainer.new()
+	var st := UiTheme.panel_box(Color("#0d1a21ec"), Color("#2f4a58"), 4)
+	st.content_margin_left = 0
+	st.content_margin_right = 10
+	st.content_margin_top = 4
+	st.content_margin_bottom = 4
+	_cell_tag.add_theme_stylebox_override("panel", st)
+	_cell_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cell_tag.modulate.a = 0.0
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_cell_tag.add_child(row)
+	_cell_tag_bar = ColorRect.new()
+	_cell_tag_bar.custom_minimum_size = Vector2(3, 0)
+	row.add_child(_cell_tag_bar)
+	_cell_tag_label = Label.new()
+	_cell_tag_label.theme_type_variation = "Mono"
+	_cell_tag_label.add_theme_font_size_override("font_size", 13)
+	row.add_child(_cell_tag_label)
+	root.add_child(_cell_tag)
+
+
+## Pokazuje menu kontekstowe. items: {id, text, disabled} albo {separator: tekst}.
+func show_cell_menu(title: String, items: Array, at: Vector2) -> void:
+	hide_cell_tag()
+	_cell_menu.clear()
+	_cell_menu.add_separator(title)
+	for item in items:
+		var d: Dictionary = item
+		if d.has("separator"):
+			_cell_menu.add_separator(str(d["separator"]))
+			continue
+		_cell_menu.add_item(str(d["text"]), int(d["id"]))
+		_cell_menu.set_item_disabled(_cell_menu.item_count - 1, bool(d.get("disabled", false)))
+	_cell_menu.reset_size()
+	var vp := root.get_viewport_rect().size
+	var pos := at + Vector2(6, 6)
+	pos.x = minf(pos.x, vp.x - _cell_menu.size.x - 8)
+	pos.y = minf(pos.y, vp.y - _cell_menu.size.y - 8)
+	_cell_menu.position = Vector2i(pos)
+	_cell_menu.popup()
+
+
+func is_cell_menu_open() -> bool:
+	return _cell_menu.visible
+
+
+## Etykieta pola przy kursorze myszy: współrzędne, stan i podpowiedź.
+func show_cell_tag(text: String, color: Color, at: Vector2) -> void:
+	if _cell_menu.visible:
+		return
+	_cell_tag_label.text = text
+	_cell_tag_bar.color = color
+	_cell_tag.reset_size()
+	var vp := root.get_viewport_rect().size
+	var pos := at + Vector2(22, 20)
+	if pos.x + _cell_tag.size.x > vp.x - 8:
+		pos.x = at.x - _cell_tag.size.x - 14
+	_cell_tag.position = pos
+	if _cell_tag.modulate.a < 1.0 and (_tag_tween == null or not _tag_tween.is_running()):
+		_tag_tween = _cell_tag.create_tween()
+		_tag_tween.tween_property(_cell_tag, "modulate:a", 1.0, 0.12)
+
+
+func hide_cell_tag() -> void:
+	if _tag_tween and _tag_tween.is_valid():
+		_tag_tween.kill()
+	_cell_tag.modulate.a = 0.0
+
+
 func _gap_w(w: float) -> Control:
 	var c := Control.new()
 	c.custom_minimum_size.x = w
@@ -1138,6 +1242,21 @@ func set_mode(text: String) -> void:
 func set_turn(text: String, mine: bool) -> void:
 	turn_label.text = text.to_upper()
 	turn_label.add_theme_color_override("font_color", Palette.ACCENT if mine else Palette.TEXT_MUTED)
+	_radar.visible = not mine
+	if text == _last_turn_text:
+		return
+	_last_turn_text = text
+	# Napis tury „wskakuje”, a pod paskiem przebiega linia w kolorze strony.
+	turn_label.pivot_offset = turn_label.size / 2.0
+	turn_label.scale = Vector2.ONE * 1.22
+	turn_label.create_tween().tween_property(turn_label, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_turn_line.color = Palette.ACCENT if mine else Palette.MISS
+	_turn_line.pivot_offset = Vector2(_turn_line.size.x / 2.0, 0)
+	_turn_line.scale.x = 0.0
+	_turn_line.modulate.a = 1.0
+	var t := _turn_line.create_tween()
+	t.tween_property(_turn_line, "scale:x", 1.0, 0.35).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	t.tween_property(_turn_line, "modulate:a", 0.0, 0.6).set_delay(0.3)
 
 
 func set_turn_number(n: int) -> void:
@@ -1178,6 +1297,9 @@ func add_log(turn: int, mine: bool, cell: String, result: BoardModel.ShotResult)
 	var row := _log_row("%02d" % turn, "MY" if mine else "WRÓG", cell, texts[result], colors[result])
 	log_list.add_child(row)
 	log_list.move_child(row, 0)
+	# Nowy wpis rozbłyska kolorem wyniku i gaśnie do zwykłego wyglądu.
+	row.modulate = Color(colors[result].r * 1.6, colors[result].g * 1.6, colors[result].b * 1.6, 0.0)
+	row.create_tween().tween_property(row, "modulate", Color.WHITE, 0.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	while log_list.get_child_count() > LOG_ROWS:
 		var last := log_list.get_child(log_list.get_child_count() - 1)
 		log_list.remove_child(last)
@@ -1335,7 +1457,11 @@ func flash_toast(text: String, color: Color) -> void:
 	if _notice_tween:
 		_notice_tween.kill()
 	notice.modulate.a = 0.0
+	notice.offset_top = 46
 	_notice_tween = create_tween()
+	_notice_tween.set_parallel(true)
 	_notice_tween.tween_property(notice, "modulate:a", 1.0, 0.12)
+	_notice_tween.tween_property(notice, "offset_top", 58.0, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_notice_tween.set_parallel(false)
 	_notice_tween.tween_interval(1.6)
 	_notice_tween.tween_property(notice, "modulate:a", 0.0, 0.4)

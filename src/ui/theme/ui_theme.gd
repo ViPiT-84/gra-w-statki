@@ -14,6 +14,43 @@ const HOVER_SCALE := 1.035
 
 ## Ostatnio zbudowany motyw: z niego biorą tła przyciski z ikoną.
 static var current: Theme
+## Wołane przy najechaniu na przycisk (cichy dźwięk w Hud). Puste = bez dźwięku.
+static var hover_callback := Callable()
+
+## Podpowiedzi do przycisków według napisu (decyzja 013). Mówią, co się stanie,
+## a jeśli jest skrót klawiszowy, podają go na końcu.
+const TOOLTIPS := {
+	"ŁATWY": "Komputer strzela losowo i dobija trafione okręty.",
+	"NORMALNY": "Komputer poluje po szachownicy i dobija wzdłuż osi okrętu.",
+	"TRUDNY": "Komputer liczy, gdzie najpewniej stoją Twoje okręty. W Rejsie ma pełny pancerz i 3 salwy.",
+	"KLASYCZNA": "Zwykłe zasady bez ulepszeń. Monety i tak wpadają za każdą partię.",
+	"REJS (ULEPSZENIA)": "Grasz z pancerzem i broniami ze Stoczni. Wróg też jest mocniejszy.",
+	"STOCZNIA": "Kup pancerz, salwy i torpedy za monety i medale. Tu też są osiągnięcia.",
+	"NOWA BITWA": "Rozstaw flotę i zacznij nową partię z komputerem.",
+	"WRÓĆ DO BITWY": "Wracasz tam, gdzie gra się zatrzymała.  [Esc]",
+	"UTWÓRZ GRĘ": "Czekasz na drugiego gracza w sieci (port UDP 24680).",
+	"DOŁĄCZ": "Łączysz się z grą gospodarza pod wpisanym adresem.",
+	"USTAWIENIA": "Dźwięk, obraz, kamera, tempo animacji i panele.",
+	"ZAKOŃCZ BITWĘ": "Porzucasz bitwę i wracasz do menu głównego.",
+	"WYJŚCIE Z GRY": "Zamyka grę. Postęp jest już zapisany.",
+	"MAPA 2D": "Plansze z góry, jak na mapie.  [1]",
+	"IZOMETRIA": "Stół dowódcy z okrętami w 3D.  [2]",
+	"DŹWIĘK": "Włącza i wyłącza dźwięk.",
+	"MENU": "Otwiera menu i wstrzymuje grę z komputerem.  [Esc]",
+	"LOSUJ": "Komputer rozstawia całą Twoją flotę.",
+	"WYCZYŚĆ": "Zdejmuje wszystkie okręty z planszy.",
+	"JESZCZE RAZ": "Nowa bitwa z tymi samymi ustawieniami.",
+	"GOTOWE": "Zamyka ekran i zapisuje zmiany.",
+	"←  WSTECZ": "Powrót do menu.  [Esc]",
+	"DZIEŃ": "Południowe słońce i jasne morze.",
+	"ZACHÓD SŁOŃCA": "Złote światło nisko nad horyzontem.",
+	"NISKA": "Dla słabszych komputerów: bez wygładzania i poświaty.",
+	"ŚREDNIA": "Kompromis między wyglądem a płynnością.",
+	"WYSOKA": "Pełne cienie, wygładzanie i poświata.",
+	"ZAWSZE": "Kamera dowódcy podpływa do celu przy każdym strzale.",
+	"PRZY TRAFIENIU": "Zbliżenie tylko przy trafieniach.",
+	"NIGDY": "Wszystkie strzały oglądasz z mapy.",
+}
 
 
 ## Nagłówki: kondensowany krój z rozstrzeleniem liter.
@@ -129,6 +166,40 @@ static func build() -> Theme:
 	theme.set_stylebox("focus", "LineEdit", line_focus)
 	theme.set_font("font", "LineEdit", mono())
 
+	# Podpowiedzi: ciemny granat z pomarańczową krawędzią z lewej, krój jak w treści.
+	var tip := panel_box(Color("#0d1a21f5"), Color("#2f4a58"), 4)
+	tip.border_width_left = 3
+	tip.border_color = Palette.ACCENT
+	tip.content_margin_left = 12
+	tip.content_margin_right = 12
+	tip.content_margin_top = 7
+	tip.content_margin_bottom = 7
+	theme.set_stylebox("panel", "TooltipPanel", tip)
+	theme.set_font("font", "TooltipLabel", body(500))
+	theme.set_font_size("font_size", "TooltipLabel", 14)
+	theme.set_color("font_color", "TooltipLabel", Palette.TEXT)
+
+	# Menu kontekstowe w tym samym stylu.
+	var pop := panel_box(Color("#0d1a21f8"), Color("#2f4a58"), 6)
+	pop.set_content_margin_all(6)
+	theme.set_stylebox("panel", "PopupMenu", pop)
+	var pop_hover := StyleBoxFlat.new()
+	pop_hover.bg_color = Color("#2a1a10")
+	pop_hover.border_color = Palette.ACCENT
+	pop_hover.border_width_left = 3
+	theme.set_stylebox("hover", "PopupMenu", pop_hover)
+	theme.set_font("font", "PopupMenu", display(false, 1))
+	theme.set_font_size("font_size", "PopupMenu", 17)
+	theme.set_color("font_color", "PopupMenu", Palette.TEXT)
+	theme.set_color("font_hover_color", "PopupMenu", Palette.ACCENT)
+	theme.set_color("font_disabled_color", "PopupMenu", Color("#4d5760"))
+	theme.set_color("font_separator_color", "PopupMenu", Palette.TEXT_MUTED)
+	theme.set_font("font_separator", "PopupMenu", display(false, 3))
+	theme.set_font_size("font_separator_size", "PopupMenu", 13)
+	theme.set_constant("v_separation", "PopupMenu", 8)
+	theme.set_constant("item_start_padding", "PopupMenu", 10)
+	theme.set_constant("item_end_padding", "PopupMenu", 14)
+
 	theme.add_type("Title")
 	theme.set_type_variation("Title", "Label")
 	theme.set_font("font", "Title", display(true, 6))
@@ -164,13 +235,23 @@ static func juice(button: BaseButton) -> void:
 	button.set_meta("juiced", true)
 	var center := func(): button.pivot_offset = button.size / 2.0
 	button.resized.connect(center)
+	if button.tooltip_text == "" and button is Button and TOOLTIPS.has((button as Button).text):
+		button.tooltip_text = TOOLTIPS[(button as Button).text]
 	button.mouse_entered.connect(func():
 		if button.is_inside_tree() and not button.disabled:
 			center.call()
-			button.create_tween().tween_property(button, "scale", Vector2.ONE * HOVER_SCALE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
+			if hover_callback.is_valid():
+				hover_callback.call()
+			var t := button.create_tween().set_parallel(true)
+			t.tween_property(button, "scale", Vector2.ONE * HOVER_SCALE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			# Krótki rozbłysk: przycisk jaśnieje i wraca do lekkiego podświetlenia.
+			button.modulate = Color(1.35, 1.3, 1.25)
+			t.tween_property(button, "modulate", Color(1.08, 1.08, 1.08), 0.25))
 	button.mouse_exited.connect(func():
 		if button.is_inside_tree():
-			button.create_tween().tween_property(button, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT))
+			var t := button.create_tween().set_parallel(true)
+			t.tween_property(button, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			t.tween_property(button, "modulate", Color.WHITE, 0.15))
 
 
 ## Dodaje ikonę po lewej stronie napisu przycisku. Tła przycisku dostają większy lewy margines.

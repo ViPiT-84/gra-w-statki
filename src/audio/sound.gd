@@ -35,6 +35,7 @@ func _ready() -> void:
 		"launch": SfxBank.launch(_rng),
 		"ping": SfxBank.ping(),
 		"click": SfxBank.click(),
+		"hover": SfxBank.hover(),
 		"error": SfxBank.error(),
 	}
 	for i in 12:
