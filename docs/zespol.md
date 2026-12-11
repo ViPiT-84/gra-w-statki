@@ -12,5 +12,5 @@
 
 1. Szkielet projektu i logika gry z testami. **Gotowe.**
 2. M1, pionowy wycinek: stół 3D, mapa/diorama, kamera dowódcy, rozstawienie, HUD. **Gotowe** (decyzja 001).
-3. M2, kolejka z głosowania: zapis i powtórki (seed + log strzałów), pełna klawiatura w menu, GdUnit4, proceduralna woda, dźwięk.
-4. M3: stabilizacja, ustawienia jakości, eksport na Windows/Linux/macOS.
+3. M2: dźwięk proceduralny, woda proceduralna, poziomy trudności AI. **Gotowe** (decyzja 002).
+4. M3, kolejka z głosowania: zapis i kinowa powtórka, testy scen (GdUnit4), pełna klawiatura w menu, ekran ustawień, eksport na Windows/Linux/macOS.

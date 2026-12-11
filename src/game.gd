@@ -10,6 +10,7 @@ var state: State = State.MENU
 var session: GameSession
 var rig: CameraRig
 var director: AttackDirector
+var sound: Sound
 var hud: Hud
 var player_grid: BoardGrid3D
 var enemy_grid: BoardGrid3D
@@ -18,6 +19,8 @@ var _cursor := Vector2i(4, 4)
 var _horizontal := true
 var _speeds := [1.0, 2.0, 3.0]
 var _speed_index := 0
+var _difficulty: AiOpponent.Difficulty = AiOpponent.Difficulty.NORMAL
+const DIFFICULTY_NAMES := {AiOpponent.Difficulty.EASY: "łatwy", AiOpponent.Difficulty.NORMAL: "normalny", AiOpponent.Difficulty.HARD: "trudny"}
 var _sunk := {ShotEvent.Shooter.PLAYER: [], ShotEvent.Shooter.ENEMY: []}
 
 
@@ -32,7 +35,10 @@ func _ready() -> void:
 	enemy_grid.position.x = BOARD_OFFSET
 	add_child(enemy_grid)
 
+	sound = Sound.new()
+	add_child(sound)
 	director = AttackDirector.new()
+	director.sound = sound
 	director.rig = rig
 	director.player_grid = player_grid
 	director.enemy_grid = enemy_grid
@@ -51,6 +57,9 @@ func _ready() -> void:
 	hud.randomize_requested.connect(_randomize_fleet)
 	hud.clear_requested.connect(_clear_fleet)
 	hud.quit_requested.connect(func(): get_tree().quit())
+	hud.sound_toggled.connect(func(on: bool): sound.enabled = on)
+	hud.ui_clicked.connect(func(): sound.play("click", -6.0))
+	hud.difficulty_selected.connect(func(d: AiOpponent.Difficulty): _difficulty = d)
 
 	_prepare_session()
 	_enter(State.MENU)
@@ -109,7 +118,7 @@ func _build_world() -> void:
 # ---------- przepływ gry ----------
 
 func _prepare_session() -> void:
-	session = GameSession.new()
+	session = GameSession.new(-1, _difficulty)
 	_sunk = {ShotEvent.Shooter.PLAYER: [], ShotEvent.Shooter.ENEMY: []}
 	player_grid.setup(session.player_board, true, "TWOJE WODY")
 	enemy_grid.setup(session.enemy_board, false, "WODY WROGA")
@@ -142,13 +151,14 @@ func _enter(new_state: State) -> void:
 			_refresh_cursor()
 		State.PLAYER_TURN:
 			hud.set_turn("Twoja salwa")
+			sound.play("ping", -8.0, 0.0)
 			hud.set_hint("Wybierz cel na wodach wroga · 1/2 zmienia widok")
 			_refresh_cursor()
 		State.ANIMATING:
 			hud.set_cursor("")
 		State.OVER:
 			enemy_grid.reveal_all(Palette.HOLO)
-			hud.show_end(session.player_won(), session.player_shots, session.player_hits)
+			hud.show_end(session.player_won(), session.player_shots, session.player_hits, DIFFICULTY_NAMES[session.ai.difficulty])
 
 
 func _remaining_fleet() -> Array:
@@ -181,17 +191,20 @@ func _place_at_cursor() -> void:
 	if remaining.is_empty():
 		return
 	if session.player_board.place_ship(_cursor, remaining[0], _horizontal) != null:
+		sound.play("click", -2.0)
 		player_grid.rebuild_ships()
 		hud.show_placement(true, _remaining_fleet())
 		_refresh_cursor()
 	else:
 		hud.flash_toast("Tu nie zmieścisz statku", Palette.INVALID)
+		sound.play("error", -4.0, 0.0)
 
 
 func _fire_at_cursor() -> void:
 	var events := session.player_shoot(_cursor)
 	if events.is_empty():
 		hud.flash_toast("To pole było już ostrzelane", Palette.TEXT_MUTED)
+		sound.play("error", -4.0, 0.0)
 		return
 	_enter(State.ANIMATING)
 	director.play(events)

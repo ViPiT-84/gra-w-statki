@@ -144,3 +144,41 @@ func test_picking_round_trip_all_cells() -> void:
 					errors += 1
 		check(errors == 0, "wybór pola myszą trafia we właściwe pole (widok %d, błędów: %d)" % [view, errors])
 	vp.queue_free()
+
+
+func _average_shots(difficulty: AiOpponent.Difficulty, games: int) -> float:
+	var total := 0
+	var rng := RandomNumberGenerator.new()
+	for seed_value in games:
+		rng.seed = 1000 + seed_value
+		var board := BoardModel.new()
+		FleetPlacer.place_random(board, FleetRules.CLASSIC_FLEET, rng)
+		var ai := AiOpponent.new(seed_value, difficulty)
+		var shots := 0
+		while not board.all_sunk() and shots < 100:
+			var target := ai.choose_target(board)
+			var result := board.shoot(target)
+			check(result != BoardModel.ShotResult.INVALID, "AI (poziom %d) nie powtarza strzałów" % difficulty)
+			ai.report(board, target, result)
+			shots += 1
+		check(board.all_sunk(), "AI (poziom %d) kończy grę, seed %d" % [difficulty, seed_value])
+		total += shots
+	return float(total) / games
+
+
+func test_difficulty_levels_are_ordered() -> void:
+	var easy := _average_shots(AiOpponent.Difficulty.EASY, 25)
+	var normal := _average_shots(AiOpponent.Difficulty.NORMAL, 25)
+	var hard := _average_shots(AiOpponent.Difficulty.HARD, 25)
+	print("średnia liczba strzałów do wygranej: łatwy %.1f, normalny %.1f, trudny %.1f" % [easy, normal, hard])
+	check(easy > normal, "łatwy poziom potrzebuje więcej strzałów niż normalny")
+	check(normal > hard, "normalny poziom potrzebuje więcej strzałów niż trudny")
+
+
+func test_density_map_prefers_cells_next_to_hit() -> void:
+	var board := BoardModel.new()
+	board.place_ship(Vector2i(4, 4), 3, true)
+	board.shoot(Vector2i(5, 4))
+	var ai := AiOpponent.new(1, AiOpponent.Difficulty.HARD)
+	var target := ai.choose_target(board)
+	check(target in [Vector2i(4, 4), Vector2i(6, 4), Vector2i(5, 3), Vector2i(5, 5)], "trudne AI dobija obok trafienia, wybrało %s" % target)

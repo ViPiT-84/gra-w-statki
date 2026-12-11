@@ -9,6 +9,7 @@ signal event_presented(event: ShotEvent)
 signal queue_finished
 
 var rig: CameraRig
+var sound: Sound
 var player_grid: BoardGrid3D
 var enemy_grid: BoardGrid3D
 var speed := 1.0
@@ -69,6 +70,7 @@ func _present(event: ShotEvent) -> void:
 	_tween = create_tween()
 	_tween.set_speed_scale(speed)
 	_tween.tween_callback(func():
+		_sfx("launch", -4.0)
 		rig.enter_attack(target, side)
 		get_tree().root.add_child(projectile)
 		projectile.global_position = launch)
@@ -108,6 +110,7 @@ func _add_sinking(event: ShotEvent, grid: BoardGrid3D) -> void:
 	var ship := event.ship
 	# Statek wroga pojawia się dopiero po wybuchu, żeby nie zdradzić jego pozycji wcześniej.
 	_tween.tween_callback(func():
+		_sfx("creak", -2.0)
 		var node := grid.reveal_ship(ship, Palette.SUNK)
 		grid.add_child(AttackEffects.bubbles(node.position, ship.length)))
 	_tween.tween_method(func(t: float):
@@ -126,18 +129,34 @@ func _add_sinking(event: ShotEvent, grid: BoardGrid3D) -> void:
 			grid.show_marker(cell, BoardModel.CellState.SUNK))
 
 
+func _sfx(name: String, volume_db := 0.0) -> void:
+	if sound and not _skip_all:
+		sound.play(name, volume_db)
+
+
 func _apply_result(event: ShotEvent, grid: BoardGrid3D, target: Vector3, with_effects: bool) -> void:
+	var quiet := 0.0 if with_effects else -8.0
+	match event.result:
+		BoardModel.ShotResult.MISS:
+			_sfx("splash", quiet)
+		BoardModel.ShotResult.HIT:
+			_sfx("explosion", quiet)
+		BoardModel.ShotResult.SUNK:
+			_sfx("explosion_big", quiet)
 	match event.result:
 		BoardModel.ShotResult.MISS:
 			grid.show_marker(event.cell, BoardModel.CellState.MISS)
+			grid.add_ripple(event.cell, 1.0)
 			if with_effects:
 				grid.add_child(AttackEffects.splash(grid.to_local(target)))
 		BoardModel.ShotResult.HIT:
 			grid.show_marker(event.cell, BoardModel.CellState.HIT)
+			grid.add_ripple(event.cell, 0.7)
 			grid.add_fire(event.cell)
 			if with_effects:
 				grid.add_child(AttackEffects.explosion(grid.to_local(target) + Vector3(0, 0.25, 0)))
 		BoardModel.ShotResult.SUNK:
+			grid.add_ripple(event.cell, 1.4)
 			for cell in event.ship.cells():
 				grid.clear_fire(cell)
 				if not with_effects:

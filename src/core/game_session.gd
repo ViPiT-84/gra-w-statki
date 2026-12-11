@@ -13,14 +13,14 @@ var player_hits := 0
 var _over := false
 
 
-func _init(p_seed: int = -1) -> void:
+func _init(p_seed: int = -1, difficulty: AiOpponent.Difficulty = AiOpponent.Difficulty.NORMAL) -> void:
 	if p_seed < 0:
 		var seeder := RandomNumberGenerator.new()
 		seeder.randomize()
 		p_seed = seeder.randi() & 0x7fffffff
 	seed_value = p_seed
 	rng.seed = p_seed
-	ai = AiOpponent.new(p_seed)
+	ai = AiOpponent.new(p_seed, difficulty)
 	FleetPlacer.place_random(enemy_board, FleetRules.CLASSIC_FLEET, rng)
 
 
