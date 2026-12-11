@@ -1,0 +1,153 @@
+class_name PlayerProfile
+extends RefCounted
+## Postęp gracza: waluty, ulepszenia, statystyki i osiągnięcia (decyzja 010).
+## Czysta logika bez plików. Zapis i odczyt: ProfileStore.
+
+const VERSION := 1
+const MAX_COINS := 999999
+const MAX_MEDALS := 999
+const MAX_STAT := 1000000
+
+var coins := 0
+var medals := 0
+var stats: Dictionary = {}  # String -> int
+var achievements: Dictionary = {}  # id (String) -> true
+var armor: Dictionary = {}  # długość okrętu (int) -> poziom pancerza (int)
+var weapon_level: Dictionary = {}  # id broni (String) -> poziom (0 = zablokowana, >=1 = liczba ładunków)
+var day := ""  # data ostatniej nagrodzonej partii (RRRR-MM-DD)
+var games_today := 0
+var last_win_day := ""  # dzień ostatniej premii „pierwsza wygrana dnia” (RRRR-MM-DD)
+## Nowo zdobyte osiągnięcia po ostatnim zakupie (nie jest zapisywane).
+var last_unlocked: Array[String] = []
+
+
+func stat(key: String) -> int:
+	return int(stats.get(key, 0))
+
+
+func add_stat(key: String, amount: int = 1) -> void:
+	stats[key] = clampi(stat(key) + amount, 0, MAX_STAT)
+
+
+func armor_level(length: int) -> int:
+	return int(armor.get(length, 0))
+
+
+func weapon_charges(weapon: String) -> int:
+	return int(weapon_level.get(weapon, 0))
+
+
+func is_unlocked(weapon: String) -> bool:
+	return weapon_charges(weapon) > 0
+
+
+func add_coins(amount: int) -> void:
+	coins = clampi(coins + amount, 0, MAX_COINS)
+
+
+func add_medals(amount: int) -> void:
+	medals = clampi(medals + amount, 0, MAX_MEDALS)
+
+
+## Zakupy zwracają true tylko wtedy, gdy się udały. Przy braku środków nic się nie zmienia.
+func buy_armor(length: int) -> bool:
+	var cost := Upgrades.armor_cost(length, armor_level(length) + 1)
+	if cost < 0 or coins < cost:
+		return false
+	coins -= cost
+	armor[length] = armor_level(length) + 1
+	_after_purchase()
+	return true
+
+
+func buy_weapon_unlock(weapon: String) -> bool:
+	var cost := Upgrades.unlock_coins(weapon)
+	var medal_cost := Upgrades.unlock_medals(weapon)
+	if cost < 0 or is_unlocked(weapon) or coins < cost or medals < medal_cost:
+		return false
+	coins -= cost
+	medals -= medal_cost
+	weapon_level[weapon] = 1
+	_after_purchase()
+	return true
+
+
+func buy_weapon_charge(weapon: String) -> bool:
+	if not is_unlocked(weapon):
+		return false
+	var cost := Upgrades.charge_cost(weapon, weapon_charges(weapon) + 1)
+	if cost < 0 or coins < cost:
+		return false
+	coins -= cost
+	weapon_level[weapon] = weapon_charges(weapon) + 1
+	_after_purchase()
+	return true
+
+
+func _after_purchase() -> void:
+	add_stat("upgrades_bought")
+	last_unlocked = Progression.award(self)
+
+
+func make_loadout() -> Loadout:
+	var loadout := Loadout.new()
+	for length in Upgrades.ARMOR_MAX:
+		loadout.armor[length] = armor_level(length)
+	for weapon in Weapons.SPECIAL:
+		var charges := weapon_charges(weapon)
+		if charges > 0:
+			loadout.charges[weapon] = charges
+	return loadout
+
+
+func to_dict() -> Dictionary:
+	var armor_out := {}
+	for length in armor:
+		armor_out[str(length)] = int(armor[length])
+	return {
+		"version": VERSION,
+		"coins": coins,
+		"medals": medals,
+		"stats": stats.duplicate(),
+		"achievements": achievements.keys(),
+		"armor": armor_out,
+		"weapons": weapon_level.duplicate(),
+		"day": day,
+		"games_today": games_today,
+		"last_win_day": last_win_day,
+	}
+
+
+## Wczytuje profil z danych JSON. Dane uszkodzone lub dziwne dają profil domyślny (albo jego część),
+## a wartości są przycinane do dozwolonych zakresów (zapis to zwykły plik tekstowy).
+static func from_dict(data: Variant) -> PlayerProfile:
+	var profile := PlayerProfile.new()
+	if typeof(data) != TYPE_DICTIONARY:
+		return profile
+	var d: Dictionary = data
+	profile.coins = clampi(int(d.get("coins", 0)), 0, MAX_COINS)
+	profile.medals = clampi(int(d.get("medals", 0)), 0, MAX_MEDALS)
+	var raw_stats: Variant = d.get("stats", {})
+	if typeof(raw_stats) == TYPE_DICTIONARY:
+		for key in raw_stats:
+			profile.stats[str(key)] = clampi(int(raw_stats[key]), 0, MAX_STAT)
+	var raw_ach: Variant = d.get("achievements", [])
+	if typeof(raw_ach) == TYPE_ARRAY:
+		for id in raw_ach:
+			if not Achievements.find(str(id)).is_empty():
+				profile.achievements[str(id)] = true
+	var raw_armor: Variant = d.get("armor", {})
+	if typeof(raw_armor) == TYPE_DICTIONARY:
+		for key in raw_armor:
+			var length := int(str(key))
+			profile.armor[length] = clampi(int(raw_armor[key]), 0, Upgrades.armor_max(length))
+	var raw_weapons: Variant = d.get("weapons", {})
+	if typeof(raw_weapons) == TYPE_DICTIONARY:
+		for key in raw_weapons:
+			var weapon := str(key)
+			if weapon in Weapons.SPECIAL:
+				profile.weapon_level[weapon] = clampi(int(raw_weapons[key]), 0, Upgrades.charge_max(weapon))
+	profile.day = str(d.get("day", ""))
+	profile.games_today = clampi(int(d.get("games_today", 0)), 0, MAX_STAT)
+	profile.last_win_day = str(d.get("last_win_day", ""))
+	return profile

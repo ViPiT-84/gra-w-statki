@@ -36,6 +36,12 @@ var _verdict := {}  # gra sieciowa: wynik FleetProof po partii
 var _excluded := {}  # pola wokół zatopionych okrętów wroga (decyzja 004)
 var auto_exclude := true  # ustawienie: automatyczne wykluczanie pól
 var settings: GameSettings
+var profile: PlayerProfile
+var rejs := false  # tryb Rejs: gra z komputerem z ulepszeniami (decyzja 010)
+var _weapon: String = Weapons.BASIC
+var _torpedo_horizontal := true
+var _rewarded := false
+var _reward: Reward
 
 
 func _ready() -> void:
@@ -132,8 +138,14 @@ func _ready() -> void:
 		settings.save())
 	hud.ui_clicked.connect(func(): sound.play("click", -6.0))
 	hud.difficulty_selected.connect(func(d: AiOpponent.Difficulty): _difficulty = d)
+	hud.rejs_selected.connect(func(on: bool): rejs = on)
+	hud.shipyard_requested.connect(func(): hud.shipyard.open(profile))
+	hud.shipyard.changed.connect(_on_profile_changed)
+	hud.weapon_selected.connect(_select_weapon)
 
 	settings = GameSettings.load_or_default()
+	profile = ProfileStore.load_profile()
+	hud.refresh_wallet(profile)
 	sound.volume = settings.volume
 	sound.enabled = settings.sound_on
 	auto_exclude = settings.auto_exclude
@@ -248,7 +260,12 @@ func _build_world() -> void:
 
 func _prepare_session() -> void:
 	session = GameSession.new(-1, _difficulty, online)
+	if rejs and not online:
+		session.start_rejs(profile.make_loadout())
 	net.session = session
+	_weapon = Weapons.BASIC
+	_rewarded = false
+	_reward = null
 	_turn = 0
 	_last_shooter = -1
 	_own_hits = {}
@@ -292,7 +309,7 @@ func _new_game() -> void:
 	net.leave()
 	online = false
 	hud.hide_end()
-	hud.set_mode("Kampania · poziom %s" % DIFFICULTY_NAMES[_difficulty])
+	hud.set_mode("%s · poziom %s" % ["Rejs" if rejs else "Szybka gra", DIFFICULTY_NAMES[_difficulty]])
 	_prepare_session()
 	_enter(State.PLACEMENT)
 
@@ -397,6 +414,7 @@ func _enter(new_state: State) -> void:
 	player_grid.hide_ghost()
 	player_grid.set_hover(Vector2i(-1, -1))
 	enemy_grid.set_hover(Vector2i(-1, -1))
+	enemy_grid.clear_preview()
 	match state:
 		State.MENU:
 			hud.set_turn("Oczekiwanie na rozkazy", false)
@@ -418,7 +436,7 @@ func _enter(new_state: State) -> void:
 				_count_turn(ShotEvent.Shooter.PLAYER)
 			hud.set_turn("Twoja salwa", true)
 			sound.play("ping", -8.0, 0.0)
-			hud.set_hint("Wybierz cel na wodach wroga · 1/2 zmienia widok · Spacja pomija animację")
+			hud.set_hint("Q działo · E salwa · F torpeda (R obraca) · wybierz cel na wodach wroga · Spacja pomija animację" if session.mode == GameSession.Mode.REJS else "Wybierz cel na wodach wroga · 1/2 zmienia widok · Spacja pomija animację")
 			_refresh_cursor()
 		State.ENEMY_TURN:
 			hud.set_turn("Ruch przeciwnika", false)
@@ -432,10 +450,11 @@ func _enter(new_state: State) -> void:
 			if not online:
 				enemy_grid.reveal_all(Palette.HOLO)
 			hud.set_action("KONIEC BITWY", false)
-			var acc := 0.0 if session.player_shots == 0 else 100.0 * session.player_hits / session.player_shots
 			var opponent := "Przeciwnik: gracz sieciowy" if online else "Poziom: %s" % DIFFICULTY_NAMES[session.ai.difficulty]
+			_grant_rewards()
+			hud.set_end_reward(_reward_text())
 			hud.set_end_note("Sprawdzam flotę przeciwnika…" if online and _verdict.is_empty() else "", Palette.TEXT_MUTED)
-			hud.show_end(session.player_won(), "Tury  %d\nStrzały  %d\nTrafienia  %d\nCelność  %d%%\n%s" % [_turn, session.player_shots, session.player_hits, roundi(acc), opponent])
+			hud.show_end(session.player_won(), "Tury  %d\n%s\nCelność  %d%%\n%s" % [_turn, _shots_text(), session.accuracy_percent(), opponent])
 			_show_verdict()
 			if online and _verdict.is_empty():
 				# Przeciwnik, który nie ujawni floty w 10 s, nie dostaje potwierdzenia wyniku.
@@ -443,6 +462,58 @@ func _enter(new_state: State) -> void:
 					if state == State.OVER and online and _verdict.is_empty():
 						_verdict = {"ok": false, "reason": "przeciwnik nie ujawnił swojej floty"}
 						_show_verdict())
+	hud.update_weapons(session, _weapon, state == State.PLAYER_TURN or state == State.ANIMATING or state == State.ENEMY_TURN)
+
+
+## Nagroda za zakończoną partię (decyzja 010): raz na partię, tylko po jej faktycznym końcu.
+func _grant_rewards() -> void:
+	if _rewarded or session == null:
+		return
+	_rewarded = true
+	_reward = Progression.finish_match(profile, session.make_summary(), Time.get_date_string_from_system())
+	ProfileStore.save_profile(profile)
+	hud.refresh_wallet(profile)
+
+
+## Strzały na ekranie końca. Gdy były salwy lub torpedy, pokazujemy też pola,
+## bo celność liczy się po polach.
+func _shots_text() -> String:
+	if session.cells_fired == session.player_shots:
+		return "Strzały  %d\nTrafienia  %d" % [session.player_shots, session.cells_hit]
+	return "Strzały  %d (pól: %d)\nTrafione pola  %d" % [session.player_shots, session.cells_fired, session.cells_hit]
+
+
+func _reward_text() -> String:
+	if _reward == null:
+		return ""
+	var text := "Nagroda  +%d monet" % _reward.coins
+	if _reward.factor < 1.0:
+		text += "  (limit dzienny: 25%)"
+	if _reward.first_win_bonus > 0:
+		text += "\nPierwsza wygrana dnia  +%d monet" % _reward.first_win_bonus
+	if _reward.achievement_coins > 0 or _reward.medals > 0:
+		text += "\nOsiągnięcia  +%d monet, +%d medali" % [_reward.achievement_coins, _reward.medals]
+	for id in _reward.achievements:
+		text += "\n+ " + str(Achievements.find(id).get("name", id))
+	text += "\nStan konta  %d monet, %d medali" % [profile.coins, profile.medals]
+	return text
+
+
+func _on_profile_changed() -> void:
+	ProfileStore.save_profile(profile)
+	hud.refresh_wallet(profile)
+
+
+func _select_weapon(weapon: String) -> void:
+	if state != State.PLAYER_TURN or online or session.mode != GameSession.Mode.REJS:
+		return
+	if weapon != Weapons.BASIC and session.weapon_charges(weapon) <= 0:
+		hud.flash_toast("Brak ładunków: %s" % Weapons.display_name(weapon), Palette.TEXT_MUTED)
+		sound.play("error", -4.0, 0.0)
+		return
+	_weapon = weapon
+	hud.update_weapons(session, _weapon, true)
+	_refresh_cursor()
 
 
 func _count_turn(shooter: int) -> void:
@@ -497,6 +568,7 @@ func _start_battle() -> void:
 		_enter(State.WAITING)
 		net.set_ready()
 	else:
+		session.apply_player_armor()
 		_enter(State.PLAYER_TURN)
 
 
@@ -515,6 +587,17 @@ func _place_at_cursor() -> void:
 
 func _fire_at_cursor() -> void:
 	if not session.enemy_board.in_bounds(_cursor):
+		return
+	if _weapon != Weapons.BASIC and not online:
+		var volley := session.player_fire(_weapon, _cursor, _torpedo_horizontal)
+		if volley.is_empty():
+			hud.flash_toast("Ta broń nie ma tu celu", Palette.TEXT_MUTED)
+			sound.play("error", -4.0, 0.0)
+			return
+		if session.weapon_charges(_weapon) <= 0:
+			_weapon = Weapons.BASIC
+		_enter(State.ANIMATING)
+		director.play(volley)
 		return
 	if _is_excluded(_cursor):
 		hud.flash_toast("Tu nie może stać okręt: pole obok zatopionego", Palette.TEXT_MUTED)
@@ -559,7 +642,8 @@ func _on_event_presented(event: ShotEvent) -> void:
 			if event.result == BoardModel.ShotResult.SUNK and event.ship:
 				_enemy_sunk.append(event.ship.length)
 				_exclude_around(event.ship)
-		else:
+		elif event.result != BoardModel.ShotResult.DAMAGED:
+			# Pole z pancerzem, które wytrzymało, nie jest jeszcze zniszczone.
 			var idx := session.player_board.ships.find(event.ship)
 			if idx >= 0:
 				_own_hits[idx] = _own_hits.get(idx, 0) + 1
@@ -569,6 +653,8 @@ func _on_event_presented(event: ShotEvent) -> void:
 			hud.flash_toast(("Pudło · %s" if mine else "Wróg spudłował · %s") % cell, Palette.MISS)
 		BoardModel.ShotResult.HIT:
 			hud.flash_toast(("Trafiony · %s" if mine else "Wróg trafił · %s") % cell, Palette.HIT)
+		BoardModel.ShotResult.DAMAGED:
+			hud.flash_toast(("Pancerz wytrzymał · %s" if mine else "Twój pancerz wytrzymał · %s") % cell, Palette.ARMOR)
 		BoardModel.ShotResult.SUNK:
 			var cls: String = ShipMeshFactory.CLASS_NAMES.get(event.ship.length if event.ship else 1, "Okręt")
 			var board: BoardModel = session.enemy_board if mine else session.player_board
@@ -641,14 +727,24 @@ func _refresh_cursor() -> void:
 		player_grid.show_ghost(_cursor, remaining[0], _horizontal, valid)
 		player_grid.set_hover(_cursor, Palette.VALID if valid else Palette.INVALID)
 	elif state == State.PLAYER_TURN:
-		var unknown := session.enemy_board.cell_state(_cursor) == BoardModel.CellState.UNKNOWN
-		var open := unknown and not _is_excluded(_cursor)
+		var open := false
+		var label := ""
+		var preview: Array[Vector2i] = []
+		if _weapon == Weapons.BASIC or online:
+			var unknown := session.enemy_board.can_target(_cursor)
+			open = unknown and not _is_excluded(_cursor)
+			label = "OGNIA  ·  %s" % BoardGrid3D.cell_name(_cursor)
+			if not unknown:
+				label = "POLE OSTRZELANE"
+			elif not open:
+				label = "POLE WYKLUCZONE"
+		else:
+			var targets := Weapons.targets(_weapon, _cursor, _torpedo_horizontal, session.enemy_board)
+			open = not targets.is_empty()
+			preview = Weapons.footprint(_weapon, _cursor, _torpedo_horizontal, session.enemy_board)
+			label = "%s  ·  %s" % [Weapons.display_name(_weapon).to_upper(), BoardGrid3D.cell_name(_cursor)] if open else "BRAK CELU"
 		grid.set_hover(_cursor, Palette.ACCENT if open else Palette.TEXT_MUTED)
-		var label := "OGNIA  ·  %s" % BoardGrid3D.cell_name(_cursor)
-		if not unknown:
-			label = "POLE OSTRZELANE"
-		elif not open:
-			label = "POLE WYKLUCZONE"
+		grid.show_preview(preview)
 		hud.set_action(label, open)
 	hud.set_cursor(BoardGrid3D.cell_name(_cursor))
 
@@ -678,6 +774,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				if state == State.PLACEMENT:
 					_horizontal = not _horizontal
 					_refresh_cursor()
+				elif state == State.PLAYER_TURN and _weapon == Weapons.TORPEDO:
+					_torpedo_horizontal = not _torpedo_horizontal
+					_refresh_cursor()
+			KEY_Q:
+				_select_weapon(Weapons.BASIC)
+			KEY_E:
+				_select_weapon(Weapons.SALVO)
+			KEY_F:
+				_select_weapon(Weapons.TORPEDO)
 			KEY_TAB:
 				if state != State.MENU:
 					hud.toggle_focus()

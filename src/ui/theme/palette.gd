@@ -22,5 +22,7 @@ const ENEMY := Color("#9aa7b1")
 const MISS := Color("#56b4e9")
 const HIT := Color("#f0e442")
 const SUNK := Color("#d55e00")
+## Pancerz wytrzymał (Rejs): fioletoróżowy z Okabe-Ito, inny niż trafienie.
+const ARMOR := Color("#cc79a7")
 const INVALID := Color("#ff4d4d")
 const VALID := Color("#7ee0a1")

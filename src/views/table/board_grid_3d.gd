@@ -16,6 +16,8 @@ var size := FleetRules.BOARD_SIZE
 var _ships_root: Node3D
 var _markers_root: Node3D
 var _ghost: Node3D
+var _preview_root: Node3D
+var _preview_mat: StandardMaterial3D
 var _ship_nodes: Dictionary = {}  # Ship -> Node3D
 var _markers: Dictionary = {}  # Vector2i -> Node3D
 var _fires: Dictionary = {}  # Vector2i -> Node3D
@@ -32,6 +34,7 @@ func setup(p_board: BoardModel, p_reveal: bool, title: String) -> void:
 	_markers.clear()
 	_fires.clear()
 	_ghost = null
+	_preview_root = null
 
 	_mask = Image.create(size, size, false, Image.FORMAT_RGB8)
 	_mask_tex = ImageTexture.create_from_image(_mask)
@@ -158,6 +161,34 @@ func show_ghost(origin: Vector2i, length: int, horizontal: bool, valid: bool) ->
 	add_child(_ghost)
 
 
+## Podgląd pól rażenia broni specjalnej pod kursorem (półprzezroczyste kafelki). Pusta lista czyści.
+func show_preview(cells: Array[Vector2i]) -> void:
+	clear_preview()
+	if cells.is_empty():
+		return
+	if _preview_mat == null:
+		_preview_mat = _new_glow_mat(Palette.ACCENT, 1.4)
+		_preview_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_preview_mat.albedo_color.a = 0.35
+	_preview_root = Node3D.new()
+	for c in cells:
+		var tile := MeshInstance3D.new()
+		var quad := PlaneMesh.new()
+		quad.size = Vector2(0.9, 0.9)
+		tile.mesh = quad
+		tile.material_override = _preview_mat
+		tile.position = cell_local(c) + Vector3(0, 0.09, 0)
+		tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_preview_root.add_child(tile)
+	add_child(_preview_root)
+
+
+func clear_preview() -> void:
+	if _preview_root:
+		_preview_root.queue_free()
+		_preview_root = null
+
+
 func hide_ghost() -> void:
 	if _ghost:
 		_ghost.queue_free()
@@ -181,6 +212,9 @@ func show_marker(cell: Vector2i, state: BoardModel.CellState) -> Node3D:
 			marker.add_child(ring)
 		BoardModel.CellState.HIT:
 			_add_cross(marker, Palette.HIT, 0.45)
+		BoardModel.CellState.DAMAGED:
+			# Pancerz wytrzymał: rama płyty z pęknięciem, własny kolor i kształt (inne niż trafienie).
+			_add_plate(marker, Palette.ARMOR, 0.45)
 		BoardModel.CellState.SUNK:
 			var tile := MeshInstance3D.new()
 			var quad := PlaneMesh.new()
@@ -203,6 +237,8 @@ func show_marker(cell: Vector2i, state: BoardModel.CellState) -> Node3D:
 			_set_mask(cell, 2, 1.0)
 		BoardModel.CellState.HIT, BoardModel.CellState.SUNK:
 			_set_mask(cell, 1, 1.0)
+		BoardModel.CellState.DAMAGED:
+			_set_mask(cell, 1, 0.5)
 	return marker
 
 
@@ -323,6 +359,31 @@ static func _ring_mesh() -> TorusMesh:
 		_ring_cache.rings = 24
 		_ring_cache.ring_segments = 8
 	return _ring_cache
+
+
+## Znacznik „pancerz wytrzymał”: kwadratowa rama płyty i ukośne pęknięcie przez środek.
+## Rama jest widoczna z daleka (mapa i izometria), pęknięcie mówi, że płyta jest uszkodzona.
+func _add_plate(parent: Node3D, color: Color, height: float) -> void:
+	var mat := _glow_mat(color, 2.5)
+	var edge := 0.72
+	var thick := 0.1
+	for i in 4:
+		var bar := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(edge, 0.06, thick)
+		bar.mesh = box
+		bar.material_override = mat
+		bar.rotation_degrees.y = 90.0 * i
+		bar.position = Vector3(0, height, 0) + Vector3(0, 0, (edge - thick) / 2.0).rotated(Vector3.UP, deg_to_rad(90.0 * i))
+		parent.add_child(bar)
+	var crack := MeshInstance3D.new()
+	var crack_box := BoxMesh.new()
+	crack_box.size = Vector3(edge * 1.2, 0.06, 0.1)
+	crack.mesh = crack_box
+	crack.material_override = mat
+	crack.rotation_degrees.y = 45.0
+	crack.position.y = height
+	parent.add_child(crack)
 
 
 func _add_cross(parent: Node3D, color: Color, height: float) -> void:

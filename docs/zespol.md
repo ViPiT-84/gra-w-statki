@@ -15,4 +15,5 @@
 3. M2: dźwięk proceduralny, woda proceduralna, poziomy trudności AI. **Gotowe** (decyzja 002).
 4. M3, uwagi kierownika: realistyczne okręty i morze, gra sieciowa, nowy układ interfejsu i fonty. **Gotowe** (decyzja 003).
 5. M4, pierwsze wydanie v0.1.0: weryfikacja uczciwości w sieci, wykluczanie pól (decyzja 004), ustawienia, eksport i automatyczne wydania. **Gotowe.**
-6. M5, kolejka: zapis i kinowa powtórka, ręczne notatki na planszy (wariant C z decyzji 004), testy scen (GdUnit4), podpisywanie paczek.
+6. M5, rozwój floty i osiągnięcia (decyzja 010): pancerz, bronie specjalne, monety i medale, Stocznia. **Gotowe, wydanie 0.8.0** (decyzja 011: poprawki z przeglądu, symulacja balansu, salwy wroga, pierwsza wygrana dnia).
+7. Kolejka po M5: XP i rangi, misje dzienne, nalot i rozpoznanie, kontrakty, dowódcy, skórki; zapis i kinowa powtórka, ręczne notatki na planszy (wariant C z decyzji 004), testy scen (GdUnit4), podpisywanie paczek.

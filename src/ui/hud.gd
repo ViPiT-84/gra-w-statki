@@ -26,6 +26,9 @@ signal panels_changed
 signal auto_exclude_toggled(on: bool)
 signal time_of_day_selected(mode: int)
 signal quality_selected(level: int)
+signal rejs_selected(on: bool)
+signal shipyard_requested
+signal weapon_selected(weapon: String)
 
 const FEED_SHADER := preload("res://assets/shaders/feed_overlay.gdshader")
 const SIDE_WIDTH := 280
@@ -72,6 +75,14 @@ var end_title: Label
 var end_stats: Label
 var end_again: Button
 var end_note: Label
+var end_reward: Label
+var weapon_bar: WeaponBar
+var shipyard: Shipyard
+var wallet_label: Label
+var mode_note: Label
+var classic_button: Button
+var rejs_button: Button
+var _weapons_on := false
 var volume_slider: HSlider
 var fullscreen_check: CheckButton
 var exclude_check: CheckButton
@@ -141,6 +152,8 @@ func _ready() -> void:
 	_build_banner()
 	_build_menu()
 	_build_end()
+	shipyard = Shipyard.new()
+	root.add_child(shipyard)
 	_wire_click_sounds(root)
 
 
@@ -399,6 +412,15 @@ func _build_action() -> void:
 	action_button.pressed.connect(func(): action_pressed.emit())
 	box.add_child(action_button)
 
+	weapon_bar = WeaponBar.new()
+	weapon_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	weapon_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	weapon_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	weapon_bar.offset_bottom = -64
+	weapon_bar.visible = false
+	weapon_bar.weapon_selected.connect(func(w: String): weapon_selected.emit(w))
+	root.add_child(weapon_bar)
+
 	hint_label = Label.new()
 	hint_label.theme_type_variation = "Caption"
 	hint_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -642,6 +664,36 @@ func _build_main_page(page: VBoxContainer) -> void:
 		b.pressed.connect(func(): difficulty_selected.emit(d))
 		diff_row.add_child(b)
 	page.add_child(diff_row)
+	var mode_row := HBoxContainer.new()
+	mode_row.add_theme_constant_override("separation", 4)
+	var mode_group := ButtonGroup.new()
+	classic_button = _toggle("KLASYCZNA", mode_group)
+	classic_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	classic_button.button_pressed = true
+	classic_button.pressed.connect(func():
+		_describe_mode(false)
+		rejs_selected.emit(false))
+	mode_row.add_child(classic_button)
+	rejs_button = _toggle("REJS (ULEPSZENIA)", mode_group)
+	rejs_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rejs_button.pressed.connect(func():
+		_describe_mode(true)
+		rejs_selected.emit(true))
+	mode_row.add_child(rejs_button)
+	page.add_child(mode_row)
+	mode_note = _muted("")
+	page.add_child(mode_note)
+	_describe_mode(false)
+	var yard_row := HBoxContainer.new()
+	yard_row.add_theme_constant_override("separation", 8)
+	var yard := _plain("STOCZNIA")
+	yard.pressed.connect(func(): shipyard_requested.emit())
+	yard_row.add_child(yard)
+	wallet_label = _muted("")
+	wallet_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wallet_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	yard_row.add_child(wallet_label)
+	page.add_child(yard_row)
 	new_game_button = Button.new()
 	new_game_button.text = "NOWA BITWA"
 	new_game_button.theme_type_variation = "ActionButton"
@@ -885,6 +937,14 @@ func _build_end() -> void:
 	end_stats.theme_type_variation = "Mono"
 	end_stats.add_theme_color_override("font_color", Palette.TEXT_MUTED)
 	box.add_child(end_stats)
+	end_reward = Label.new()
+	end_reward.theme_type_variation = "Mono"
+	end_reward.add_theme_font_size_override("font_size", 14)
+	end_reward.add_theme_color_override("font_color", Palette.VALID)
+	end_reward.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	end_reward.custom_minimum_size.x = 440
+	end_reward.visible = false
+	box.add_child(end_reward)
 	end_note = Label.new()
 	end_note.theme_type_variation = "Caption"
 	end_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -974,6 +1034,7 @@ func _refresh_layout() -> void:
 	side_left.visible = battle and (fleets or placing)
 	side_right.visible = battle and show_log and not _focus
 	hint_label.visible = battle and show_hints
+	weapon_bar.visible = battle and _weapons_on
 
 
 func toggle_focus() -> void:
@@ -1030,8 +1091,8 @@ func clear_log() -> void:
 
 
 func add_log(turn: int, mine: bool, cell: String, result: BoardModel.ShotResult) -> void:
-	var texts := {BoardModel.ShotResult.MISS: "PUDŁO", BoardModel.ShotResult.HIT: "TRAFIONY", BoardModel.ShotResult.SUNK: "ZATOPIONY"}
-	var colors := {BoardModel.ShotResult.MISS: Palette.MISS, BoardModel.ShotResult.HIT: Palette.HIT, BoardModel.ShotResult.SUNK: Palette.SUNK}
+	var texts := {BoardModel.ShotResult.MISS: "PUDŁO", BoardModel.ShotResult.HIT: "TRAFIONY", BoardModel.ShotResult.SUNK: "ZATOPIONY", BoardModel.ShotResult.DAMAGED: "PANCERZ"}
+	var colors := {BoardModel.ShotResult.MISS: Palette.MISS, BoardModel.ShotResult.HIT: Palette.HIT, BoardModel.ShotResult.SUNK: Palette.SUNK, BoardModel.ShotResult.DAMAGED: Palette.ARMOR}
 	var row := _log_row("%02d" % turn, "MY" if mine else "WRÓG", cell, texts[result], colors[result])
 	log_list.add_child(row)
 	log_list.move_child(row, 0)
@@ -1046,6 +1107,34 @@ func show_end(won: bool, stats: String) -> void:
 	end_title.text = "ZWYCIĘSTWO" if won else "PORAŻKA"
 	end_title.add_theme_color_override("font_color", Palette.TEXT if won else Palette.SUNK)
 	end_stats.text = stats
+
+
+func set_end_reward(text: String) -> void:
+	end_reward.text = text
+	end_reward.visible = text != ""
+
+
+## Pasek broni pokazujemy tylko w bitwie Rejsu (gdy gracz może strzelać).
+func update_weapons(session: GameSession, selected: String, active: bool) -> void:
+	_weapons_on = active and session != null and session.mode == GameSession.Mode.REJS
+	if _weapons_on:
+		weapon_bar.refresh(session, selected)
+	_refresh_layout()
+
+
+func refresh_wallet(profile: PlayerProfile) -> void:
+	wallet_label.text = "Monety %d  ·  Medale %d" % [profile.coins, profile.medals]
+
+
+## Ustawia przełącznik trybu bez wysyłania sygnału (np. po wczytaniu ustawień).
+func set_rejs_mode(on: bool) -> void:
+	classic_button.set_pressed_no_signal(not on)
+	rejs_button.set_pressed_no_signal(on)
+	_describe_mode(on)
+
+
+func _describe_mode(rejs: bool) -> void:
+	mode_note.text = "Rejs: pancerz i bronie specjalne z Twojej Stoczni. Wróg ma pancerz, a na wyższych poziomach także salwy. Zakupy w Stoczni." if rejs else "Klasyczne zasady, bez ulepszeń. Monety dostajesz za każdą partię."
 
 
 func set_end_note(text: String, color: Color) -> void:

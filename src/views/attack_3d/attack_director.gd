@@ -25,6 +25,7 @@ var _queue: Array[ShotEvent] = []
 var _tween: Tween
 var _skip_all := false
 var _cancelled := false
+var _last_volley := 0
 
 
 func play(events: Array[ShotEvent]) -> void:
@@ -41,6 +42,7 @@ func play(events: Array[ShotEvent]) -> void:
 			break
 		event_presented.emit(event)
 	playing = false
+	_last_volley = 0
 	if _cancelled:
 		_cancelled = false
 		return
@@ -86,6 +88,11 @@ func _wants_cinematic(event: ShotEvent) -> bool:
 	return true
 
 
+## Kolejne pole tej samej salwy co poprzednio pokazane zdarzenie.
+func _is_chained(event: ShotEvent) -> bool:
+	return event.volley_id != 0 and event.volley_id == _last_volley
+
+
 ## Sekwencja strzału w czterech czytelnych krokach (decyzja 005):
 ## 1. namierzanie: pole celu podświetla się na mapie,
 ## 2. najazd: kamera płynnie zjeżdża z widoku mapy nad cel,
@@ -93,6 +100,9 @@ func _wants_cinematic(event: ShotEvent) -> bool:
 ## 4. efekt i powrót tą samą drogą do mapy.
 func _present(event: ShotEvent) -> void:
 	sequence_started.emit(event)
+	var chained := _is_chained(event)
+	if event.volley_id != 0:
+		_last_volley = event.volley_id
 	var grid := _grid_for(event)
 	var target := grid.cell_center(event.cell)
 	var lock := grid.make_target_lock(event.cell)
@@ -104,16 +114,17 @@ func _present(event: ShotEvent) -> void:
 		if l:
 			l.queue_free()
 
-	if not _wants_cinematic(event):
+	# Salwa wielopolowa: kamera zjeżdża tylko przy pierwszym polu, reszta leci szybko (decyzja 010).
+	if chained or not _wants_cinematic(event):
 		_tween = create_tween()
 		_tween.set_speed_scale(speed)
-		if not _skip_all:
+		if not _skip_all and not chained:
 			_tween.tween_property(lock, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			_tween.tween_interval(0.12)
 		_tween.tween_callback(func():
 			free_lock.call()
 			_apply_result(event, grid, target, not _skip_all))
-		_tween.tween_interval(0.0 if _skip_all else 0.45)
+		_tween.tween_interval(0.0 if _skip_all else (0.18 if chained else 0.45))
 		await _tween.finished
 		free_lock.call()
 		return
@@ -156,6 +167,8 @@ func _present(event: ShotEvent) -> void:
 			_tween.tween_interval(0.9)
 		BoardModel.ShotResult.HIT:
 			_tween.tween_interval(1.1)
+		BoardModel.ShotResult.DAMAGED:
+			_tween.tween_interval(0.9)
 		BoardModel.ShotResult.SUNK:
 			_tween.tween_interval(0.4)
 			_add_sinking(event, grid)
@@ -216,6 +229,8 @@ func _apply_result(event: ShotEvent, grid: BoardGrid3D, target: Vector3, with_ef
 			_sfx("splash", quiet)
 		BoardModel.ShotResult.HIT:
 			_sfx("explosion", quiet)
+		BoardModel.ShotResult.DAMAGED:
+			_sfx("explosion", quiet - 6.0)
 		BoardModel.ShotResult.SUNK:
 			_sfx("explosion_big", quiet)
 	match event.result:
@@ -228,6 +243,12 @@ func _apply_result(event: ShotEvent, grid: BoardGrid3D, target: Vector3, with_ef
 			grid.show_marker(event.cell, BoardModel.CellState.HIT)
 			grid.add_ripple(event.cell, 0.7)
 			grid.add_fire(event.cell)
+			grid.add_damage(event.cell)
+			if with_effects:
+				grid.add_child(AttackEffects.explosion(grid.to_local(target) + Vector3(0, 0.25, 0)))
+		BoardModel.ShotResult.DAMAGED:
+			grid.show_marker(event.cell, BoardModel.CellState.DAMAGED)
+			grid.add_ripple(event.cell, 0.5)
 			grid.add_damage(event.cell)
 			if with_effects:
 				grid.add_child(AttackEffects.explosion(grid.to_local(target) + Vector3(0, 0.25, 0)))
