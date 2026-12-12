@@ -53,6 +53,7 @@ var _recorded := false
 var _is_replay := false  # bieżąca „partia” to powtórka z dziennika
 var _replay_record: Dictionary = {}
 var history: Array = []
+var notes := BoardNotes.new()  # ręczne notatki na wodach wroga (wydanie 1.8)
 var _contract: Dictionary = {}  # bieżący kontrakt kampanii (wydanie 1.4), pusty poza kampanią
 
 
@@ -325,6 +326,7 @@ func _prepare_session() -> void:
 	_weapon = Weapons.BASIC
 	_fleets = {}
 	_shot_log = []
+	notes.clear()
 	_recorded = false
 	_rewarded = false
 	_reward = null
@@ -535,7 +537,7 @@ func _enter(new_state: State) -> void:
 				_count_turn(ShotEvent.Shooter.PLAYER)
 			hud.set_turn("Twoja salwa", true)
 			sound.play("ping", -8.0, 0.0)
-			hud.set_hint("Q działo · E salwa · F torpeda (R obraca) · G nalot · V sonar · wybierz cel na wodach wroga · Spacja pomija animację" if session.mode == GameSession.Mode.REJS else "Wybierz cel na wodach wroga · 1/2 zmienia widok · Spacja pomija animację")
+			hud.set_hint("Q działo · E salwa · F torpeda (R obraca) · G nalot · V sonar · N notatka · wybierz cel na wodach wroga · Spacja pomija animację" if session.mode == GameSession.Mode.REJS else "Wybierz cel na wodach wroga · N notatka · 1/2 zmienia widok · Spacja pomija animację")
 			_refresh_cursor()
 		State.ENEMY_TURN:
 			hud.set_turn("Ruch przeciwnika", false)
@@ -837,6 +839,25 @@ func _play(events: Array[ShotEvent]) -> void:
 	director.play(events)
 
 
+## Notatka na polu wroga (wydanie 1.8): N albo środkowy przycisk zmienia woda / podejrzenie / brak.
+func _cycle_note(cell: Vector2i) -> void:
+	if not session.enemy_board.in_bounds(cell) or not session.enemy_board.can_target(cell):
+		hud.flash_toast("Notatki stawiasz na nieznanych polach", Palette.TEXT_MUTED)
+		return
+	var kind := notes.cycle(cell)
+	enemy_grid.show_note(cell, kind)
+	sound.play("click", -8.0)
+	var tag := _describe_cell(cell)
+	hud.flash_toast(tag[0], tag[1])
+
+
+func _set_note(cell: Vector2i, kind: BoardNotes.Kind) -> void:
+	if not session.enemy_board.in_bounds(cell) or not session.enemy_board.can_target(cell):
+		return
+	notes.set_note(cell, kind)
+	enemy_grid.show_note(cell, kind)
+
+
 ## Sonar (wydanie 1.3): liczba pól okrętów w obszarze 3×3, bez strzału i bez końca tury.
 ## Pusty obszar wyklucza nieznane pola (jak pola wokół zatopionego okrętu).
 func _scan_at_cursor() -> void:
@@ -878,6 +899,9 @@ func _on_camera_entered(event: ShotEvent) -> void:
 
 func _on_event_presented(event: ShotEvent) -> void:
 	hud.show_feed(false)
+	if event.shooter == ShotEvent.Shooter.PLAYER and notes.get_note(event.cell) != BoardNotes.Kind.NONE:
+		notes.set_note(event.cell, BoardNotes.Kind.NONE)
+		enemy_grid.show_note(event.cell, 0)
 	_update_contract_label()
 	var mine := event.shooter == ShotEvent.Shooter.PLAYER
 	var cell := BoardGrid3D.cell_name(event.cell)
@@ -1034,6 +1058,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				_select_weapon(Weapons.SALVO)
 			KEY_F:
 				_select_weapon(Weapons.TORPEDO)
+			KEY_N:
+				if state == State.PLAYER_TURN:
+					_cycle_note(_cursor)
 			KEY_G:
 				_select_weapon(Weapons.AIRSTRIKE)
 			KEY_V:
@@ -1067,6 +1094,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_cursor = cell
 			_refresh_cursor()
 			_open_cell_menu(cell, event.position)
+		elif event.button_index == MOUSE_BUTTON_MIDDLE and state == State.PLAYER_TURN and cell.x >= 0:
+			_cycle_note(cell)
 		elif event.button_index == MOUSE_BUTTON_LEFT and cell.x >= 0:
 			_cursor = cell
 			_activate()
@@ -1110,6 +1139,11 @@ func _describe_cell(cell: Vector2i) -> Array:
 			return ["%s  ·  pancerz wytrzymał, strzel jeszcze raz  ·  PPM menu" % name, Palette.ARMOR]
 	if _is_excluded(cell):
 		return ["%s  ·  tu nie może stać okręt" % name, Palette.TEXT_MUTED]
+	match notes.get_note(cell):
+		BoardNotes.Kind.WATER:
+			return ["%s  ·  Twoja notatka: woda  ·  N zmienia" % name, Palette.MISS]
+		BoardNotes.Kind.SUSPECT:
+			return ["%s  ·  Twoja notatka: tu może być okręt  ·  N zmienia" % name, Palette.HIT]
 	return ["%s  ·  nieznane wody  ·  PPM menu" % name, Palette.ACCENT]
 
 
@@ -1130,6 +1164,12 @@ func _open_cell_menu(cell: Vector2i, at: Vector2) -> void:
 			if int(session.loadout.charges.get(w, 0)) > 0:
 				var left := session.weapon_charges(w)
 				items.append({"id": extra[0], "text": "%s  (ładunki: %d)" % [Weapons.display_name(w), left], "disabled": left <= 0 or Weapons.targets(w, cell, true, session.enemy_board).is_empty()})
+	if session.enemy_board.can_target(cell):
+		items.append({"separator": "Notatka (N)"})
+		items.append({"id": 20, "text": "Woda", "disabled": notes.get_note(cell) == BoardNotes.Kind.WATER})
+		items.append({"id": 21, "text": "Tu może być okręt", "disabled": notes.get_note(cell) == BoardNotes.Kind.SUSPECT})
+		if notes.get_note(cell) != BoardNotes.Kind.NONE:
+			items.append({"id": 22, "text": "Usuń notatkę"})
 	items.append({"separator": "Widok"})
 	items.append({"id": 10, "text": "Mapa 2D  [1]"})
 	items.append({"id": 11, "text": "Izometria  [2]"})
@@ -1144,6 +1184,9 @@ func _on_cell_menu(id: int) -> void:
 		_set_view(CameraRig.View.DIORAMA)
 		return
 	if state != State.PLAYER_TURN or _menu_cell.x < 0:
+		return
+	if id >= 20 and id <= 22:
+		_set_note(_menu_cell, [BoardNotes.Kind.WATER, BoardNotes.Kind.SUSPECT, BoardNotes.Kind.NONE][id - 20])
 		return
 	_cursor = _menu_cell
 	match id:

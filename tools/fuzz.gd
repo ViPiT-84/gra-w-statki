@@ -38,7 +38,7 @@ func _run() -> void:
 	# Ważone działania: większość czasu gra toczy się normalnie, reszta to zakłócenia.
 	var weights := {"fire": 40, "fire_bad": 6, "new": 3, "random": 4, "start": 5, "menu": 4, "resume": 4,
 		"leave": 1, "skip": 6, "settings": 4, "action": 4, "place": 6, "cell_menu": 5, "tag": 4, "weather": 4,
-		"rejs": 3, "weapon": 8, "contract": 3, "replay": 2}
+		"rejs": 3, "weapon": 8, "contract": 3, "replay": 2, "note": 5}
 	var bag: Array = []
 	for k in weights:
 		for i in weights[k]:
@@ -99,6 +99,15 @@ func _run() -> void:
 					game.hud.show_cell_tag(tag[0], tag[1], Vector2(rng.randf_range(0, 1600), rng.randf_range(0, 900)))
 			"rejs":
 				game.rejs = not game.rejs
+			"note":
+				# Notatki na planszy (wydanie 1.8): klawisz N i menu kontekstowe.
+				var nc := Vector2i(rng.randi_range(-1, 10), rng.randi_range(-1, 10))
+				if game.state == game.State.PLAYER_TURN:
+					if rng.randf() < 0.5:
+						game._cycle_note(nc)
+					else:
+						game._menu_cell = nc
+						game._on_cell_menu(20 + rng.randi_range(0, 2))
 			"replay":
 				# Powtórka z dziennika (wydanie 1.7), także w trakcie bitwy.
 				if not game.history.is_empty():

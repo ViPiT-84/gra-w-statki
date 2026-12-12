@@ -710,7 +710,7 @@ func _build_menu() -> void:
 	keys.add_theme_font_size_override("font_size", 12)
 	keys.add_theme_color_override("font_color", Palette.HOLO_DIM)
 	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	keys.text = "Esc menu i powrót · 1/2 widok · strzałki + Enter celowanie · R obrót · Tab panele"
+	keys.text = "Esc menu i powrót · 1/2 widok · strzałki + Enter celowanie · R obrót · N notatka · Tab panele"
 	box.add_child(keys)
 
 

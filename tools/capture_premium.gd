@@ -170,6 +170,24 @@ func _run() -> void:
 			game.director.skip_all()
 			await process_frame
 		await _shot("68_koniec_powtorki", 60)
+	if _wants("notatki"):
+		game.hud.hide_end()
+		game._new_game()
+		game._randomize_fleet()
+		game._start_battle()
+		game._set_view(CameraRig.View.MAP)
+		for c in [Vector2i(2, 2), Vector2i(3, 2), Vector2i(7, 7)]:
+			game._set_note(c, BoardNotes.Kind.WATER)
+		for c in [Vector2i(5, 4), Vector2i(5, 5), Vector2i(1, 8)]:
+			game._set_note(c, BoardNotes.Kind.SUSPECT)
+		game._cursor = Vector2i(5, 5)
+		game._refresh_cursor()
+		var tag: Array = game._describe_cell(Vector2i(5, 5))
+		await _shot("69_notatki_mapa", 40)
+		game.hud.show_cell_tag(tag[0], tag[1], Vector2(1090, 450))
+		game._open_cell_menu(Vector2i(6, 5), Vector2(1090, 450))
+		await _shot("70_notatki_menu", 20)
+		game.hud._cell_menu.hide()
 	quit()
 
 

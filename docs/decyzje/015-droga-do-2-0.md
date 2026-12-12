@@ -108,3 +108,9 @@ Każde wydanie: kod z testami, zielone CI (testy, playtest, fuzz, sieć, balans)
 - `src/core/match_history.gd`: 20 ostatnich partii w `user://dziennik.json`, podsumowanie (najlepsza celność, najszybsza wygrana).
 - Widok: „Dziennik kapitana” (`src/ui/captains_log.gd`) z kafelkami statystyk i listą bitew; „Powtórka” odtwarza bitwę kamerą dowódcy (Spacja pomija strzał, Esc resztę), a na końcu raport bez nagród. Gra sieciowa nie jest zapisywana.
 - Poprawki znalezione przy powtórkach: linia zmiany tury rozlewała się na cały pasek górny (pasek błyskał kolorem), a baner zatopienia własnego okrętu liczył stan logiki zamiast pokazanego.
+
+## 1.8: notatki na planszy (wariant C z decyzji 004)
+
+- Logika w `src/core/board_notes.gd` (klasa `BoardNotes`): notatka „woda” albo „tu może być okręt” na nieznanym polu wroga. Tylko podpowiedź: nie zmienia zasad i nie blokuje strzału; ostrzelane pole traci notatkę.
+- Sterowanie: klawisz N albo środkowy przycisk myszy przełącza woda / podejrzenie / brak, a menu pod prawym przyciskiem ma sekcję „Notatka”. Etykieta pola mówi o notatce.
+- Widok: niebieska fala „~” i żółty „?” na wodzie (`BoardGrid3D.show_note`). Działa w każdym trybie, także w grze sieciowej (notatki są tylko u gracza).
