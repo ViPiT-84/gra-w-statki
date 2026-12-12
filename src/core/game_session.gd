@@ -155,6 +155,13 @@ func apply_outgoing(cell: Vector2i, result: BoardModel.ShotResult, ship_cells: A
 	return event
 
 
+## Czy strzelec strzela dalej (wydanie 2.2): tylko po trafieniu i zatopieniu. Pudło i strzał,
+## który zatrzymał pancerz, oddają ruch przeciwnikowi; inaczej pancerz nic by nie kosztował,
+## bo w to samo pole można było od razu strzelić drugi raz.
+static func keeps_turn(result: BoardModel.ShotResult) -> bool:
+	return result == BoardModel.ShotResult.HIT or result == BoardModel.ShotResult.SUNK
+
+
 ## Strzał gracza. Zwraca strzał gracza i ewentualną odpowiedź przeciwnika
 ## (przeciwnik strzela dalej, dopóki trafia). Pusta lista = ruch niedozwolony.
 func player_shoot(cell: Vector2i) -> Array[ShotEvent]:
@@ -171,7 +178,7 @@ func player_shoot(cell: Vector2i) -> Array[ShotEvent]:
 		return events
 	if _check_shot_limit(events):
 		return events
-	if result == BoardModel.ShotResult.MISS:
+	if not keeps_turn(result):
 		events.append_array(_enemy_turn())
 	return events
 
@@ -318,6 +325,6 @@ func _enemy_turn() -> Array[ShotEvent]:
 			_over = true
 			event.ends_game = true
 			break
-		if result == BoardModel.ShotResult.MISS:
+		if not keeps_turn(result):
 			break
 	return events

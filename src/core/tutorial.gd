@@ -9,7 +9,7 @@ const TIPS := {
 	"hit": {"title": "Trafienie!", "text": "Trafienie daje kolejny strzał. Szukaj dalej w linii: okręty stoją poziomo albo pionowo."},
 	"miss": {"title": "Pudło", "text": "Po pudle strzela przeciwnik. Spacja pomija animację, Esc całą turę wroga."},
 	"sunk": {"title": "Okręt zatopiony", "text": "Pola wokół zatopionego okrętu są wykluczone (kropki): tam nie może stać żaden inny."},
-	"armor": {"title": "Pancerz", "text": "Pancerz wytrzymał strzał: to pole trzeba trafić jeszcze raz."},
+	"armor": {"title": "Pancerz", "text": "Pancerz wytrzymał strzał i tracisz turę: ruch ma przeciwnik. To pole trzeba trafić jeszcze raz."},
 	"weapons": {"title": "Bronie specjalne", "text": "W Rejsie masz bronie z ładunkami: E salwa, F torpeda, G nalot, V sonar. Kupujesz je w Stoczni."},
 	"rewards": {"title": "Nagrody", "text": "Za każdą partię dostajesz monety i XP. Monety wydasz w Stoczni, a awanse odblokowują dowódców, bronie i malowania."},
 }
