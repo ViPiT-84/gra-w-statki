@@ -20,4 +20,5 @@
 8. Wydanie 1.0: podpowiedzi, menu kontekstowe, animowane akcenty, testy końcowe (decyzja 013), pogoda dynamiczna, klimat bitwy i muzyka (decyzja 014). **Gotowe.**
 9. Droga do 2.0 (decyzja 015): wydania 1.1 (kariera), 1.2 (misje dzienne), 1.3 (nalot i rozpoznanie), 1.4 (kontrakty), 1.5 (dowódcy), 1.6 (skórki), 1.7 (zapis i powtórka), 1.8 (notatki), 1.9 (dostępność i samouczek), 2.0. **Zakończone: wydania 1.1–2.0.**
 9a. Poprawka 2.0.1: fale zasłaniały znaczniki (decyzja 016). **Gotowe.**
+9b. Wydanie 2.1: optymalizacja całej gry i nowe README (decyzja 017). **Gotowe.**
 10. Kolejka po 1.0 (pierwotna): XP i rangi, misje dzienne, nalot i rozpoznanie, kontrakty, dowódcy, skórki; zapis i kinowa powtórka, ręczne notatki na planszy (wariant C z decyzji 004), testy scen (GdUnit4), podpisywanie paczek.

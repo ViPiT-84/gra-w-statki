@@ -19,6 +19,7 @@ var follow: Control:
 		if v:
 			set_anchors_preset(Control.PRESET_TOP_LEFT)
 var _angle := 0.0
+var _since_draw := 0.0
 
 
 func _init() -> void:
@@ -36,7 +37,17 @@ func _process(delta: float) -> void:
 		pivot_offset = follow.pivot_offset
 		scale = follow.scale
 		modulate.a = follow.modulate.a
-	queue_redraw()
+	# Róża obraca się o 1,7° na sekundę: 10 odświeżeń na sekundę wystarcza (wydanie 2.1),
+	# wcześniej całe tło z siatką i liniami głębokości rysowało się od nowa w każdej klatce.
+	_since_draw += delta
+	if _since_draw >= 0.1:
+		_since_draw = 0.0
+		queue_redraw()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		queue_redraw()
 
 
 func _draw() -> void:

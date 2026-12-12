@@ -175,11 +175,12 @@ func show_preview(cells: Array[Vector2i]) -> void:
 		_preview_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_preview_mat.albedo_color.a = 0.35
 	_preview_root = Node3D.new()
+	if _preview_quad == null:
+		_preview_quad = PlaneMesh.new()
+		_preview_quad.size = Vector2(0.9, 0.9)
 	for c in cells:
 		var tile := MeshInstance3D.new()
-		var quad := PlaneMesh.new()
-		quad.size = Vector2(0.9, 0.9)
-		tile.mesh = quad
+		tile.mesh = _preview_quad
 		tile.material_override = _preview_mat
 		tile.position = cell_local(c) + Vector3(0, 0.09, 0)
 		tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -221,9 +222,10 @@ func show_marker(cell: Vector2i, state: BoardModel.CellState) -> Node3D:
 			_add_plate(marker, Palette.ARMOR, 0.45)
 		BoardModel.CellState.SUNK:
 			var tile := MeshInstance3D.new()
-			var quad := PlaneMesh.new()
-			quad.size = Vector2(0.94, 0.94)
-			tile.mesh = quad
+			if _sunk_quad == null:
+				_sunk_quad = PlaneMesh.new()
+				_sunk_quad.size = Vector2(0.94, 0.94)
+			tile.mesh = _sunk_quad
 			if _tile_mat == null:
 				_tile_mat = _new_glow_mat(Palette.SUNK, 1.2)
 				_tile_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -255,9 +257,7 @@ func make_target_lock(cell: Vector2i) -> Node3D:
 	for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 		for axis in 2:
 			var bar := MeshInstance3D.new()
-			var box := BoxMesh.new()
-			box.size = Vector3(0.22, 0.03, 0.05) if axis == 0 else Vector3(0.05, 0.03, 0.22)
-			bar.mesh = box
+			bar.mesh = _box(Vector3(0.22, 0.03, 0.05) if axis == 0 else Vector3(0.05, 0.03, 0.22))
 			bar.material_override = mat
 			bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var off := Vector3(0.11, 0, 0) if axis == 0 else Vector3(0, 0, 0.11)
@@ -275,12 +275,13 @@ func show_excluded(cell: Vector2i) -> void:
 	var marker := Node3D.new()
 	marker.position = cell_local(cell)
 	var dot := MeshInstance3D.new()
-	var disk := CylinderMesh.new()
-	disk.top_radius = 0.07
-	disk.bottom_radius = 0.07
-	disk.height = 0.02
-	disk.radial_segments = 16
-	dot.mesh = disk
+	if _dot_mesh == null:
+		_dot_mesh = CylinderMesh.new()
+		_dot_mesh.top_radius = 0.07
+		_dot_mesh.bottom_radius = 0.07
+		_dot_mesh.height = 0.02
+		_dot_mesh.radial_segments = 16
+	dot.mesh = _dot_mesh
 	dot.material_override = _glow_mat(Palette.TEXT_MUTED, 0.6)
 	dot.position.y = 0.13
 	dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -310,12 +311,10 @@ func show_sonar(cell: Vector2i, count: int) -> Node3D:
 	var root := Node3D.new()
 	root.position = cell_local(cell)
 	var color := Palette.MISS if count == 0 else Palette.HIT
-	var mat := _new_glow_mat(color, 1.2)
+	var mat := _glow_mat(color, 1.2)
 	for side in 4:
 		var bar := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(3.0, 0.02, 0.05)
-		bar.mesh = box
+		bar.mesh = _box(Vector3(3.0, 0.02, 0.05))
 		bar.material_override = mat
 		bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var a := side * PI / 2.0
@@ -397,6 +396,21 @@ func clear_fire(cell: Vector2i) -> void:
 
 
 static var _ring_cache: TorusMesh
+# Wspólne siatki znaczników (wydanie 2.1): kropka, pole zatopienia i podgląd broni
+# powstawały od nowa dla każdego pola.
+static var _dot_mesh: CylinderMesh
+static var _sunk_quad: PlaneMesh
+static var _preview_quad: PlaneMesh
+static var _boxes: Dictionary = {}
+
+
+## Wspólna belka o danym rozmiarze (celownik, płyta pancerza, sonar).
+static func _box(box_size: Vector3) -> BoxMesh:
+	if not _boxes.has(box_size):
+		var box := BoxMesh.new()
+		box.size = box_size
+		_boxes[box_size] = box
+	return _boxes[box_size]
 static var _cross_cache: BoxMesh
 static var _glow_cache: Dictionary = {}
 static var _tile_mat: StandardMaterial3D
@@ -421,17 +435,13 @@ func _add_plate(parent: Node3D, color: Color, height: float) -> void:
 	var thick := 0.1
 	for i in 4:
 		var bar := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(edge, 0.06, thick)
-		bar.mesh = box
+		bar.mesh = _box(Vector3(edge, 0.06, thick))
 		bar.material_override = mat
 		bar.rotation_degrees.y = 90.0 * i
 		bar.position = Vector3(0, height, 0) + Vector3(0, 0, (edge - thick) / 2.0).rotated(Vector3.UP, deg_to_rad(90.0 * i))
 		parent.add_child(bar)
 	var crack := MeshInstance3D.new()
-	var crack_box := BoxMesh.new()
-	crack_box.size = Vector3(edge * 1.2, 0.06, 0.1)
-	crack.mesh = crack_box
+	crack.mesh = _box(Vector3(edge * 1.2, 0.06, 0.1))
 	crack.material_override = mat
 	crack.rotation_degrees.y = 45.0
 	crack.position.y = height

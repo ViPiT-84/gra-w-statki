@@ -17,6 +17,12 @@ var flag_size := Vector2(38, 27)
 var gap := 7.0
 var wave := 1.0  # siła łopotania (0 = flagi nieruchome)
 var _t := 0.0
+var _since_draw := 0.0
+# Wszystkie czworokąty flag w jednej siatce (wydanie 2.1): wcześniej każdy był osobnym
+# poleceniem rysowania, czyli ok. 570 wywołań GPU na klatkę w samym menu.
+var _mesh := ArrayMesh.new()
+var _verts := PackedVector2Array()
+var _colors := PackedColorArray()
 
 
 func _init(p_word := "STATKI") -> void:
@@ -29,17 +35,32 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_t += delta
-	queue_redraw()
+	# Łopotanie wygląda płynnie przy 30 klatkach; nie przeliczamy siatki w każdej klatce ekranu.
+	_since_draw += delta
+	if _since_draw >= 1.0 / 30.0:
+		_since_draw = 0.0
+		queue_redraw()
 
 
 func _draw() -> void:
 	var top := 5.0
 	# Fał (linka), na której wiszą flagi.
 	draw_line(Vector2(0, top), Vector2(custom_minimum_size.x, top + 2.0), Color("#5d6b75"), 1.5, true)
+	_verts.clear()
+	_colors.clear()
 	for i in word.length():
 		var x0 := 8.0 + i * (flag_size.x + gap)
 		draw_line(Vector2(x0, top), Vector2(x0, top + 4.0), Color("#5d6b75"), 1.2, true)
 		_draw_flag(word[i], Vector2(x0, top + 4.0), i)
+	_mesh.clear_surfaces()
+	if _verts.is_empty():
+		return
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = _verts
+	arrays[Mesh.ARRAY_COLOR] = _colors
+	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	draw_mesh(_mesh, null)
 
 
 func _draw_flag(letter: String, origin: Vector2, index: int) -> void:
@@ -52,12 +73,16 @@ func _draw_flag(letter: String, origin: Vector2, index: int) -> void:
 			var color := _pattern(letter, u, v)
 			if color.a <= 0.0:
 				continue
-			var quad := PackedVector2Array()
-			for corner in [Vector2(cx, ry), Vector2(cx + 1, ry), Vector2(cx + 1, ry + 1), Vector2(cx, ry + 1)]:
-				quad.append(origin + _warp(Vector2(corner.x * cw, corner.y * rh), index))
+			var a := origin + _warp(Vector2(cx * cw, ry * rh), index)
+			var b := origin + _warp(Vector2((cx + 1) * cw, ry * rh), index)
+			var c := origin + _warp(Vector2((cx + 1) * cw, (ry + 1) * rh), index)
+			var d := origin + _warp(Vector2(cx * cw, (ry + 1) * rh), index)
 			# Cieniowanie fałd: jaśniej na grzbiecie fali, ciemniej w dolinie.
 			var shade := sin(_t * 3.2 - u * 5.0 + index * 0.9) * 0.08 * wave * u
-			draw_colored_polygon(quad, color.lightened(maxf(shade, 0.0)).darkened(maxf(-shade, 0.0)))
+			var col := color.lightened(maxf(shade, 0.0)).darkened(maxf(-shade, 0.0))
+			_verts.append_array(PackedVector2Array([a, b, c, a, c, d]))
+			for k in 6:
+				_colors.append(col)
 
 
 func _warp(p: Vector2, index: int) -> Vector2:

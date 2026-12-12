@@ -1339,9 +1339,12 @@ func is_cell_menu_open() -> bool:
 func show_cell_tag(text: String, color: Color, at: Vector2) -> void:
 	if _cell_menu.visible:
 		return
-	_cell_tag_label.text = text
+	# Ruch myszy w obrębie jednego pola przesuwa tylko etykietę (wydanie 2.1):
+	# nowy tekst i ponowny układ tylko przy zmianie treści.
+	if _cell_tag_label.text != text:
+		_cell_tag_label.text = text
+		_cell_tag.reset_size()
 	_cell_tag_bar.color = color
-	_cell_tag.reset_size()
 	var vp := root.get_viewport_rect().size
 	var pos := at + Vector2(22, 20)
 	if pos.x + _cell_tag.size.x > vp.x - 8:

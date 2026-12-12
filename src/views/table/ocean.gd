@@ -13,6 +13,7 @@ var _slot := 0
 
 
 var _plane: PlaneMesh
+var _waves := -1.0
 
 
 ## Gęstość siatki fal (jakość grafiki): 260 = wysoka, 160 = średnia, 100 = niska.
@@ -23,8 +24,9 @@ func set_detail(subdivisions: int) -> void:
 
 ## Wysokość fal (pogoda, decyzja 014): 1 = zwykłe morze, 0,7 cisza, 2,2 sztorm.
 func set_waves(scale: float) -> void:
-	_mat.set_shader_parameter("wave_scale", scale)
-	_far_mat.set_shader_parameter("wave_scale", scale)
+	if not is_equal_approx(scale, _waves):
+		_waves = scale
+		RenderingServer.global_shader_parameter_set("sea_waves", scale)
 
 
 func _init() -> void:
@@ -86,20 +88,20 @@ func _normal_noise(seed_value: int, freq: float) -> NoiseTexture2D:
 	return tex
 
 
+## Jeden globalny parametr czasu na klatkę dla wody, piany, ropy, nieba i deszczu (wydanie 2.1).
 func _process(_delta: float) -> void:
-	var t := Time.get_ticks_msec() / 1000.0
-	_mat.set_shader_parameter("now", t)
-	_far_mat.set_shader_parameter("now", t)
-	# Piana przy burtach i plamy ropy unoszą się na tych samych falach.
+	RenderingServer.global_shader_parameter_set("sea_time", Time.get_ticks_msec() / 1000.0)
+
+
+func _enter_tree() -> void:
+	# Piana przy burtach i plamy ropy unoszą się na tym samym poziomie wody.
 	for m in [ShipMeshFactory.foam_material(), AttackEffects.oil_material()]:
-		m.set_shader_parameter("now", t)
-		m.set_shader_parameter("wave_scale", _mat.get_shader_parameter("wave_scale"))
-		m.set_shader_parameter("water_y", global_position.y if is_inside_tree() else position.y)
+		m.set_shader_parameter("water_y", position.y)
 
 
 func configure_board(index: int, center: Vector3, mask: Texture2D) -> void:
 	var key := "a" if index == 0 else "b"
-	_mat.set_shader_parameter("board_%s_center" % key, Vector2(center.x, center.z))
+	RenderingServer.global_shader_parameter_set("sea_board_%s" % key, Vector2(center.x, center.z))
 	_mat.set_shader_parameter("mask_%s" % key, mask)
 
 
