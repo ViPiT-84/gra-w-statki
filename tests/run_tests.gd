@@ -526,6 +526,55 @@ func test_profile_promotions_pay_once() -> void:
 	check(reward.xp > 0 and reward.promotions.size() >= 1, "partia daje XP i awans z marynarza")
 
 
+func test_daily_missions_are_stable_and_distinct() -> void:
+	var a := Missions.for_day("2026-12-12")
+	check(a == Missions.for_day("2026-12-12"), "ten sam dzień, te same misje")
+	check(a.size() == Missions.PER_DAY, "trzy misje dziennie")
+	check(a[0] != a[1] and a[1] != a[2] and a[0] != a[2], "misje się nie powtarzają")
+	var differ := false
+	for d in 10:
+		if Missions.for_day("2026-12-%02d" % (d + 1)) != a:
+			differ = true
+	check(differ, "inne dni dają inne zestawy")
+	for m in Missions.CATALOG:
+		check(Missions.describe(m).find("%") < 0 or Missions.describe(m).find("40%") >= 0, "opis misji %s jest kompletny" % m["id"])
+
+
+func test_daily_missions_progress_and_pay_once() -> void:
+	var profile := PlayerProfile.new()
+	var day := "2026-12-12"
+	profile.refresh_missions(day)
+	var ids := profile.missions_today()
+	var coins_total := 0
+	var paid := {}
+	for i in 6:
+		var reward := Progression.finish_match(profile, _rejs_summary(), day)
+		for id in reward.missions_done:
+			check(not paid.has(id), "misja %s płaci tylko raz" % id)
+			paid[id] = true
+		coins_total += reward.mission_coins
+	for id in ids:
+		check(profile.mission_done(id), "po 6 wygranych misja %s jest wykonana" % id)
+	check(paid.size() == ids.size(), "każda misja wypłacona")
+	var expected := 0
+	for id in ids:
+		expected += int(Missions.find(id)["coins"])
+	check(coins_total == expected, "suma monet z misji (%d / %d)" % [coins_total, expected])
+	var next := Progression.finish_match(profile, _rejs_summary(), "2026-12-13")
+	check(profile.missions_day == "2026-12-13" and profile.missions_claimed.size() == next.missions_done.size(), "nowy dzień, nowe misje")
+	var back := PlayerProfile.from_dict(JSON.parse_string(JSON.stringify(profile.to_dict())))
+	check(back.missions_day == profile.missions_day and back.mission_progress == profile.mission_progress and back.missions_claimed.size() == profile.missions_claimed.size(), "misje przetrwają zapis")
+
+
+func _rejs_summary() -> MatchSummary:
+	var s := _summary(true, 50, 25, 10, AiOpponent.Difficulty.HARD)
+	s.mode = GameSession.Mode.REJS
+	s.cells_fired = 50
+	s.cells_hit = 25
+	s.own_lost = 2
+	return s
+
+
 func _summary(won: bool, shots: int, hits: int, sunk: int, difficulty: AiOpponent.Difficulty) -> MatchSummary:
 	var s := MatchSummary.new()
 	s.won = won
@@ -560,7 +609,7 @@ func test_finish_match_updates_stats_and_awards() -> void:
 	check("wins_1" in reward.achievements and "hard_win" in reward.achievements, "osiągnięcia za pierwszą wygraną i trudny poziom")
 	check("sniper" in reward.achievements and "quick_win" in reward.achievements, "celność 60% i 50 strzałów dają osiągnięcia")
 	check(reward.medals == 5, "medale z osiągnięć: 1+2+1+1 (jest %d)" % reward.medals)
-	check(profile.medals == reward.medals + reward.promotion_medals, "medale trafiają do profilu")
+	check(profile.medals == reward.medals + reward.promotion_medals + reward.mission_medals, "medale trafiają do profilu")
 	check(profile.coins == reward.total_coins(), "monety w profilu to nagroda za partię i osiągnięcia")
 	check(Progression.award(profile).is_empty(), "osiągnięcia nie są przyznawane dwa razy")
 

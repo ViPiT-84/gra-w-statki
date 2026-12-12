@@ -157,3 +157,4 @@ Plansza 10×10, flota: 1× czteromasztowiec, 2× trójmasztowiec, 3× dwumasztow
 ## Nowe w 1.1 (decyzja 015)
 
 - **Kariera dowódcy**: XP za każdą partię i 15 stopni marynarki z naszywkami; awans płaci monety, co trzeci stopień medal.
+- **Misje dnia** (1.2): trzy zadania dziennie z nagrodą w monetach i XP, komplet daje medal.

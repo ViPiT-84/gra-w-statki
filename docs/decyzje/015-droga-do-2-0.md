@@ -58,6 +58,14 @@ Każde wydanie: kod z testami, zielone CI (testy, playtest, fuzz, sieć, balans)
 
 - Logika w `src/core/career.gd` (klasa `Career`): 15 stopni od marynarza do admirała floty, progi XP rosnące coraz szybciej.
 - XP za partię: 20 za grę, 6 za każdy zatopiony okręt, za wygraną 60 i do 40 za celność. Mnożnik poziomu: łatwy 0,75, normalny 1, trudny 1,4. Porażka też daje XP.
-- Awans płaci 40 monet razy numer stopnia, co trzeci stopień także medal. XP nie zmienia zasad bitwy.
+- Awans płaci 40 monet razy numer stopnia (od 1.2: 25, patrz niżej), co trzeci stopień także medal. XP nie zmienia zasad bitwy.
 - Widok: naszywka stopnia rysowana wektorowo (`src/ui/rank_badge.gd`: belki, paski, gwiazdy), pasek XP w menu, wiersz XP i awansu w raporcie z bitwy.
 - XP liczy się w każdym trybie, także w grze sieciowej.
+
+## 1.2: misje dzienne
+
+- Logika w `src/core/missions.gd` (klasa `Missions`): katalog 9 misji, trzy na dzień losowane z ziarna daty (każdy gracz ma tego dnia te same).
+- Postęp liczy się z podsumowań partii w `Progression.finish_match`, nagroda (monety i XP) wpada od razu. Komplet trzech misji daje medal.
+- Profil zapisuje dzień, postęp i wypłacone misje; nowy dzień zeruje postęp.
+- Widok: ramka „Misje dnia” w menu (postęp i nagroda przy każdej), wiersze wykonanych misji w raporcie z bitwy.
+- Symulacja ekonomii (`tools/balance_sim.gd`) pokazała, że misje i awanse razem skracają drogę do kompletu ulepszeń do 22 partii (widełki 25–100). Nagroda za awans spada z 40 do 25 monet razy numer stopnia, a misje płacą 40–80 monet. Po zmianie: komplet po 26 partiach.

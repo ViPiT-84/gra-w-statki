@@ -28,7 +28,7 @@ const XP_WIN := 60
 const XP_PER_SUNK := 6
 const XP_ACCURACY := 40  # za 100% celności w wygranej (proporcjonalnie)
 const DIFFICULTY_FACTOR := {AiOpponent.Difficulty.EASY: 0.75, AiOpponent.Difficulty.NORMAL: 1.0, AiOpponent.Difficulty.HARD: 1.4}
-const RANK_UP_COINS := 40  # razy numer nowego stopnia
+const RANK_UP_COINS := 25  # razy numer nowego stopnia
 
 
 ## XP za zakończoną partię. Porażka też coś daje, żeby kariera szła naprzód.
