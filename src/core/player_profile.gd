@@ -18,6 +18,9 @@ var day := ""  # data ostatniej nagrodzonej partii (RRRR-MM-DD)
 var games_today := 0
 var last_win_day := ""  # dzień ostatniej premii „pierwsza wygrana dnia” (RRRR-MM-DD)
 var xp := 0  # doświadczenie dowódcy (decyzja 015)
+var missions_day := ""  # dzień, którego dotyczą misje (RRRR-MM-DD)
+var mission_progress: Dictionary = {}  # id misji -> postęp
+var missions_claimed: Dictionary = {}  # id misji -> true (nagroda wypłacona)
 ## Nowo zdobyte osiągnięcia po ostatnim zakupie (nie jest zapisywane).
 var last_unlocked: Array[String] = []
 
@@ -48,6 +51,27 @@ func add_coins(amount: int) -> void:
 
 func add_medals(amount: int) -> void:
 	medals = clampi(medals + amount, 0, MAX_MEDALS)
+
+
+## Ustawia misje na dany dzień; nowy dzień zeruje postęp.
+func refresh_missions(today: String) -> void:
+	if missions_day == today:
+		return
+	missions_day = today
+	mission_progress = {}
+	missions_claimed = {}
+
+
+func missions_today() -> Array[String]:
+	return Missions.for_day(missions_day)
+
+
+func mission_value(id: String) -> int:
+	return int(mission_progress.get(id, 0))
+
+
+func mission_done(id: String) -> bool:
+	return missions_claimed.has(id)
 
 
 func rank() -> int:
@@ -133,6 +157,9 @@ func to_dict() -> Dictionary:
 		"games_today": games_today,
 		"last_win_day": last_win_day,
 		"xp": xp,
+		"missions_day": missions_day,
+		"mission_progress": mission_progress.duplicate(),
+		"missions_claimed": missions_claimed.keys(),
 	}
 
 
@@ -169,4 +196,15 @@ static func from_dict(data: Variant) -> PlayerProfile:
 	profile.games_today = clampi(int(d.get("games_today", 0)), 0, MAX_STAT)
 	profile.last_win_day = str(d.get("last_win_day", ""))
 	profile.xp = clampi(int(d.get("xp", 0)), 0, Career.MAX_XP)
+	profile.missions_day = str(d.get("missions_day", ""))
+	var raw_mp: Variant = d.get("mission_progress", {})
+	if typeof(raw_mp) == TYPE_DICTIONARY:
+		for key in raw_mp:
+			if not Missions.find(str(key)).is_empty():
+				profile.mission_progress[str(key)] = clampi(int(raw_mp[key]), 0, MAX_STAT)
+	var raw_mc: Variant = d.get("missions_claimed", [])
+	if typeof(raw_mc) == TYPE_ARRAY:
+		for key in raw_mc:
+			if not Missions.find(str(key)).is_empty():
+				profile.missions_claimed[str(key)] = true
 	return profile

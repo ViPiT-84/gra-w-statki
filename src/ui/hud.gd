@@ -90,6 +90,8 @@ var rank_badge: RankBadge
 var rank_label: Label
 var rank_xp_label: Label
 var rank_bar: ProgressBar
+var missions_box: VBoxContainer
+var missions_title: Label
 var _menu_panel: PanelContainer
 var _menu_tween: Tween
 var _end_panel: PanelContainer
@@ -766,6 +768,7 @@ func _build_main_page(page: VBoxContainer) -> void:
 	yard_row.add_child(_wallet_row)
 	page.add_child(yard_row)
 	page.add_child(_build_career_row())
+	page.add_child(_build_missions_box())
 	new_game_button = Button.new()
 	new_game_button.text = "NOWA BITWA"
 	new_game_button.theme_type_variation = "ActionButton"
@@ -844,6 +847,65 @@ func _build_career_row() -> Control:
 	col.add_child(rank_bar)
 	row.tooltip_text = "Stopień dowódcy. XP zdobywasz w każdej partii, a awans daje monety (co trzeci stopień także medal)."
 	return row
+
+
+## Misje dnia (wydanie 1.2): trzy wiersze z postępem, odświeżane razem z portfelem.
+func _build_missions_box() -> Control:
+	var panel := PanelContainer.new()
+	var st := UiTheme.panel_box(Color(0.04, 0.08, 0.1, 0.75), Color(Palette.STEEL_LINE, 0.8), 6)
+	st.set_content_margin_all(8)
+	st.content_margin_left = 10
+	panel.add_theme_stylebox_override("panel", st)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	panel.add_child(col)
+	missions_title = Label.new()
+	missions_title.theme_type_variation = "Caption"
+	missions_title.add_theme_color_override("font_color", Palette.ACCENT)
+	col.add_child(missions_title)
+	missions_box = VBoxContainer.new()
+	missions_box.add_theme_constant_override("separation", 3)
+	col.add_child(missions_box)
+	panel.tooltip_text = "Nowe misje codziennie o północy. Za komplet misji dnia dostajesz medal."
+	return panel
+
+
+func _refresh_missions(profile: PlayerProfile) -> void:
+	for child in missions_box.get_children():
+		missions_box.remove_child(child)
+		child.queue_free()
+	var ids := profile.missions_today()
+	var done := 0
+	for id in ids:
+		var m := Missions.find(id)
+		var finished := profile.mission_done(id)
+		if finished:
+			done += 1
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var mark := Label.new()
+		mark.text = "✔" if finished else "•"
+		mark.add_theme_color_override("font_color", Palette.VALID if finished else Palette.TEXT_MUTED)
+		mark.custom_minimum_size.x = 14
+		row.add_child(mark)
+		var text := Label.new()
+		text.text = Missions.describe(m)
+		text.theme_type_variation = "Mono"
+		text.add_theme_font_size_override("font_size", 12)
+		text.add_theme_color_override("font_color", Palette.TEXT_MUTED if finished else Palette.TEXT)
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.add_child(text)
+		var value := Label.new()
+		value.theme_type_variation = "Mono"
+		value.add_theme_font_size_override("font_size", 12)
+		value.add_theme_color_override("font_color", Palette.VALID if finished else GameIcon.GOLD)
+		value.text = "+%d" % int(m["coins"]) if not finished else "OK"
+		if not finished and int(m["target"]) > 1:
+			value.text = "%d/%d  +%d" % [profile.mission_value(id), int(m["target"]), int(m["coins"])]
+		row.add_child(value)
+		missions_box.add_child(row)
+	missions_title.text = "MISJE DNIA  %d/%d" % [done, ids.size()] + ("  ·  KOMPLET" if done == ids.size() else "  ·  KOMPLET = +1 MEDAL")
 
 
 ## Ekran ustawień: wszystko w jednym miejscu, zmiany działają od razu i są zapisywane.
@@ -1482,6 +1544,7 @@ func refresh_wallet(profile: PlayerProfile) -> void:
 	var prog := Career.progress(profile.xp)
 	rank_bar.max_value = prog.y
 	rank_bar.value = prog.x
+	_refresh_missions(profile)
 	rank_xp_label.text = "%d XP · najwyższy stopień" % profile.xp if Career.is_max(rank) else "%d / %d XP do awansu" % [prog.x, prog.y]
 
 

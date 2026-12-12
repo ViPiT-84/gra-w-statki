@@ -42,6 +42,17 @@ func _run() -> void:
 		await _shot("50_menu_kariera", 10)
 		await _end_screen(game, profile)
 		await _shot("51_awans_po_bitwie", 40)
+	if _wants("misje"):
+		profile.refresh_missions(Time.get_date_string_from_system())
+		var ids := profile.missions_today()
+		profile.mission_progress[ids[0]] = int(Missions.find(ids[0])["target"])
+		profile.missions_claimed[ids[0]] = true
+		game.hud.hide_end()
+		game._back_to_menu()
+		game.hud.refresh_wallet(profile)
+		await _shot("52_menu_misje", 15)
+		await _end_screen(game, profile)
+		await _shot("53_misje_po_bitwie", 40)
 	quit()
 
 

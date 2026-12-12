@@ -31,6 +31,7 @@ static func finish_match(profile: PlayerProfile, summary: MatchSummary, today: S
 	for key in ["salvo_big_hits", "torpedo_sinks", "armor_absorbed"]:
 		profile.add_stat(key, int(summary.stats.get(key, 0)))
 	reward.xp = Career.xp_for(summary)
+	_apply_missions(profile, summary, today, reward)
 	var coins_before := profile.coins
 	var medals_before := profile.medals
 	reward.promotions = profile.add_xp(reward.xp)
@@ -57,3 +58,25 @@ static func award(profile: PlayerProfile) -> Array[String]:
 			profile.add_medals(int(a["medals"]))
 			unlocked.append(id)
 	return unlocked
+
+
+## Misje dnia (wydanie 1.2): dolicza postęp z partii i wypłaca monety za wykonane misje.
+## XP z misji dodaje się do XP partii (awans liczy się raz, z sumy).
+static func _apply_missions(profile: PlayerProfile, summary: MatchSummary, today: String, reward: Reward) -> void:
+	profile.refresh_missions(today)
+	var today_ids := profile.missions_today()
+	for id in today_ids:
+		if profile.mission_done(id):
+			continue
+		var m := Missions.find(id)
+		var value := profile.mission_value(id) + Missions.amount(str(m["measure"]), summary)
+		profile.mission_progress[id] = mini(value, int(m["target"]))
+		if value >= int(m["target"]):
+			profile.missions_claimed[id] = true
+			reward.missions_done.append(id)
+			reward.mission_coins += int(m["coins"])
+			reward.xp += int(m["xp"])
+	profile.add_coins(reward.mission_coins)
+	if not reward.missions_done.is_empty() and profile.missions_claimed.size() >= today_ids.size():
+		reward.mission_medals = Missions.ALL_DONE_MEDALS
+		profile.add_medals(reward.mission_medals)

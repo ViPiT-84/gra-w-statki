@@ -172,6 +172,7 @@ func _ready() -> void:
 
 	settings = GameSettings.load_or_default()
 	profile = ProfileStore.load_profile()
+	profile.refresh_missions(Time.get_date_string_from_system())
 	hud.refresh_wallet(profile)
 	sound.volume = settings.volume
 	sound.enabled = settings.sound_on
@@ -533,6 +534,11 @@ func _reward_lines() -> Array:
 		lines.append({"icon": GameIcon.Kind.ANCHOR, "text": "Pierwsza wygrana dnia  +%d monet", "value": _reward.first_win_bonus, "color": GameIcon.GOLD})
 	if _reward.achievement_coins > 0 or _reward.medals > 0:
 		lines.append({"icon": GameIcon.Kind.MEDAL, "text": "Osiągnięcia  +%d monet, +%d medali" % [_reward.achievement_coins, _reward.medals], "color": Color("#9cc9f0")})
+	for id in _reward.missions_done:
+		var m := Missions.find(id)
+		lines.append({"icon": GameIcon.Kind.ANCHOR, "text": "Misja dnia: %s  +%d monet" % [Missions.describe(m), int(m["coins"])], "color": Palette.VALID})
+	if _reward.mission_medals > 0:
+		lines.append({"icon": GameIcon.Kind.MEDAL, "text": "Komplet misji dnia  +%d medal" % _reward.mission_medals, "color": Color("#9cc9f0"), "badge": true})
 	lines.append({"icon": GameIcon.Kind.STAR, "text": "Doświadczenie  +%d XP", "value": _reward.xp, "color": Color("#9cc9f0")})
 	for r in _reward.promotions:
 		var extra := "  +%d monet" % Career.rank_up_coins(r)
