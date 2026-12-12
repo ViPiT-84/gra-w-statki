@@ -162,3 +162,4 @@ Plansza 10×10, flota: 1× czteromasztowiec, 2× trójmasztowiec, 3× dwumasztow
 - **Kampania bałtycka** (1.4): 10 kontraktów z warunkami i gwiazdkami.
 - **Dowódcy** (1.5): pięciu oficerów z umiejętnościami, odblokowywanych awansami.
 - **Malowania floty** (1.6): sześć malowań z kamuflażami, czysto kosmetyczne.
+- **Dziennik kapitana i powtórki** (1.7): statystyki i kinowe powtórki 20 ostatnich bitew.

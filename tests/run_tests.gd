@@ -691,6 +691,53 @@ func test_skins_shop() -> void:
 		check(s.has("hull") and s.has("pattern"), "malowanie %s ma kolory" % s["id"])
 
 
+func test_match_record_replays_identically() -> void:
+	var session := GameSession.new(42, AiOpponent.Difficulty.NORMAL)
+	var loadout := Loadout.new()
+	loadout.armor = {2: 1, 3: 2, 4: 2}
+	loadout.charges = {Weapons.SALVO: 2, Weapons.AIRSTRIKE: 1}
+	session.start_rejs(loadout)
+	session.randomize_player_fleet()
+	session.apply_player_armor()
+	var fleets := {"player": MatchRecord.snapshot_board(session.player_board), "enemy": MatchRecord.snapshot_board(session.enemy_board)}
+	var bot := AiOpponent.new(99, AiOpponent.Difficulty.NORMAL)
+	var log: Array = []
+	var original: Array = []
+	var guard := 0
+	while not session.is_over() and guard < 300:
+		guard += 1
+		var target := bot.choose_target(session.enemy_board)
+		var weapon := Weapons.SALVO if guard % 9 == 0 and session.weapon_charges(Weapons.SALVO) > 0 else Weapons.BASIC
+		var events := session.player_fire(weapon, target)
+		if events.is_empty():
+			events = session.player_shoot(target)
+		for e in events:
+			log.append(MatchRecord.shot_entry(e))
+			original.append([int(e.shooter), e.cell, int(e.result)])
+			if e.shooter == ShotEvent.Shooter.PLAYER:
+				bot.report(session.enemy_board, e.cell, e.result)
+	check(session.is_over(), "partia testowa dobiegła końca")
+	var record := MatchRecord.make(session, fleets, log, 30, "2026-12-12")
+	record = JSON.parse_string(JSON.stringify(record))
+	var rep := MatchRecord.replay(record)
+	var events: Array = rep["events"]
+	check(events.size() == original.size(), "powtórka ma tyle samo strzałów (%d / %d)" % [events.size(), original.size()])
+	var same := true
+	for i in mini(events.size(), original.size()):
+		var e: ShotEvent = events[i]
+		if [int(e.shooter), e.cell, int(e.result)] != original[i]:
+			same = false
+	check(same, "każdy strzał powtórki ma ten sam wynik (pancerz też)")
+	check(events.size() > 0 and (events[-1] as ShotEvent).ends_game, "ostatni strzał kończy powtórkę")
+	check(MatchRecord.replay({"player": "zle", "enemy": 5, "log": [[0, 99, 99, "basic", 0]]})["events"].is_empty(), "uszkodzony zapis nie wywraca powtórki")
+	var list: Array = []
+	for i in MatchHistory.MAX_RECORDS + 5:
+		list = MatchHistory.push(list, {"won": i % 2 == 0, "shots": 40 + i, "accuracy": i, "player": [], "enemy": [], "log": []})
+	check(list.size() == MatchHistory.MAX_RECORDS, "dziennik trzyma 20 ostatnich partii")
+	var sm := MatchHistory.summary(list)
+	check(sm["games"] == 20 and sm["best_accuracy"] == 24, "podsumowanie dziennika")
+
+
 func _rejs_summary() -> MatchSummary:
 	var s := _summary(true, 50, 25, 10, AiOpponent.Difficulty.HARD)
 	s.mode = GameSession.Mode.REJS

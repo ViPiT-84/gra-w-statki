@@ -101,3 +101,10 @@ Każde wydanie: kod z testami, zielone CI (testy, playtest, fuzz, sieć, balans)
 - Shader okrętów (`assets/shaders/ship.gdshader`) dostał wzory: kamuflaż oślepiający (pasy z 1918 r.) i łamany (plamy), kolor wzoru i kolor farby przeciwporostowej. `ShipMeshFactory.build` przyjmuje malowanie, `BoardGrid3D.livery` stosuje je tylko do własnej floty.
 - Stocznia: sekcja „Malowanie floty” z próbkami (`src/ui/skin_swatch.gd`). Nowe malowanie widać od razu w menu i przy rozstawianiu.
 - Osiągnięcie „Świeża farba”. Podgląd wszystkich malowań: `tools/skin_preview.gd`.
+
+## 1.7: dziennik kapitana i powtórki
+
+- Logika w `src/core/match_record.gd` (klasa `MatchRecord`): zapis partii to rozstawienie obu flot z pancerzem z początku bitwy i lista strzałów. Powtórka odbudowuje plansze i rozstrzyga strzały od nowa, więc wyniki są identyczne (test porównuje każdy strzał, z pancerzem i salwami). Uszkodzony zapis nie wywraca gry.
+- `src/core/match_history.gd`: 20 ostatnich partii w `user://dziennik.json`, podsumowanie (najlepsza celność, najszybsza wygrana).
+- Widok: „Dziennik kapitana” (`src/ui/captains_log.gd`) z kafelkami statystyk i listą bitew; „Powtórka” odtwarza bitwę kamerą dowódcy (Spacja pomija strzał, Esc resztę), a na końcu raport bez nagród. Gra sieciowa nie jest zapisywana.
+- Poprawki znalezione przy powtórkach: linia zmiany tury rozlewała się na cały pasek górny (pasek błyskał kolorem), a baner zatopienia własnego okrętu liczył stan logiki zamiast pokazanego.

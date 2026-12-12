@@ -47,6 +47,12 @@ var weather: Weather
 var weather_fx: WeatherFx
 var music: MusicPlayer
 var _own_sunk := 0  # zatopione okręty własne (stan pokazany)
+var _fleets: Dictionary = {}  # rozstawienie obu flot z początku bitwy (zapis partii, wydanie 1.7)
+var _shot_log: Array = []  # strzały partii do zapisu
+var _recorded := false
+var _is_replay := false  # bieżąca „partia” to powtórka z dziennika
+var _replay_record: Dictionary = {}
+var history: Array = []
 var _contract: Dictionary = {}  # bieżący kontrakt kampanii (wydanie 1.4), pusty poza kampanią
 
 
@@ -119,7 +125,9 @@ func _ready() -> void:
 		settings.save())
 	hud.new_game_requested.connect(_new_game)
 	hud.again_requested.connect(func():
-		if _contract.is_empty():
+		if _is_replay:
+			_start_replay(_replay_record)
+		elif _contract.is_empty():
 			_new_game()
 		else:
 			_start_contract(str(_contract["id"])))
@@ -181,6 +189,11 @@ func _ready() -> void:
 	settings = GameSettings.load_or_default()
 	profile = ProfileStore.load_profile()
 	profile.refresh_missions(Time.get_date_string_from_system())
+	history = MatchHistory.load_records()
+	hud.log_requested.connect(func(): hud.captains_log.open(profile, history))
+	hud.captains_log.replay_chosen.connect(func(i: int):
+		if i >= 0 and i < history.size():
+			hud._wipe.cover(func(): _start_replay(history[i])))
 	hud.refresh_wallet(profile)
 	sound.volume = settings.volume
 	sound.enabled = settings.sound_on
@@ -310,6 +323,9 @@ func _prepare_session() -> void:
 		session.start_rejs(profile.make_loadout())
 	net.session = session
 	_weapon = Weapons.BASIC
+	_fleets = {}
+	_shot_log = []
+	_recorded = false
 	_rewarded = false
 	_reward = null
 	_turn = 0
@@ -357,6 +373,7 @@ func _abandon() -> void:
 
 func _new_game() -> void:
 	_contract = {}
+	_is_replay = false
 	_abandon()
 	net.leave()
 	online = false
@@ -375,6 +392,7 @@ func _start_contract(id: String) -> void:
 	net.leave()
 	online = false
 	hud.hide_end()
+	_is_replay = false
 	_contract = c
 	_prepare_session()
 	_update_contract_label()
@@ -391,6 +409,7 @@ func _update_contract_label() -> void:
 
 
 func _host_game() -> void:
+	_is_replay = false
 	_abandon()
 	net.leave()
 	online = true
@@ -399,6 +418,7 @@ func _host_game() -> void:
 
 
 func _join_game(address: String) -> void:
+	_is_replay = false
 	if address.strip_edges() == "":
 		hud.set_net_status("Wpisz adres IP gospodarza")
 		return
@@ -465,6 +485,7 @@ func _show_verdict() -> void:
 
 
 func _back_to_menu() -> void:
+	_is_replay = false
 	get_tree().paused = false
 	director.cancel()
 	net.leave()
@@ -530,6 +551,7 @@ func _enter(new_state: State) -> void:
 			hud.set_action("KONIEC BITWY", false)
 			var opponent := "Przeciwnik: gracz sieciowy" if online else "Poziom: %s" % DIFFICULTY_NAMES[session.ai.difficulty]
 			_grant_rewards()
+			_save_record()
 			hud.set_end_rewards(_reward_lines())
 			var note := "Sprawdzam flotę przeciwnika…" if online and _verdict.is_empty() else ""
 			if session.out_of_shots:
@@ -544,6 +566,58 @@ func _enter(new_state: State) -> void:
 						_verdict = {"ok": false, "reason": "przeciwnik nie ujawnił swojej floty"}
 						_show_verdict())
 	hud.update_weapons(session, _weapon, state == State.PLAYER_TURN or state == State.ANIMATING or state == State.ENEMY_TURN)
+
+
+## Zapis partii do dziennika kapitana (wydanie 1.7), raz na partię, bez powtórek i gry sieciowej.
+func _save_record() -> void:
+	if _recorded or online or _is_replay or _fleets.is_empty() or session == null:
+		return
+	_recorded = true
+	var record := MatchRecord.make(session, _fleets, _shot_log, _turn, Time.get_datetime_string_from_system(false, true))
+	history = MatchHistory.push(history, record)
+	MatchHistory.save_records(history)
+
+
+## Powtórka partii z dziennika: plansze odbudowane z zapisu, strzały pokazuje kamera dowódcy.
+func _start_replay(record: Dictionary) -> void:
+	if not MatchRecord.is_valid(record):
+		return
+	_abandon()
+	net.leave()
+	online = false
+	hud.hide_end()
+	_contract = {}
+	_is_replay = true
+	_replay_record = record
+	var rep := MatchRecord.replay(record)
+	_prepare_session()
+	session.player_board = rep["player"]
+	session.enemy_board = rep["enemy"]
+	session.mode = int(record.get("mode", 0)) as GameSession.Mode
+	_rewarded = true
+	_recorded = true
+	player_grid.setup(session.player_board, true, "FLOTA WŁASNA")
+	enemy_grid.setup(session.enemy_board, false, "WODY WROGA")
+	_refresh_cards()
+	hud.set_mode("Powtórka · %s · %s" % [str(record.get("date", "")).replace("T", " ").left(16), "zwycięstwo" if record.get("won", false) else "porażka"])
+	_enter(State.ANIMATING)
+	hud.set_turn("Powtórka bitwy", true)
+	hud.set_hint("Spacja pomija strzał · Esc pomija resztę powtórki")
+	var events: Array[ShotEvent] = rep["events"]
+	if events.is_empty():
+		_on_queue_finished()
+		return
+	director.play(events)
+
+
+func _finish_replay() -> void:
+	enemy_grid.reveal_all(Palette.HOLO)
+	state = State.OVER
+	hud.set_action("KONIEC POWTÓRKI", false)
+	hud.set_end_rewards([])
+	hud.set_end_note("Powtórka z dziennika kapitana. Nagrody naliczono w oryginalnej partii.", Palette.TEXT_MUTED)
+	var r := _replay_record
+	hud.show_end(bool(r.get("won", false)), "Powtórka  %s\nStrzały  %d\nCelność  %d%%\nZatopione  %d · stracone %d" % [str(r.get("date", "")).replace("T", " ").left(16), int(r.get("shots", 0)), int(r.get("accuracy", 0)), int(r.get("sunk", 0)), int(r.get("lost", 0))])
 
 
 ## Nagroda za zakończoną partię (decyzja 010): raz na partię, tylko po jej faktycznym końcu.
@@ -700,6 +774,7 @@ func _start_battle() -> void:
 		net.set_ready()
 	else:
 		session.apply_player_armor()
+		_fleets = {"player": MatchRecord.snapshot_board(session.player_board), "enemy": MatchRecord.snapshot_board(session.enemy_board)}
 		_enter(State.PLAYER_TURN)
 
 
@@ -731,7 +806,7 @@ func _fire_at_cursor() -> void:
 		if session.weapon_charges(_weapon) <= 0:
 			_weapon = Weapons.BASIC
 		_enter(State.ANIMATING)
-		director.play(volley)
+		_play(volley)
 		return
 	if _is_excluded(_cursor):
 		hud.flash_toast("Tu nie może stać okręt: pole obok zatopionego", Palette.TEXT_MUTED)
@@ -751,6 +826,14 @@ func _fire_at_cursor() -> void:
 		sound.play("error", -4.0, 0.0)
 		return
 	_enter(State.ANIMATING)
+	_play(events)
+
+
+## Pokazuje strzały i dopisuje je do zapisu partii (gra z komputerem, nie powtórka).
+func _play(events: Array[ShotEvent]) -> void:
+	if not online and not _is_replay:
+		for e in events:
+			_shot_log.append(MatchRecord.shot_entry(e))
 	director.play(events)
 
 
@@ -823,9 +906,8 @@ func _on_event_presented(event: ShotEvent) -> void:
 			hud.flash_toast(("Pancerz wytrzymał · %s" if mine else "Twój pancerz wytrzymał · %s") % cell, Palette.ARMOR)
 		BoardModel.ShotResult.SUNK:
 			var cls: String = ShipMeshFactory.CLASS_NAMES.get(event.ship.length if event.ship else 1, "Okręt")
-			var board: BoardModel = session.enemy_board if mine else session.player_board
 			var total := FleetRules.CLASSIC_FLEET.size()
-			var lost := _enemy_sunk.size() if mine else board.sunk_count()
+			var lost := _enemy_sunk.size() if mine else _own_sunk  # stan pokazany, nie logiki
 			hud.show_sunk_banner(cls, mine, total - lost)
 
 
@@ -860,6 +942,9 @@ func _refresh_cards() -> void:
 func _on_queue_finished() -> void:
 	hud.show_feed(false)
 	if state == State.MENU:
+		return
+	if _is_replay:
+		_finish_replay()
 		return
 	if session.is_over():
 		_enter(State.OVER)
