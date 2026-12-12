@@ -31,6 +31,8 @@ uniform vec4 ripples[8];
 uniform float now = 0.0;
 uniform bool far_plane = false;
 uniform float far_hole = 0.0; // połowa boku głównej wody (lokalnie)
+// Spokojna woda nad planszami (decyzja 016, wydanie 2.0.1): fale nie mogą przykryć znaczników.
+uniform float board_calm = 0.22;
 varying vec2 local_xz;
 
 varying vec3 world_pos;
@@ -64,6 +66,12 @@ float ripple_field(vec2 xz) {
 	return r;
 }
 
+// 1 nad planszą i w pasie 0.6 wokół niej, dalej łagodnie do 0 (bez schodka na wodzie).
+float board_weight(vec2 xz, vec2 center) {
+	vec2 d = abs(xz - center) - vec2(board_half + 0.6);
+	return 1.0 - smoothstep(0.0, 1.6, max(d.x, d.y));
+}
+
 void vertex() {
 	local_xz = VERTEX.xz;
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -76,6 +84,12 @@ void vertex() {
 	offset += gerstner(vec4(-0.4, 0.8, 0.04 * wave_scale, 3.1), p, tangent, binormal, t);
 	offset += gerstner(vec4(0.9, -0.5, 0.03 * wave_scale, 1.9), p, tangent, binormal, t);
 	offset.y += ripple_field(p.xz) * 0.05;
+	// Nad planszami fale są przygaszone: znaczniki (pierścień, krzyżyk, kropka) leżą tuż nad
+	// wodą, a pełne fale w sztormie sięgały 0.3 i zalewały je. Przesunięcie w bok też gasimy,
+	// żeby siatka nie pływała względem znaczników. Normalne zostają, więc woda dalej żyje.
+	float wave_h = offset.y;
+	float on_board = max(board_weight(p.xz, board_a_center), board_weight(p.xz, board_b_center));
+	offset *= mix(1.0, board_calm, on_board);
 	if (far_plane) {
 		// Dalekie morze: bez przesunięć, sama mapa normalnych.
 		offset = vec3(0.0);
@@ -85,7 +99,7 @@ void vertex() {
 	VERTEX += offset;
 	NORMAL = normalize(cross(binormal, tangent));
 	world_pos = p + offset;
-	crest = offset.y;
+	crest = far_plane ? 0.0 : wave_h;
 }
 
 float grid_line(vec2 cell_uv, float width) {
