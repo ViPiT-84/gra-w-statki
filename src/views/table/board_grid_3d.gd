@@ -18,6 +18,8 @@ var _markers_root: Node3D
 var _ghost: Node3D
 var _preview_root: Node3D
 var _preview_mat: StandardMaterial3D
+## Malowanie własnych okrętów (wydanie 1.6), puste = standard.
+var livery: Dictionary = {}
 var _ship_nodes: Dictionary = {}  # Ship -> Node3D
 var _markers: Dictionary = {}  # Vector2i -> Node3D
 var _fires: Dictionary = {}  # Vector2i -> Node3D
@@ -135,7 +137,7 @@ func reveal_all(color: Color) -> void:
 
 
 func _add_ship_node(ship: Ship, color: Color) -> void:
-	var node := ShipMeshFactory.build(ship.length, color)
+	var node := ShipMeshFactory.build(ship.length, color, true, livery if reveal_ships else {})
 	var cells := ship.cells()
 	node.position = (cell_local(cells[0]) + cell_local(cells[-1])) * 0.5
 	if not ship.horizontal:

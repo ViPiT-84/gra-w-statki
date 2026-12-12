@@ -13,6 +13,12 @@ uniform vec4 base_color : source_color = vec4(0.43, 0.47, 0.51, 1.0);
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float rust = 0.6;
 uniform float bump_strength = 1.0;
+// Malowanie floty (wydanie 1.6): 0 = jednolite, 1 = kamuflaż oślepiający (pasy), 2 = kamuflaż łamany (plamy).
+uniform int pattern = 0;
+uniform vec4 pattern_color : source_color = vec4(0.1, 0.1, 0.12, 1.0);
+uniform vec4 antifoul : source_color = vec4(0.47, 0.17, 0.13, 1.0);
+
+
 
 varying vec3 lp;
 
@@ -48,6 +54,18 @@ float seam(float coord, float period, float width) {
 	return line * clamp(period / (px * 6.0), 0.0, 1.0);
 }
 
+float camo(vec2 p) {
+	if (pattern == 1) {
+		float k = (p.x * 1.0 + p.y * 2.4) / 0.16 + sin(p.x * 5.0) * 0.6;
+		return step(0.5, fract(k)) * step(fract(p.x / 0.9), 0.82);
+	}
+	if (pattern == 2) {
+		vec2 q = floor(p * vec2(9.0, 14.0)) + floor(p.yx * vec2(5.0, 7.0));
+		return step(0.55, hash(q));
+	}
+	return 0.0;
+}
+
 void vertex() {
 	lp = VERTEX;
 }
@@ -74,7 +92,7 @@ void fragment() {
 			metal = 0.2;
 		} else if (lp.y < -0.005) {
 			// Farba przeciwporostowa z nalotem przy linii wody.
-			col = vec3(0.47, 0.17, 0.13) * (1.0 + tone);
+			col = antifoul.rgb * (1.0 + tone);
 			col = mix(col, vec3(0.16, 0.2, 0.14), smoothstep(-0.03, -0.005, lp.y) * 0.5 * fbm(lp.xz * 30.0));
 			rough = 0.72;
 			metal = 0.1;
@@ -82,7 +100,7 @@ void fragment() {
 			col = vec3(0.09, 0.1, 0.11);
 			rough = 0.6;
 		} else {
-			col = base_color.rgb * (1.0 + tone);
+			col = mix(base_color.rgb, pattern_color.rgb, camo(lp.xy)) * (1.0 + tone);
 			// Zacieki rdzy spływające z pokładu i otworów ściekowych.
 			float streak = fbm(vec2(lp.x * 70.0, lp.y * 2.5 + lp.z));
 			float from_top = smoothstep(0.02, 0.16, lp.y);
@@ -137,7 +155,7 @@ void fragment() {
 		float seams = seam(uv.y, panel * 0.7, 0.0005) * 0.6;
 		float tone = (hash(floor(uv / panel)) - 0.5) * 0.015;
 		float grime = fbm(uv * 30.0) * 0.12;
-		col = base_color.rgb * (1.0 + tone - grime);
+		col = mix(base_color.rgb, pattern_color.rgb, camo(uv) * (1.0 - step(0.7, wn.y))) * (1.0 + tone - grime);
 		float streak = smoothstep(0.65, 0.85, fbm(vec2(uv.x * 80.0, uv.y * 3.0))) * rust * 0.5;
 		col = mix(col, vec3(0.32, 0.2, 0.12), streak * (1.0 - wn.y));
 		col *= 1.0 - seams * 0.08;

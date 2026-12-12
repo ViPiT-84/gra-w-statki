@@ -116,6 +116,29 @@ func _run() -> void:
 		game.hud.shipyard.open(profile)
 		await _shot("62_stocznia_dowodcy", 20)
 		game.hud.shipyard.close()
+	if _wants("malowania"):
+		game.hud.hide_end()
+		game._back_to_menu()
+		profile.xp = int(Career.RANKS[12]["xp"])
+		profile.coins = 6000
+		profile.medals = 10
+		for skin in Skins.CATALOG:
+			profile.skins_owned[skin["id"]] = true
+		profile.skin = "olsniewajacy"
+		game.hud.refresh_wallet(profile)
+		game.hud.shipyard.open(profile)
+		for f in 5:
+			await process_frame
+		for scroll in game.hud.shipyard.find_children("*", "ScrollContainer", true, false):
+			(scroll as ScrollContainer).scroll_vertical = 1400
+		await _shot("63_stocznia_malowania", 20)
+		game.hud.shipyard.close()
+		for id in ["olsniewajacy", "arktyka", "noc", "admiral"]:
+			profile.skin = id
+			game._new_game()
+			game._randomize_fleet()
+			game._set_view(CameraRig.View.DIORAMA)
+			await _shot("64_malowanie_" + id, 45)
 	quit()
 
 
