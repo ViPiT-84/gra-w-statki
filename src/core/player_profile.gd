@@ -21,6 +21,7 @@ var xp := 0  # doświadczenie dowódcy (decyzja 015)
 var missions_day := ""  # dzień, którego dotyczą misje (RRRR-MM-DD)
 var mission_progress: Dictionary = {}  # id misji -> postęp
 var missions_claimed: Dictionary = {}  # id misji -> true (nagroda wypłacona)
+var contract_stars: Dictionary = {}  # id kontraktu -> najlepszy wynik w gwiazdkach (wydanie 1.4)
 ## Nowo zdobyte osiągnięcia po ostatnim zakupie (nie jest zapisywane).
 var last_unlocked: Array[String] = []
 
@@ -160,6 +161,7 @@ func to_dict() -> Dictionary:
 		"missions_day": missions_day,
 		"mission_progress": mission_progress.duplicate(),
 		"missions_claimed": missions_claimed.keys(),
+		"contracts": contract_stars.duplicate(),
 	}
 
 
@@ -202,6 +204,11 @@ static func from_dict(data: Variant) -> PlayerProfile:
 		for key in raw_mp:
 			if not Missions.find(str(key)).is_empty():
 				profile.mission_progress[str(key)] = clampi(int(raw_mp[key]), 0, MAX_STAT)
+	var raw_cs: Variant = d.get("contracts", {})
+	if typeof(raw_cs) == TYPE_DICTIONARY:
+		for key in raw_cs:
+			if not Contracts.find(str(key)).is_empty():
+				profile.contract_stars[str(key)] = clampi(int(raw_cs[key]), 0, 3)
 	var raw_mc: Variant = d.get("missions_claimed", [])
 	if typeof(raw_mc) == TYPE_ARRAY:
 		for key in raw_mc:

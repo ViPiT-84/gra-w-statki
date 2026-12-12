@@ -19,6 +19,8 @@ const CATALOG := [
 	{"id": "torpedo_sink", "name": "Zatopiony torpedą", "desc": "Zatop okręt torpedą.", "stat": "torpedo_sinks", "target": 1, "coins": 100, "medals": 0, "hidden": true},
 	{"id": "sonar_10", "name": "Słuchacz głębin", "desc": "Użyj sonaru 10 razy.", "stat": "sonar_scans", "target": 10, "coins": 100, "medals": 1, "hidden": false},
 	{"id": "airstrike_sink", "name": "Eskadra", "desc": "Zatop okręt nalotem.", "stat": "airstrike_sinks", "target": 1, "coins": 100, "medals": 0, "hidden": true},
+	{"id": "campaign_10", "name": "Kampania bałtycka", "desc": "Zdobądź 10 gwiazdek w kontraktach.", "stat": "contract_stars", "target": 10, "coins": 150, "medals": 1, "hidden": false},
+	{"id": "campaign_30", "name": "Pan Bałtyku", "desc": "Zdobądź wszystkie 30 gwiazdek w kontraktach.", "stat": "contract_stars", "target": 30, "coins": 500, "medals": 3, "hidden": false},
 	{"id": "comeback", "name": "Cudem", "desc": "Wygraj, tracąc co najmniej 8 własnych okrętów.", "stat": "comebacks", "target": 1, "coins": 150, "medals": 1, "hidden": true},
 ]
 

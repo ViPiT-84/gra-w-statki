@@ -79,3 +79,11 @@ Każde wydanie: kod z testami, zielone CI (testy, playtest, fuzz, sieć, balans)
 - Dwa nowe osiągnięcia: „Słuchacz głębin” (10 użyć sonaru) i ukryte „Eskadra” (zatopienie nalotem).
 - Fuzz dostał Rejs z kompletem broni i losowy wybór broni (profil testowy, prawdziwy zapis jest odtwarzany).
 - Balans (60 partii na wariant): mocny gracz z pełnymi ulepszeniami wygrywa z trudnym 67% (limit 75%), komplet ulepszeń po 36 partiach.
+
+## 1.4: kampania bałtycka (kontrakty)
+
+- Logika w `src/core/contracts.gd` (klasa `Contracts`): 10 kontraktów odblokowywanych po kolei. Każdy ma poziom komputera, zgodę lub zakaz ulepszeń gracza, pancerz i salwy wroga oraz opcjonalny limit strzałów.
+- Gwiazdki: wygrana, celność powyżej progu, wygrana w limicie strzałów. Pierwsza wygrana płaci nagrodę kontraktu (80–400 monet, do 3 medali), każda nowa gwiazdka 30 monet. Rekord gwiazdek w profilu.
+- `GameSession.start_contract` ustawia warunki, a limit strzałów kończy partię porażką („skończyła się amunicja”).
+- Widok: ekran „Kampania” (`src/ui/campaign.gd`) z kartami kontraktów, warunkami i celami gwiazdek; przycisk w menu z liczbą gwiazdek; nazwa kontraktu i pozostałe strzały na pasku górnym; gwiazdki w raporcie. „Jeszcze raz” powtarza ten sam kontrakt.
+- Dwa osiągnięcia: 10 i 30 gwiazdek.

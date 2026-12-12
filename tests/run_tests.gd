@@ -602,6 +602,52 @@ func test_airstrike_and_sonar() -> void:
 	check(GameSession.new(1, AiOpponent.Difficulty.EASY).player_scan(Vector2i(1, 1)) == -1, "sonar tylko w Rejsie")
 
 
+func test_contracts_campaign() -> void:
+	check(Contracts.CAMPAIGN.size() == 10, "dziesięć kontraktów")
+	var best := {}
+	check(Contracts.is_unlocked("c01", best) and not Contracts.is_unlocked("c02", best), "na start dostępny tylko pierwszy")
+	best["c01"] = 1
+	check(Contracts.is_unlocked("c02", best), "gwiazdka odblokowuje następny")
+	var c := Contracts.find("c01")
+	var s := _summary(true, 50, 25, 10, AiOpponent.Difficulty.EASY)
+	s.cells_fired = 50
+	s.cells_hit = 25
+	check(Contracts.stars_for(c, s) == 3, "wygrana celna i szybka: 3 gwiazdki")
+	check(Contracts.stars_for(c, _summary(false, 50, 25, 3, AiOpponent.Difficulty.EASY)) == 0, "porażka: 0")
+	var profile := PlayerProfile.new()
+	s.contract_id = "c01"
+	var r1 := Progression.finish_match(profile, s, "2026-12-12")
+	check(r1.contract_stars == 3 and r1.contract_coins == int(c["coins"]) + 3 * Contracts.STAR_COINS, "pierwsza wygrana płaci kontrakt i gwiazdki")
+	var r2 := Progression.finish_match(profile, s, "2026-12-12")
+	check(r2.contract_coins == 0 and r2.contract_new_stars == 0, "powtórka bez poprawy nic nie płaci")
+	check(PlayerProfile.from_dict(JSON.parse_string(JSON.stringify(profile.to_dict()))).contract_stars.get("c01", 0) == 3, "gwiazdki przetrwają zapis")
+
+
+func test_contract_session_shot_limit() -> void:
+	var session := GameSession.new(11, AiOpponent.Difficulty.EASY)
+	var c := Contracts.find("c02").duplicate()
+	c["shot_limit"] = 3
+	session.start_contract(c, Loadout.new())
+	session.randomize_player_fleet()
+	check(session.shots_left() == 3, "limit strzałów")
+	var fired := 0
+	for y in 10:
+		for x in 10:
+			if session.is_over():
+				break
+			if session.enemy_board.can_target(Vector2i(x, y)):
+				session.player_shoot(Vector2i(x, y))
+				fired += 1
+	check(session.out_of_shots and not session.player_won() and session.player_shots == 3, "po 3 strzałach koniec amunicji, porażka")
+	check(session.make_summary().contract_id == "c02", "podsumowanie zna kontrakt")
+	var armored := GameSession.new(12, AiOpponent.Difficulty.EASY)
+	armored.start_contract(Contracts.find("c07"), Loadout.new())
+	var plates := 0
+	for ship in armored.enemy_board.ships:
+		plates += ship.armor_plates()
+	check(plates > 0 and armored.enemy_charges.get(Weapons.SALVO, 0) == 1, "kontrakt ustawia pancerz i salwy wroga")
+
+
 func _rejs_summary() -> MatchSummary:
 	var s := _summary(true, 50, 25, 10, AiOpponent.Difficulty.HARD)
 	s.mode = GameSession.Mode.REJS
@@ -743,7 +789,7 @@ func test_loadout_from_profile() -> void:
 func test_catalogs_are_consistent() -> void:
 	var ids := {}
 	var hidden := 0
-	var stat_keys := ["wins", "games", "sunk", "hard_wins", "sniper_wins", "quick_wins", "upgrades_bought", "armor_absorbed", "salvo_big_hits", "torpedo_sinks", "comebacks", "airstrike_sinks", "sonar_scans"]
+	var stat_keys := ["wins", "games", "sunk", "hard_wins", "sniper_wins", "quick_wins", "upgrades_bought", "armor_absorbed", "salvo_big_hits", "torpedo_sinks", "comebacks", "airstrike_sinks", "sonar_scans", "contract_stars"]
 	for a in Achievements.CATALOG:
 		check(not ids.has(a["id"]), "id osiągnięcia jest unikalne: %s" % a["id"])
 		ids[a["id"]] = true

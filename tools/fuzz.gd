@@ -30,11 +30,13 @@ func _run() -> void:
 	var test_profile := PlayerProfile.new()
 	for w in Weapons.SPECIAL:
 		test_profile.weapon_level[w] = Upgrades.charge_max(w)
+	for c in Contracts.CAMPAIGN:
+		test_profile.contract_stars[c["id"]] = 1
 	game.profile = test_profile
 	# Ważone działania: większość czasu gra toczy się normalnie, reszta to zakłócenia.
 	var weights := {"fire": 40, "fire_bad": 6, "new": 3, "random": 4, "start": 5, "menu": 4, "resume": 4,
 		"leave": 1, "skip": 6, "settings": 4, "action": 4, "place": 6, "cell_menu": 5, "tag": 4, "weather": 4,
-		"rejs": 3, "weapon": 8}
+		"rejs": 3, "weapon": 8, "contract": 3}
 	var bag: Array = []
 	for k in weights:
 		for i in weights[k]:
@@ -95,6 +97,9 @@ func _run() -> void:
 					game.hud.show_cell_tag(tag[0], tag[1], Vector2(rng.randf_range(0, 1600), rng.randf_range(0, 900)))
 			"rejs":
 				game.rejs = not game.rejs
+			"contract":
+				# Kampania (wydanie 1.4): losowy kontrakt, także w trakcie innej bitwy.
+				game._start_contract(Contracts.CAMPAIGN[rng.randi_range(0, Contracts.CAMPAIGN.size() - 1)]["id"])
 			"weapon":
 				var all: Array = [Weapons.BASIC] + Array(Weapons.SPECIAL)
 				game._select_weapon(all[rng.randi_range(0, all.size() - 1)])
