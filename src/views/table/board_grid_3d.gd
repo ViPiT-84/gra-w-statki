@@ -211,7 +211,7 @@ func show_marker(cell: Vector2i, state: BoardModel.CellState) -> Node3D:
 			var ring := MeshInstance3D.new()
 			ring.mesh = _ring_mesh()
 			ring.material_override = _glow_mat(Palette.MISS, 2.2)
-			ring.position.y = 0.12
+			ring.position.y = 0.14
 			ring.scale.y = 0.4
 			marker.add_child(ring)
 		BoardModel.CellState.HIT:
@@ -229,9 +229,9 @@ func show_marker(cell: Vector2i, state: BoardModel.CellState) -> Node3D:
 				_tile_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 				_tile_mat.albedo_color.a = 0.55
 			tile.material_override = _tile_mat
-			tile.position.y = 0.1
+			tile.position.y = 0.13
 			marker.add_child(tile)
-			_add_cross(marker, Palette.SUNK.lightened(0.25), 0.14)
+			_add_cross(marker, Palette.SUNK.lightened(0.25), 0.16)
 	for g in marker.get_children():
 		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_markers_root.add_child(marker)
@@ -282,7 +282,7 @@ func show_excluded(cell: Vector2i) -> void:
 	disk.radial_segments = 16
 	dot.mesh = disk
 	dot.material_override = _glow_mat(Palette.TEXT_MUTED, 0.6)
-	dot.position.y = 0.1
+	dot.position.y = 0.13
 	dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	marker.add_child(dot)
 	_markers_root.add_child(marker)

@@ -3,13 +3,29 @@ extends RefCounted
 ## Efekty proceduralne na cząsteczkach GPU: plusk, wybuch, ogień, dym, bąble.
 
 
-static func _particles(amount: int, lifetime: float, one_shot: bool, color_ramp: Gradient, size: float, additive := false, puff := false) -> GPUParticles3D:
+## Wspólne zasoby cząsteczek (wydanie 2.0.1): każdy wybuch, plusk i ogień tworzył od nowa
+## materiał, siatkę i teksturę gradientu (5–7 ms na efekt, a trafienie z zatopieniem to
+## kilka efektów naraz), co dawało przycięcia przy salwie. Teraz zasoby powstają raz na rodzaj.
+static var _shared: Dictionary = {}
+
+
+static func _particles(amount: int, lifetime: float, one_shot: bool, color_ramp: Gradient, size: float, additive := false, puff := false, variant: Variant = null) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
 	p.amount = amount
 	p.lifetime = lifetime
 	p.one_shot = one_shot
 	p.explosiveness = 0.9 if one_shot else 0.0
 	p.local_coords = false
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if one_shot:
+		p.emitting = true
+		p.finished.connect(p.queue_free)
+	# Wariant odróżnia efekty o tych samych barwach, ale innym kształcie emisji (np. wrak wzdłuż X i Z).
+	var key := [color_ramp.colors, size, additive, puff, amount, lifetime, one_shot, variant]
+	if _shared.has(key):
+		p.draw_pass_1 = _shared[key][0]
+		p.process_material = _shared[key][1]
+		return p
 	var quad := QuadMesh.new()
 	quad.size = Vector2(size, size)
 	var mat := StandardMaterial3D.new()
@@ -23,7 +39,6 @@ static func _particles(amount: int, lifetime: float, one_shot: bool, color_ramp:
 	mat.disable_receive_shadows = true
 	quad.material = mat
 	p.draw_pass_1 = quad
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var pm := ParticleProcessMaterial.new()
 	var ramp := GradientTexture1D.new()
 	ramp.gradient = color_ramp
@@ -31,14 +46,25 @@ static func _particles(amount: int, lifetime: float, one_shot: bool, color_ramp:
 	pm.angle_min = -180.0
 	pm.angle_max = 180.0
 	p.process_material = pm
-	if one_shot:
-		p.emitting = true
-		p.finished.connect(p.queue_free)
+	_shared[key] = [quad, pm]
 	return p
 
 
 static var _dot_cache: Texture2D
 static var _puff_cache: Texture2D
+
+## Przygotowanie wszystkich efektów przy starcie gry, żeby pierwszy wybuch w bitwie
+## nie płacił za budowę materiałów i tekstur (wydanie 2.0.1).
+static func prewarm() -> void:
+	_puff()
+	var made: Array[Node] = [explosion(Vector3.ZERO), explosion(Vector3.ZERO, true), splash(Vector3.ZERO), burning(Vector3.ZERO)]
+	for length in range(1, 5):
+		made.append(bubbles(Vector3.ZERO, length))
+		made.append(wreck_site(Vector3.ZERO, length, true, 0.0))
+		made.append(wreck_site(Vector3.ZERO, length, false, 0.0))
+	for n in made:
+		n.free()
+
 
 static func _soft_dot() -> Texture2D:
 	if _dot_cache:
@@ -267,11 +293,11 @@ static func wreck_site(at: Vector3, length: int, along_x: bool, seed: float) -> 
 	root.add_child(oil)
 	var ext := Vector3(length * 0.4, 0.05, 0.15) if along_x else Vector3(0.15, 0.05, length * 0.4)
 	# Gęsty dym zaraz po zatonięciu.
-	var heavy := _particles(14 * length, 3.5, false, _ramp([Color(0.08, 0.075, 0.07, 0.0), Color(0.1, 0.095, 0.09, 0.75), Color(0.3, 0.3, 0.32, 0.0)]), 0.7, false, true)
+	var heavy := _particles(14 * length, 3.5, false, _ramp([Color(0.08, 0.075, 0.07, 0.0), Color(0.1, 0.095, 0.09, 0.75), Color(0.3, 0.3, 0.32, 0.0)]), 0.7, false, true, along_x)
 	_smoke_setup(heavy, ext, 0.5, 1.0)
 	root.add_child(heavy)
 	# Cienka smuga, która zostaje do końca bitwy.
-	var wisp := _particles(4 * length, 5.0, false, _ramp([Color(0.2, 0.2, 0.2, 0.0), Color(0.25, 0.25, 0.26, 0.45), Color(0.5, 0.5, 0.52, 0.0)]), 0.5, false, true)
+	var wisp := _particles(4 * length, 5.0, false, _ramp([Color(0.2, 0.2, 0.2, 0.0), Color(0.25, 0.25, 0.26, 0.45), Color(0.5, 0.5, 0.52, 0.0)]), 0.5, false, true, along_x)
 	_smoke_setup(wisp, ext * 0.6, 0.25, 0.5)
 	root.add_child(wisp)
 	root.ready.connect(func():

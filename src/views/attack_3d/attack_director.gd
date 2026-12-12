@@ -269,20 +269,25 @@ func _apply_result(event: ShotEvent, grid: BoardGrid3D, target: Vector3, with_ef
 				grid.mark_wreck(event.ship, true)
 
 
+static var _projectile_mesh: SphereMesh
+
+
+## Pocisk: siatka i materiał wspólne dla wszystkich strzałów (wydanie 2.0.1, bez przycięć).
 func _make_projectile() -> Node3D:
+	if _projectile_mesh == null:
+		_projectile_mesh = SphereMesh.new()
+		_projectile_mesh.radius = 0.09
+		_projectile_mesh.height = 0.18
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color(1, 0.95, 0.8)
+		mat.emission_enabled = true
+		mat.emission = Palette.HIT
+		mat.emission_energy_multiplier = 6.0
+		_projectile_mesh.material = mat
 	var root := Node3D.new()
 	var core := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.09
-	sphere.height = 0.18
-	core.mesh = sphere
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1, 0.95, 0.8)
-	mat.emission_enabled = true
-	mat.emission = Palette.HIT
-	mat.emission_energy_multiplier = 6.0
-	core.material_override = mat
+	core.mesh = _projectile_mesh
 	root.add_child(core)
 	var light := OmniLight3D.new()
 	light.light_color = Palette.HIT
