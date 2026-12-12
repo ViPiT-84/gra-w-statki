@@ -738,6 +738,22 @@ func test_match_record_replays_identically() -> void:
 	check(sm["games"] == 20 and sm["best_accuracy"] == 24, "podsumowanie dziennika")
 
 
+func test_board_notes() -> void:
+	var notes := BoardNotes.new()
+	var c := Vector2i(3, 4)
+	check(notes.cycle(c) == BoardNotes.Kind.WATER, "pierwsze kliknięcie: woda")
+	check(notes.cycle(c) == BoardNotes.Kind.SUSPECT, "drugie: podejrzenie")
+	check(notes.cycle(c) == BoardNotes.Kind.NONE and notes.cells().is_empty(), "trzecie: brak notatki")
+	var board := BoardModel.new()
+	board.place_ship(Vector2i(0, 0), 2, true)
+	notes.set_note(Vector2i(0, 0), BoardNotes.Kind.SUSPECT)
+	notes.set_note(Vector2i(5, 5), BoardNotes.Kind.WATER)
+	board.shoot(Vector2i(0, 0))
+	var removed := notes.prune(board)
+	check(removed.size() == 1 and removed[0] == Vector2i(0, 0), "ostrzelane pole traci notatkę")
+	check(notes.count(BoardNotes.Kind.WATER) == 1 and notes.count(BoardNotes.Kind.SUSPECT) == 0, "liczniki notatek")
+
+
 func _rejs_summary() -> MatchSummary:
 	var s := _summary(true, 50, 25, 10, AiOpponent.Difficulty.HARD)
 	s.mode = GameSession.Mode.REJS

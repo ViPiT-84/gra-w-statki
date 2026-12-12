@@ -20,6 +20,7 @@ var _preview_root: Node3D
 var _preview_mat: StandardMaterial3D
 ## Malowanie własnych okrętów (wydanie 1.6), puste = standard.
 var livery: Dictionary = {}
+var _notes: Dictionary = {}  # Vector2i -> Node3D (ręczne notatki, wydanie 1.8)
 var _ship_nodes: Dictionary = {}  # Ship -> Node3D
 var _markers: Dictionary = {}  # Vector2i -> Node3D
 var _fires: Dictionary = {}  # Vector2i -> Node3D
@@ -35,6 +36,7 @@ func setup(p_board: BoardModel, p_reveal: bool, title: String) -> void:
 	_ship_nodes.clear()
 	_markers.clear()
 	_fires.clear()
+	_notes.clear()
 	_ghost = null
 	_preview_root = null
 
@@ -285,6 +287,22 @@ func show_excluded(cell: Vector2i) -> void:
 	marker.add_child(dot)
 	_markers_root.add_child(marker)
 	_markers[cell] = marker
+
+
+## Ręczna notatka gracza (wydanie 1.8): 0 usuwa, 1 woda (niebieska kreska), 2 podejrzenie („?”).
+func show_note(cell: Vector2i, kind: int) -> void:
+	if _notes.has(cell):
+		(_notes[cell] as Node3D).queue_free()
+		_notes.erase(cell)
+	if kind == 0:
+		return
+	var label := _flat_label("~" if kind == 1 else "?", UiTheme.display(true, 0), 96 if kind == 2 else 110)
+	label.modulate = Color(Palette.MISS, 0.75) if kind == 1 else Palette.HIT
+	label.position = cell_local(cell) + Vector3(0, 0.16, 0)
+	_markers_root.add_child(label)
+	_notes[cell] = label
+	label.scale = Vector3.ONE * 1.5
+	create_tween().tween_property(label, "scale", Vector3.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## Wynik sonaru (wydanie 1.3): ramka obszaru 3×3 i liczba pól okrętów na środku.
