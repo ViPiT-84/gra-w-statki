@@ -173,6 +173,10 @@ func _rebuild() -> void:
 	_body.add_child(_muted("Bronie działają tylko w Rejsie, mają ładunki na bitwę i kończą turę nawet po trafieniu."))
 	for weapon in Weapons.SPECIAL:
 		_weapon_card(weapon)
+	_section("Malowanie floty", GameIcon.Kind.SHIP, Color("#c9d2d8"))
+	_body.add_child(_muted("Malowania są tylko ozdobą: nie zmieniają zasad. Widać je na Twoich okrętach od następnego rozstawienia."))
+	for skin in Skins.CATALOG:
+		_skin_card(skin)
 	var earned := 0
 	for a in Achievements.CATALOG:
 		if profile.achievements.has(a["id"]):
@@ -206,6 +210,33 @@ func _commander_card(c: Dictionary) -> void:
 		button.text = "OD: %s" % Career.rank_name(int(c["rank"])).to_upper()
 		button.disabled = true
 	_card(portrait, "%s  ·  %s" % [c["role"], c["name"]], str(c["perk"]), Control.new(), null, button)
+
+
+func _skin_card(skin: Dictionary) -> void:
+	var id: String = skin["id"]
+	var owned := profile.owns_skin(id)
+	var swatch := SkinSwatch.new(skin)
+	var button := Button.new()
+	var price: Control = null
+	if profile.skin == id:
+		button.text = "NA OKRĘTACH"
+		button.disabled = true
+	elif owned:
+		button.text = "MALUJ"
+		button.pressed.connect(func():
+			profile.last_unlocked.clear()
+			_buy(profile.select_skin(id)))
+	elif profile.rank() < int(skin["rank"]):
+		button.text = "OD: %s" % Career.rank_name(int(skin["rank"])).to_upper()
+		button.disabled = true
+		swatch.dim = true
+		price = _price(int(skin["coins"]), int(skin["medals"]))
+	else:
+		button.text = "KUP"
+		button.disabled = profile.coins < int(skin["coins"]) or profile.medals < int(skin["medals"])
+		button.pressed.connect(func(): _buy(profile.buy_skin(id)))
+		price = _price(int(skin["coins"]), int(skin["medals"]))
+	_card(swatch, str(skin["name"]), str(skin["desc"]), Control.new(), price, button)
 
 
 func _armor_card(length: int) -> void:

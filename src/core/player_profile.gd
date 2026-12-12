@@ -22,6 +22,8 @@ var missions_day := ""  # dzień, którego dotyczą misje (RRRR-MM-DD)
 var mission_progress: Dictionary = {}  # id misji -> postęp
 var missions_claimed: Dictionary = {}  # id misji -> true (nagroda wypłacona)
 var commander := Commanders.DEFAULT  # wybrany dowódca (wydanie 1.5)
+var skin := Skins.DEFAULT  # malowanie floty (wydanie 1.6)
+var skins_owned: Dictionary = {}  # id malowania -> true
 var contract_stars: Dictionary = {}  # id kontraktu -> najlepszy wynik w gwiazdkach (wydanie 1.4)
 ## Nowo zdobyte osiągnięcia po ostatnim zakupie (nie jest zapisywane).
 var last_unlocked: Array[String] = []
@@ -74,6 +76,31 @@ func mission_value(id: String) -> int:
 
 func mission_done(id: String) -> bool:
 	return missions_claimed.has(id)
+
+
+func owns_skin(id: String) -> bool:
+	return id == Skins.DEFAULT or skins_owned.has(id)
+
+
+## Kupuje malowanie (monety, medale, wymagany stopień). Kupione od razu staje się aktywne.
+func buy_skin(id: String) -> bool:
+	var s := Skins.find(id)
+	if s.is_empty() or owns_skin(id) or rank() < int(s["rank"]) or coins < int(s["coins"]) or medals < int(s["medals"]):
+		return false
+	coins -= int(s["coins"])
+	medals -= int(s["medals"])
+	skins_owned[id] = true
+	skin = id
+	add_stat("skins_bought")
+	last_unlocked = Progression.award(self)
+	return true
+
+
+func select_skin(id: String) -> bool:
+	if not owns_skin(id):
+		return false
+	skin = id
+	return true
 
 
 func commander_unlocked(id: String) -> bool:
@@ -178,6 +205,8 @@ func to_dict() -> Dictionary:
 		"missions_claimed": missions_claimed.keys(),
 		"contracts": contract_stars.duplicate(),
 		"commander": commander,
+		"skin": skin,
+		"skins": skins_owned.keys(),
 	}
 
 
@@ -222,6 +251,13 @@ static func from_dict(data: Variant) -> PlayerProfile:
 				profile.mission_progress[str(key)] = clampi(int(raw_mp[key]), 0, MAX_STAT)
 	var raw_cmd := str(d.get("commander", Commanders.DEFAULT))
 	profile.commander = raw_cmd if not Commanders.find(raw_cmd).is_empty() else Commanders.DEFAULT
+	var raw_skins: Variant = d.get("skins", [])
+	if typeof(raw_skins) == TYPE_ARRAY:
+		for key in raw_skins:
+			if not Skins.find(str(key)).is_empty():
+				profile.skins_owned[str(key)] = true
+	var raw_skin := str(d.get("skin", Skins.DEFAULT))
+	profile.skin = raw_skin if profile.owns_skin(raw_skin) else Skins.DEFAULT
 	var raw_cs: Variant = d.get("contracts", {})
 	if typeof(raw_cs) == TYPE_DICTIONARY:
 		for key in raw_cs:

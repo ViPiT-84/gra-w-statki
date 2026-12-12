@@ -94,3 +94,10 @@ Każde wydanie: kod z testami, zielone CI (testy, playtest, fuzz, sieć, balans)
 - Umiejętność działa w Rejsie i w kontraktach z ulepszeniami (przez `Loadout.commander`), nigdy w grze klasycznej ani sieciowej.
 - Widok: sekcja „Dowódca floty” na górze Stoczni z portretami rysowanymi wektorowo (`src/ui/commander_portrait.gd`), wiersz premii kwatermistrza w raporcie.
 - Ekonomia bez zmian w widełkach (komplet ulepszeń po 36 partiach).
+
+## 1.6: malowania floty
+
+- Logika w `src/core/skins.gd` (klasa `Skins`): sześć malowań od szarego bałtyckiego po złotą flotę admirała. Ceny 400–1500 monet, droższe także medale i stopień kariery. Czysto kosmetyczne: ujście na monety bez wpływu na balans (research: ekonomia).
+- Shader okrętów (`assets/shaders/ship.gdshader`) dostał wzory: kamuflaż oślepiający (pasy z 1918 r.) i łamany (plamy), kolor wzoru i kolor farby przeciwporostowej. `ShipMeshFactory.build` przyjmuje malowanie, `BoardGrid3D.livery` stosuje je tylko do własnej floty.
+- Stocznia: sekcja „Malowanie floty” z próbkami (`src/ui/skin_swatch.gd`). Nowe malowanie widać od razu w menu i przy rozstawianiu.
+- Osiągnięcie „Świeża farba”. Podgląd wszystkich malowań: `tools/skin_preview.gd`.

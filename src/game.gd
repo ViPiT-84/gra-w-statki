@@ -323,6 +323,7 @@ func _prepare_session() -> void:
 	weather = Weather.new(randi(), Weather.Kind.CALM if randf() < 0.6 else Weather.Kind.BREEZE)
 	_update_mood(false)
 	ocean.clear_ripples()
+	player_grid.livery = Skins.livery(profile.skin)
 	player_grid.setup(session.player_board, true, "FLOTA WŁASNA")
 	enemy_grid.setup(session.enemy_board, false, "WODY WROGA")
 	hud.clear_log()
@@ -604,6 +605,11 @@ func _reward_lines() -> Array:
 func _on_profile_changed() -> void:
 	ProfileStore.save_profile(profile)
 	hud.refresh_wallet(profile)
+	# Nowe malowanie widać od razu, gdy okręty nie biorą udziału w bitwie.
+	var livery := Skins.livery(profile.skin)
+	if livery != player_grid.livery and (state == State.MENU or state == State.PLACEMENT):
+		player_grid.livery = livery
+		player_grid.rebuild_ships()
 
 
 func _select_weapon(weapon: String) -> void:

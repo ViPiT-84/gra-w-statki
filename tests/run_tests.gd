@@ -673,6 +673,24 @@ func test_commanders() -> void:
 	check(classic.make_summary().commander == "", "w grze klasycznej dowódca nie działa")
 
 
+func test_skins_shop() -> void:
+	var p := PlayerProfile.new()
+	check(p.skin == Skins.DEFAULT and p.owns_skin(Skins.DEFAULT), "standard od początku")
+	check(Skins.livery(Skins.DEFAULT).is_empty(), "standard nie zmienia wyglądu")
+	check(not p.buy_skin("granat"), "bez monet nie kupisz")
+	p.coins = 1000
+	check(p.buy_skin("granat") and p.skin == "granat" and p.coins == 600 + 50, "zakup ustawia malowanie (osiągnięcie dopłaca 50)")
+	check(not p.buy_skin("granat"), "drugi raz nie kupisz")
+	check(not p.buy_skin("arktyka"), "arktyka wymaga stopnia")
+	check(p.select_skin(Skins.DEFAULT) and not p.select_skin("noc"), "wybór tylko posiadanych")
+	p.select_skin("granat")
+	var back := PlayerProfile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check(back.skin == "granat" and back.owns_skin("granat"), "malowanie przetrwa zapis")
+	check(PlayerProfile.from_dict({"skin": "noc"}).skin == Skins.DEFAULT, "nieposiadane malowanie z pliku jest odrzucane")
+	for s in Skins.CATALOG:
+		check(s.has("hull") and s.has("pattern"), "malowanie %s ma kolory" % s["id"])
+
+
 func _rejs_summary() -> MatchSummary:
 	var s := _summary(true, 50, 25, 10, AiOpponent.Difficulty.HARD)
 	s.mode = GameSession.Mode.REJS
@@ -814,7 +832,7 @@ func test_loadout_from_profile() -> void:
 func test_catalogs_are_consistent() -> void:
 	var ids := {}
 	var hidden := 0
-	var stat_keys := ["wins", "games", "sunk", "hard_wins", "sniper_wins", "quick_wins", "upgrades_bought", "armor_absorbed", "salvo_big_hits", "torpedo_sinks", "comebacks", "airstrike_sinks", "sonar_scans", "contract_stars"]
+	var stat_keys := ["wins", "games", "sunk", "hard_wins", "sniper_wins", "quick_wins", "upgrades_bought", "armor_absorbed", "salvo_big_hits", "torpedo_sinks", "comebacks", "airstrike_sinks", "sonar_scans", "contract_stars", "skins_bought"]
 	for a in Achievements.CATALOG:
 		check(not ids.has(a["id"]), "id osiągnięcia jest unikalne: %s" % a["id"])
 		ids[a["id"]] = true

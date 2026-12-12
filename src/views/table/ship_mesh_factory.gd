@@ -30,9 +30,10 @@ static func _mat(color: Color, roughness := 0.65, metallic := 0.35) -> StandardM
 
 
 ## Materiał okrętu z proceduralną teksturą (shader ship.gdshader, tryby opisane w nim).
-static func _ship_mat(mode: int, color: Color, tint: Color) -> ShaderMaterial:
+static func _ship_mat(mode: int, color: Color, tint: Color, livery: Dictionary = {}) -> ShaderMaterial:
 	# Materiały są wspólne dla okrętów o tym samym kolorze: mniej zmian stanu karty graficznej.
-	var key := [mode, color, tint]
+	var pattern := int(livery.get("pattern", 0)) if mode <= 1 else 0
+	var key := [mode, color, tint, pattern, livery.get("pattern_color", Color.BLACK), livery.get("antifoul", Color.BLACK)]
 	if _mat_cache.has(key):
 		return _mat_cache[key]
 	var m := ShaderMaterial.new()
@@ -40,6 +41,11 @@ static func _ship_mat(mode: int, color: Color, tint: Color) -> ShaderMaterial:
 	m.set_shader_parameter("mode", mode)
 	m.set_shader_parameter("base_color", color)
 	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("pattern", pattern)
+	if livery.has("pattern_color"):
+		m.set_shader_parameter("pattern_color", livery["pattern_color"])
+	if livery.has("antifoul"):
+		m.set_shader_parameter("antifoul", livery["antifoul"])
 	_mat_cache[key] = m
 	return m
 
@@ -47,8 +53,8 @@ static func _ship_mat(mode: int, color: Color, tint: Color) -> ShaderMaterial:
 static var _mat_cache: Dictionary = {}
 
 
-static func _hull_mat(tint: Color, sub := false) -> ShaderMaterial:
-	return _ship_mat(3 if sub else 1, HULL_GREY, tint)
+static func _hull_mat(tint: Color, sub := false, livery: Dictionary = {}) -> ShaderMaterial:
+	return _ship_mat(3 if sub else 1, livery.get("hull", HULL_GREY), tint, livery)
 
 
 const FOAM_SHADER := preload("res://assets/shaders/foam.gdshader")
@@ -504,15 +510,16 @@ static var _light_mesh: QuadMesh
 static var _light_mat: ShaderMaterial
 
 
-static func build(length: int, tint: Color = Color.WHITE, foam := true) -> Node3D:
+## livery: malowanie floty gracza (wydanie 1.6, klucze jak w Skins.CATALOG), puste = szary standard.
+static func build(length: int, tint: Color = Color.WHITE, foam := true, livery: Dictionary = {}) -> Node3D:
 	var root := Node3D.new()
 	_mast_tops.clear()
 	var bridge_x := 0.0
 	root.name = CLASS_NAMES.get(length, "Okret")
-	var hull_mat := _hull_mat(tint, length == 1)
-	var grey := _ship_mat(0, HULL_GREY, tint)
-	var deck_grey := _ship_mat(0, DECK_GREY, tint)
-	var dark := _ship_mat(0, STEEL_DARK, tint)
+	var hull_mat := _hull_mat(tint, length == 1, livery)
+	var grey := _ship_mat(0, livery.get("steel", HULL_GREY), tint, livery)
+	var deck_grey := _ship_mat(0, livery.get("deck", DECK_GREY), tint)
+	var dark := _ship_mat(0, livery.get("dark", STEEL_DARK), tint)
 	var black := _ship_mat(0, Color("#17191b"), tint)
 	var glass := _ship_mat(4, HULL_GREY, tint)
 	var boat := _ship_mat(0, Color("#a9a69c"), tint)
