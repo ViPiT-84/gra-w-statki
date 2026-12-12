@@ -11,7 +11,11 @@ var first_win_bonus := 0  # premia za pierwszą wygraną dnia (nie podlega obni�
 var achievement_coins := 0
 var medals := 0
 var achievements: Array[String] = []  # id nowo zdobytych osiągnięć
+var xp := 0  # doświadczenie za partię (decyzja 015)
+var promotions: Array[int] = []  # nowe stopnie zdobyte tą partią
+var promotion_coins := 0
+var promotion_medals := 0
 
 
 func total_coins() -> int:
-	return coins + first_win_bonus + achievement_coins
+	return coins + first_win_bonus + achievement_coins + promotion_coins

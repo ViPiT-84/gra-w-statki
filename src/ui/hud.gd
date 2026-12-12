@@ -86,6 +86,10 @@ var shipyard: Shipyard
 var wallet_label: Label
 var medals_label: Label
 var _wallet_row: Control
+var rank_badge: RankBadge
+var rank_label: Label
+var rank_xp_label: Label
+var rank_bar: ProgressBar
 var _menu_panel: PanelContainer
 var _menu_tween: Tween
 var _end_panel: PanelContainer
@@ -761,6 +765,7 @@ func _build_main_page(page: VBoxContainer) -> void:
 	_wallet_row.add_child(medals_label)
 	yard_row.add_child(_wallet_row)
 	page.add_child(yard_row)
+	page.add_child(_build_career_row())
 	new_game_button = Button.new()
 	new_game_button.text = "NOWA BITWA"
 	new_game_button.theme_type_variation = "ActionButton"
@@ -802,6 +807,43 @@ func _build_main_page(page: VBoxContainer) -> void:
 	var quit := _plain("WYJŚCIE Z GRY")
 	quit.pressed.connect(func(): quit_requested.emit())
 	page.add_child(quit)
+
+
+## Kariera dowódcy (decyzja 015): naszywka, stopień i pasek XP do następnego awansu.
+func _build_career_row() -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	rank_badge = RankBadge.new(0, 34)
+	row.add_child(rank_badge)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 3)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(col)
+	var top := HBoxContainer.new()
+	col.add_child(top)
+	rank_label = Label.new()
+	rank_label.add_theme_font_override("font", UiTheme.display(true, 1))
+	rank_label.add_theme_font_size_override("font_size", 18)
+	rank_label.add_theme_color_override("font_color", GameIcon.GOLD)
+	rank_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(rank_label)
+	rank_xp_label = Label.new()
+	rank_xp_label.theme_type_variation = "Mono"
+	rank_xp_label.add_theme_font_size_override("font_size", 12)
+	rank_xp_label.add_theme_color_override("font_color", Palette.TEXT_MUTED)
+	top.add_child(rank_xp_label)
+	rank_bar = ProgressBar.new()
+	rank_bar.show_percentage = false
+	rank_bar.custom_minimum_size = Vector2(0, 6)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(1, 1, 1, 0.08)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = GameIcon.GOLD
+	rank_bar.add_theme_stylebox_override("background", bg)
+	rank_bar.add_theme_stylebox_override("fill", fill)
+	col.add_child(rank_bar)
+	row.tooltip_text = "Stopień dowódcy. XP zdobywasz w każdej partii, a awans daje monety (co trzeci stopień także medal)."
+	return row
 
 
 ## Ekran ustawień: wszystko w jednym miejscu, zmiany działają od razu i są zapisywane.
@@ -1395,7 +1437,11 @@ func set_end_rewards(lines: Array) -> void:
 		var d: Dictionary = line
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
-		var icon := GameIcon.new(d.get("icon", GameIcon.Kind.COIN), 24 if d.get("badge", false) else 20)
+		var icon: Control
+		if d.has("rank"):
+			icon = RankBadge.new(int(d["rank"]), 28)
+		else:
+			icon = GameIcon.new(d.get("icon", GameIcon.Kind.COIN), 24 if d.get("badge", false) else 20)
 		row.add_child(icon)
 		var label := Label.new()
 		label.theme_type_variation = "Mono"
@@ -1430,6 +1476,13 @@ func update_weapons(session: GameSession, selected: String, active: bool) -> voi
 func refresh_wallet(profile: PlayerProfile) -> void:
 	wallet_label.text = str(profile.coins)
 	medals_label.text = str(profile.medals)
+	var rank := profile.rank()
+	rank_badge.rank = rank
+	rank_label.text = Career.rank_name(rank).to_upper()
+	var prog := Career.progress(profile.xp)
+	rank_bar.max_value = prog.y
+	rank_bar.value = prog.x
+	rank_xp_label.text = "%d XP · najwyższy stopień" % profile.xp if Career.is_max(rank) else "%d / %d XP do awansu" % [prog.x, prog.y]
 
 
 ## Ustawia przełącznik trybu bez wysyłania sygnału (np. po wczytaniu ustawień).

@@ -1,0 +1,61 @@
+extends SceneTree
+## Zrzuty ekranów z drogi do 2.0 (decyzje 015+): kariera, misje, nowe bronie i ekrany.
+##   xvfb-run -a godot --resolution 1600x900 --script res://tools/capture_premium.gd -- <katalog> [etap]
+## Etap (np. "kariera") ogranicza zrzuty do jednej grupy; bez niego robi wszystkie.
+
+var out_dir := "user://shots_premium"
+var only := ""
+
+
+func _init() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0:
+		out_dir = args[0]
+	if args.size() > 1:
+		only = args[1]
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	_run.call_deferred()
+
+
+func _shot(name: String, frames := 20) -> void:
+	for i in frames:
+		await process_frame
+	var img := root.get_viewport().get_texture().get_image()
+	img.save_png(out_dir.path_join(name + ".png"))
+	print("zapisano ", name)
+
+
+func _wants(group: String) -> bool:
+	return only == "" or only == group
+
+
+func _run() -> void:
+	var game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	var profile: PlayerProfile = game.profile
+	await _shot("00_start", 30)
+	if _wants("kariera"):
+		profile.coins = 820
+		profile.medals = 2
+		profile.xp = 1180
+		game.hud.refresh_wallet(profile)
+		await _shot("50_menu_kariera", 10)
+		await _end_screen(game, profile)
+		await _shot("51_awans_po_bitwie", 40)
+	quit()
+
+
+## Ekran końca wygranej partii z nagrodą (flota wroga zatopiona „ręcznie”).
+func _end_screen(game, profile: PlayerProfile) -> void:
+	game.hud.hide_end()
+	game._new_game()
+	game._randomize_fleet()
+	game._start_battle()
+	for ship in game.session.enemy_board.ships:
+		for c in ship.cells():
+			while game.session.enemy_board.can_target(c):
+				game.session.enemy_board.shoot(c)
+	game.session.player_shots = 48
+	game.session.cells_fired = 48
+	game.session.cells_hit = 22
+	game._enter(game.State.OVER)

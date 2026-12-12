@@ -30,8 +30,14 @@ static func finish_match(profile: PlayerProfile, summary: MatchSummary, today: S
 			profile.add_stat("comebacks")
 	for key in ["salvo_big_hits", "torpedo_sinks", "armor_absorbed"]:
 		profile.add_stat(key, int(summary.stats.get(key, 0)))
+	reward.xp = Career.xp_for(summary)
 	var coins_before := profile.coins
 	var medals_before := profile.medals
+	reward.promotions = profile.add_xp(reward.xp)
+	reward.promotion_coins = profile.coins - coins_before
+	reward.promotion_medals = profile.medals - medals_before
+	coins_before = profile.coins
+	medals_before = profile.medals
 	reward.achievements = award(profile)
 	reward.achievement_coins = profile.coins - coins_before
 	reward.medals = profile.medals - medals_before

@@ -153,3 +153,7 @@ Te same testy i test gry sieciowej uruchamia GitHub Actions przy każdym pull re
 ## Zasady (klasyczne polskie)
 
 Plansza 10×10, flota: 1× czteromasztowiec, 2× trójmasztowiec, 3× dwumasztowiec, 4× jednomasztowiec. Statki nie mogą się stykać, także rogami. Po trafieniu strzelasz dalej.
+
+## Nowe w 1.1 (decyzja 015)
+
+- **Kariera dowódcy**: XP za każdą partię i 15 stopni marynarki z naszywkami; awans płaci monety, co trzeci stopień medal.

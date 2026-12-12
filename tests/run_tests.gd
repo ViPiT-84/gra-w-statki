@@ -499,6 +499,33 @@ func test_full_rejs_game_with_armor_and_weapons_ends() -> void:
 		check(session.weapon_charges(Weapons.SALVO) >= 0 and session.weapon_charges(Weapons.TORPEDO) >= 0, "ładunki nie są ujemne")
 
 
+func test_career_xp_and_ranks() -> void:
+	var win := Career.xp_for(_summary(true, 50, 25, 10, AiOpponent.Difficulty.NORMAL))
+	var loss := Career.xp_for(_summary(false, 60, 20, 4, AiOpponent.Difficulty.NORMAL))
+	check(win > loss and loss > 0, "wygrana daje więcej XP, porażka też coś (%d / %d)" % [win, loss])
+	check(Career.xp_for(_summary(true, 50, 25, 10, AiOpponent.Difficulty.HARD)) > win, "trudny poziom daje więcej XP")
+	check(Career.rank_for(0) == 0 and Career.rank_for(149) == 0 and Career.rank_for(150) == 1, "progi stopni")
+	check(Career.is_max(Career.rank_for(Career.MAX_XP)), "najwyższy stopień na szczycie")
+	var p := Career.progress(275)
+	check(p == Vector2i(125, 250), "postęp do następnego stopnia (jest %s)" % p)
+	for i in range(1, Career.RANKS.size()):
+		check(int(Career.RANKS[i]["xp"]) > int(Career.RANKS[i - 1]["xp"]), "progi rosną, stopień %d" % i)
+
+
+func test_profile_promotions_pay_once() -> void:
+	var profile := PlayerProfile.new()
+	var promoted := profile.add_xp(850)
+	check(promoted.size() == 3 and promoted[0] == 1 and promoted[2] == 3, "skok o trzy stopnie naraz (jest %s)" % [promoted])
+	check(profile.coins == Career.rank_up_coins(1) + Career.rank_up_coins(2) + Career.rank_up_coins(3), "monety za awanse")
+	check(profile.medals == 1, "medal za trzeci stopień")
+	check(profile.add_xp(10).is_empty(), "bez awansu bez nagrody")
+	var back := PlayerProfile.from_dict(JSON.parse_string(JSON.stringify(profile.to_dict())))
+	check(back.xp == 860 and back.rank() == 3, "XP przetrwa zapis")
+	check(PlayerProfile.from_dict({"xp": -5}).xp == 0, "ujemne XP jest przycinane")
+	var reward := Progression.finish_match(PlayerProfile.new(), _summary(true, 40, 25, 10, AiOpponent.Difficulty.HARD), "2026-12-12")
+	check(reward.xp > 0 and reward.promotions.size() >= 1, "partia daje XP i awans z marynarza")
+
+
 func _summary(won: bool, shots: int, hits: int, sunk: int, difficulty: AiOpponent.Difficulty) -> MatchSummary:
 	var s := MatchSummary.new()
 	s.won = won
@@ -533,7 +560,7 @@ func test_finish_match_updates_stats_and_awards() -> void:
 	check("wins_1" in reward.achievements and "hard_win" in reward.achievements, "osiągnięcia za pierwszą wygraną i trudny poziom")
 	check("sniper" in reward.achievements and "quick_win" in reward.achievements, "celność 60% i 50 strzałów dają osiągnięcia")
 	check(reward.medals == 5, "medale z osiągnięć: 1+2+1+1 (jest %d)" % reward.medals)
-	check(profile.medals == reward.medals, "medale trafiają do profilu")
+	check(profile.medals == reward.medals + reward.promotion_medals, "medale trafiają do profilu")
 	check(profile.coins == reward.total_coins(), "monety w profilu to nagroda za partię i osiągnięcia")
 	check(Progression.award(profile).is_empty(), "osiągnięcia nie są przyznawane dwa razy")
 
