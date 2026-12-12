@@ -32,6 +32,7 @@ static func finish_match(profile: PlayerProfile, summary: MatchSummary, today: S
 		profile.add_stat(key, int(summary.stats.get(key, 0)))
 	reward.xp = Career.xp_for(summary)
 	_apply_missions(profile, summary, today, reward)
+	_apply_contract(profile, summary, reward)
 	var coins_before := profile.coins
 	var medals_before := profile.medals
 	reward.promotions = profile.add_xp(reward.xp)
@@ -80,3 +81,24 @@ static func _apply_missions(profile: PlayerProfile, summary: MatchSummary, today
 	if not reward.missions_done.is_empty() and profile.missions_claimed.size() >= today_ids.size():
 		reward.mission_medals = Missions.ALL_DONE_MEDALS
 		profile.add_medals(reward.mission_medals)
+
+
+## Kontrakt (wydanie 1.4): rekord gwiazdek, nagroda za pierwszą wygraną i monety za nowe gwiazdki.
+static func _apply_contract(profile: PlayerProfile, summary: MatchSummary, reward: Reward) -> void:
+	var contract := Contracts.find(summary.contract_id)
+	if contract.is_empty():
+		return
+	var id := summary.contract_id
+	var before := int(profile.contract_stars.get(id, 0))
+	reward.contract_stars = Contracts.stars_for(contract, summary)
+	if reward.contract_stars <= before:
+		return
+	reward.contract_new_stars = reward.contract_stars - before
+	profile.contract_stars[id] = reward.contract_stars
+	reward.contract_coins = Contracts.STAR_COINS * reward.contract_new_stars
+	if before == 0:
+		reward.contract_coins += int(contract["coins"])
+		reward.contract_medals = int(contract["medals"])
+	profile.add_coins(reward.contract_coins)
+	profile.add_medals(reward.contract_medals)
+	profile.add_stat("contract_stars", reward.contract_new_stars)

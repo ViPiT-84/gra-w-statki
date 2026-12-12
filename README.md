@@ -159,3 +159,4 @@ Plansza 10×10, flota: 1× czteromasztowiec, 2× trójmasztowiec, 3× dwumasztow
 - **Kariera dowódcy**: XP za każdą partię i 15 stopni marynarki z naszywkami; awans płaci monety, co trzeci stopień medal.
 - **Misje dnia** (1.2): trzy zadania dziennie z nagrodą w monetach i XP, komplet daje medal.
 - **Nalot i sonar** (1.3): bomby na kwadrat 2×2 i rozpoznanie obszaru 3×3 bez utraty tury.
+- **Kampania bałtycka** (1.4): 10 kontraktów z warunkami i gwiazdkami.

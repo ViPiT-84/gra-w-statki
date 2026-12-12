@@ -28,6 +28,10 @@ var charges: Dictionary = {}
 var enemy_charges: Dictionary = {}
 ## Liczniki z partii do osiągnięć.
 var stats: Dictionary = {"salvo_big_hits": 0, "torpedo_sinks": 0, "armor_absorbed": 0, "airstrike_sinks": 0, "sonar_scans": 0}
+## Kontrakt (wydanie 1.4): id, limit strzałów gracza (0 = brak) i czy skończyła się amunicja.
+var contract_id := ""
+var shot_limit := 0
+var out_of_shots := false
 var _over := false
 var _player_armored := false
 var _volley_counter := 0
@@ -58,6 +62,34 @@ func start_rejs(p_loadout: Loadout) -> void:
 	charges = p_loadout.charges.duplicate()
 	enemy_charges = Upgrades.enemy_weapons(ai.difficulty)
 	_apply_armor(enemy_board, Upgrades.enemy_armor(ai.difficulty))
+
+
+## Bitwa kontraktu (wydanie 1.4): warunki z katalogu Contracts. Ulepszenia gracza tylko wtedy,
+## gdy kontrakt na to pozwala; pancerz i salwy wroga zawsze z kontraktu.
+func start_contract(contract: Dictionary, p_loadout: Loadout) -> void:
+	if remote or contract.is_empty():
+		return
+	mode = Mode.REJS
+	contract_id = str(contract["id"])
+	shot_limit = int(contract["shot_limit"])
+	loadout = p_loadout if contract["rejs"] else Loadout.classic()
+	charges = loadout.charges.duplicate()
+	enemy_charges = {Weapons.SALVO: int(contract["enemy_salvos"])} if int(contract["enemy_salvos"]) > 0 else {}
+	_apply_armor(enemy_board, contract["enemy_armor"])
+
+
+func shots_left() -> int:
+	return maxi(0, shot_limit - player_shots) if shot_limit > 0 else -1
+
+
+## Po akcji gracza: gdy limit strzałów się wyczerpał, a flota wroga pływa, partia jest przegrana.
+func _check_shot_limit(events: Array[ShotEvent]) -> bool:
+	if shot_limit <= 0 or player_shots < shot_limit or enemy_board.all_sunk() or events.is_empty():
+		return false
+	_over = true
+	out_of_shots = true
+	events[-1].ends_game = true
+	return true
 
 
 ## Nakłada pancerz na rozstawioną flotę gracza. Wywoływać raz, przy starcie bitwy.
@@ -128,6 +160,8 @@ func player_shoot(cell: Vector2i) -> Array[ShotEvent]:
 		_over = true
 		event.ends_game = true
 		return events
+	if _check_shot_limit(events):
+		return events
 	if result == BoardModel.ShotResult.MISS:
 		events.append_array(_enemy_turn())
 	return events
@@ -179,6 +213,8 @@ func player_fire(weapon: String, cell: Vector2i, horizontal: bool = true) -> Arr
 		_over = true
 		events[-1].ends_game = true
 		return events
+	if _check_shot_limit(events):
+		return events
 	events.append_array(_enemy_turn())
 	return events
 
@@ -208,6 +244,7 @@ func make_summary() -> MatchSummary:
 	summary.difficulty = ai.difficulty
 	summary.mode = mode
 	summary.stats = stats.duplicate()
+	summary.contract_id = contract_id
 	return summary
 
 

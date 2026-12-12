@@ -85,6 +85,28 @@ func _run() -> void:
 			(scroll as ScrollContainer).scroll_vertical = 820
 		await _shot("58_stocznia_nowe_bronie", 20)
 		game.hud.shipyard.close()
+	if _wants("kampania"):
+		game.hud.hide_end()
+		game._back_to_menu()
+		profile.contract_stars = {"c01": 3, "c02": 2, "c03": 1}
+		game.hud.refresh_wallet(profile)
+		game.hud.campaign.open(profile)
+		await _shot("59_kampania", 20)
+		game.hud.campaign.close()
+		game._start_contract("c04")
+		game._randomize_fleet()
+		game._start_battle()
+		game._set_view(CameraRig.View.DIORAMA)
+		await _shot("60_kontrakt_bitwa", 40)
+		for ship in game.session.enemy_board.ships:
+			for c in ship.cells():
+				while game.session.enemy_board.can_target(c):
+					game.session.enemy_board.shoot(c)
+		game.session.player_shots = 58
+		game.session.cells_fired = 58
+		game.session.cells_hit = 24
+		game._enter(game.State.OVER)
+		await _shot("61_kontrakt_wynik", 40)
 	quit()
 
 

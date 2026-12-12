@@ -32,6 +32,8 @@ signal weapon_selected(weapon: String)
 signal cell_menu_chosen(id: int)
 signal music_toggled(on: bool)
 signal weather_toggled(on: bool)
+signal again_requested
+signal campaign_requested
 
 const FEED_SHADER := preload("res://assets/shaders/feed_overlay.gdshader")
 const SIDE_WIDTH := 280
@@ -83,6 +85,8 @@ var end_again: Button
 var end_note: Label
 var weapon_bar: WeaponBar
 var shipyard: Shipyard
+var campaign: Campaign
+var campaign_button: Button
 var wallet_label: Label
 var medals_label: Label
 var _wallet_row: Control
@@ -185,6 +189,8 @@ func _ready() -> void:
 	_build_end()
 	shipyard = Shipyard.new()
 	root.add_child(shipyard)
+	campaign = Campaign.new()
+	root.add_child(campaign)
 	_build_cell_tools()
 	_wipe = ScreenWipe.new()
 	root.add_child(_wipe)
@@ -769,6 +775,12 @@ func _build_main_page(page: VBoxContainer) -> void:
 	page.add_child(yard_row)
 	page.add_child(_build_career_row())
 	page.add_child(_build_missions_box())
+	campaign_button = _plain("KAMPANIA  ·  KONTRAKTY")
+	campaign_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	UiTheme.with_icon(campaign_button, GameIcon.Kind.STAR, 20)
+	campaign_button.tooltip_text = "Dziesięć bitew z warunkami, gwiazdki i nagrody (wydanie 1.4)."
+	campaign_button.pressed.connect(func(): campaign_requested.emit())
+	page.add_child(campaign_button)
 	new_game_button = Button.new()
 	new_game_button.text = "NOWA BITWA"
 	new_game_button.theme_type_variation = "ActionButton"
@@ -1148,7 +1160,7 @@ func _build_end() -> void:
 	again.theme_type_variation = "ActionButton"
 	again.focus_mode = Control.FOCUS_NONE
 	again.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	again.pressed.connect(func(): _wipe.cover(func(): new_game_requested.emit()))
+	again.pressed.connect(func(): _wipe.cover(func(): again_requested.emit()))
 	end_again = again
 	row.add_child(again)
 	var to_menu := _plain("MENU")
@@ -1545,6 +1557,7 @@ func refresh_wallet(profile: PlayerProfile) -> void:
 	rank_bar.max_value = prog.y
 	rank_bar.value = prog.x
 	_refresh_missions(profile)
+	campaign_button.text = "KAMPANIA  ·  KONTRAKTY   %d/%d ★" % [Contracts.total_stars(profile.contract_stars), Contracts.CAMPAIGN.size() * 3]
 	rank_xp_label.text = "%d XP · najwyższy stopień" % profile.xp if Career.is_max(rank) else "%d / %d XP do awansu" % [prog.x, prog.y]
 
 

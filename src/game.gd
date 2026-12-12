@@ -47,6 +47,7 @@ var weather: Weather
 var weather_fx: WeatherFx
 var music: MusicPlayer
 var _own_sunk := 0  # zatopione okręty własne (stan pokazany)
+var _contract: Dictionary = {}  # bieżący kontrakt kampanii (wydanie 1.4), pusty poza kampanią
 
 
 func _ready() -> void:
@@ -117,6 +118,13 @@ func _ready() -> void:
 		settings.show_hints = hud.show_hints
 		settings.save())
 	hud.new_game_requested.connect(_new_game)
+	hud.again_requested.connect(func():
+		if _contract.is_empty():
+			_new_game()
+		else:
+			_start_contract(str(_contract["id"])))
+	hud.campaign_requested.connect(func(): hud.campaign.open(profile))
+	hud.campaign.contract_chosen.connect(func(id: String): hud._wipe.cover(func(): _start_contract(id)))
 	hud.host_requested.connect(_host_game)
 	hud.join_requested.connect(_join_game)
 	hud.menu_requested.connect(_open_menu)
@@ -293,8 +301,12 @@ func _build_world() -> void:
 # ---------- przepływ gry ----------
 
 func _prepare_session() -> void:
-	session = GameSession.new(-1, _difficulty, online)
-	if rejs and not online:
+	if online:
+		_contract = {}
+	session = GameSession.new(-1, int(_contract["difficulty"]) if not _contract.is_empty() else _difficulty, online)
+	if not _contract.is_empty():
+		session.start_contract(_contract, profile.make_loadout())
+	elif rejs and not online:
 		session.start_rejs(profile.make_loadout())
 	net.session = session
 	_weapon = Weapons.BASIC
@@ -343,6 +355,7 @@ func _abandon() -> void:
 
 
 func _new_game() -> void:
+	_contract = {}
 	_abandon()
 	net.leave()
 	online = false
@@ -350,6 +363,30 @@ func _new_game() -> void:
 	hud.set_mode("%s · poziom %s" % ["Rejs" if rejs else "Szybka gra", DIFFICULTY_NAMES[_difficulty]])
 	_prepare_session()
 	_enter(State.PLACEMENT)
+
+
+## Bitwa kontraktu kampanii (wydanie 1.4).
+func _start_contract(id: String) -> void:
+	var c := Contracts.find(id)
+	if c.is_empty() or not Contracts.is_unlocked(id, profile.contract_stars):
+		return
+	_abandon()
+	net.leave()
+	online = false
+	hud.hide_end()
+	_contract = c
+	_prepare_session()
+	_update_contract_label()
+	_enter(State.PLACEMENT)
+
+
+func _update_contract_label() -> void:
+	if _contract.is_empty():
+		return
+	var text := "Kontrakt %02d · %s" % [Contracts.index_of(str(_contract["id"])) + 1, _contract["name"]]
+	if session.shot_limit > 0:
+		text += " · zostało %d strzałów" % session.shots_left()
+	hud.set_mode(text)
 
 
 func _host_game() -> void:
@@ -493,7 +530,10 @@ func _enter(new_state: State) -> void:
 			var opponent := "Przeciwnik: gracz sieciowy" if online else "Poziom: %s" % DIFFICULTY_NAMES[session.ai.difficulty]
 			_grant_rewards()
 			hud.set_end_rewards(_reward_lines())
-			hud.set_end_note("Sprawdzam flotę przeciwnika…" if online and _verdict.is_empty() else "", Palette.TEXT_MUTED)
+			var note := "Sprawdzam flotę przeciwnika…" if online and _verdict.is_empty() else ""
+			if session.out_of_shots:
+				note = "Skończyła się amunicja: limit %d strzałów kontraktu." % session.shot_limit
+			hud.set_end_note(note, Palette.TEXT_MUTED)
 			hud.show_end(session.player_won(), "Tury  %d\n%s\nCelność  %d%%\n%s" % [_turn, _shots_text(), session.accuracy_percent(), opponent])
 			_show_verdict()
 			if online and _verdict.is_empty():
@@ -534,6 +574,14 @@ func _reward_lines() -> Array:
 		lines.append({"icon": GameIcon.Kind.ANCHOR, "text": "Pierwsza wygrana dnia  +%d monet", "value": _reward.first_win_bonus, "color": GameIcon.GOLD})
 	if _reward.achievement_coins > 0 or _reward.medals > 0:
 		lines.append({"icon": GameIcon.Kind.MEDAL, "text": "Osiągnięcia  +%d monet, +%d medali" % [_reward.achievement_coins, _reward.medals], "color": Color("#9cc9f0")})
+	if not _contract.is_empty():
+		var stars := "★".repeat(_reward.contract_stars) + "☆".repeat(3 - _reward.contract_stars)
+		var text := "Kontrakt: %s  %s" % [_contract["name"], stars]
+		if _reward.contract_coins > 0:
+			text += "  +%d monet" % _reward.contract_coins
+		if _reward.contract_medals > 0:
+			text += ", +%d medali" % _reward.contract_medals
+		lines.append({"icon": GameIcon.Kind.STAR, "text": text, "color": GameIcon.GOLD, "badge": _reward.contract_new_stars > 0})
 	for id in _reward.missions_done:
 		var m := Missions.find(id)
 		lines.append({"icon": GameIcon.Kind.ANCHOR, "text": "Misja dnia: %s  +%d monet" % [Missions.describe(m), int(m["coins"])], "color": Palette.VALID})
@@ -739,6 +787,7 @@ func _on_camera_entered(event: ShotEvent) -> void:
 
 func _on_event_presented(event: ShotEvent) -> void:
 	hud.show_feed(false)
+	_update_contract_label()
 	var mine := event.shooter == ShotEvent.Shooter.PLAYER
 	var cell := BoardGrid3D.cell_name(event.cell)
 	hud.add_log(maxi(_turn, 1), mine, cell, event.result)
