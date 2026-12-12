@@ -21,3 +21,4 @@ func accuracy() -> float:
 		return float(cells_hit) / float(cells_fired)
 	return 0.0 if shots == 0 else float(hits) / float(shots)
 var contract_id := ""  # kontrakt kampanii (wydanie 1.4), pusty poza kampanią
+var commander := ""  # dowódca w tej bitwie (wydanie 1.5)
