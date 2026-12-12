@@ -18,5 +18,5 @@
 6. M5, rozwój floty i osiągnięcia (decyzja 010): pancerz, bronie specjalne, monety i medale, Stocznia. **Gotowe, wydanie 0.8.0** (decyzja 011: poprawki z przeglądu, symulacja balansu, salwy wroga, pierwsza wygrana dnia).
 7. Odświeżenie wyglądu, wydanie 0.9.0 (decyzja 012). **Gotowe.**
 8. Wydanie 1.0: podpowiedzi, menu kontekstowe, animowane akcenty, testy końcowe (decyzja 013), pogoda dynamiczna, klimat bitwy i muzyka (decyzja 014). **Gotowe.**
-9. Droga do 2.0 (decyzja 015): wydania 1.1 (kariera), 1.2 (misje dzienne), 1.3 (nalot i rozpoznanie), 1.4 (kontrakty), 1.5 (dowódcy), 1.6 (skórki), 1.7 (zapis i powtórka), 1.8 (notatki), 1.9 (dostępność i samouczek), 2.0. **W toku: 1.1–1.9 gotowe.**
+9. Droga do 2.0 (decyzja 015): wydania 1.1 (kariera), 1.2 (misje dzienne), 1.3 (nalot i rozpoznanie), 1.4 (kontrakty), 1.5 (dowódcy), 1.6 (skórki), 1.7 (zapis i powtórka), 1.8 (notatki), 1.9 (dostępność i samouczek), 2.0. **Zakończone: wydania 1.1–2.0.**
 10. Kolejka po 1.0 (pierwotna): XP i rangi, misje dzienne, nalot i rozpoznanie, kontrakty, dowódcy, skórki; zapis i kinowa powtórka, ręczne notatki na planszy (wariant C z decyzji 004), testy scen (GdUnit4), podpisywanie paczek.
