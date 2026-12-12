@@ -648,6 +648,31 @@ func test_contract_session_shot_limit() -> void:
 	check(plates > 0 and armored.enemy_charges.get(Weapons.SALVO, 0) == 1, "kontrakt ustawia pancerz i salwy wroga")
 
 
+func test_commanders() -> void:
+	var p := PlayerProfile.new()
+	check(p.commander == Commanders.DEFAULT and p.commander_unlocked(Commanders.QUARTERMASTER), "kwatermistrz dostępny od początku")
+	check(not p.select_commander(Commanders.TACTICIAN), "taktyk wymaga stopnia")
+	p.xp = int(Career.RANKS[2]["xp"])
+	check(p.select_commander(Commanders.GUNNER), "artylerzysta od stopnia mata")
+	var l := p.make_loadout()
+	check(l.commander == Commanders.GUNNER and int(l.charges.get(Weapons.SALVO, 0)) == 1, "artylerzysta daje salwę bez zakupu")
+	var back := PlayerProfile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check(back.commander == Commanders.GUNNER, "dowódca przetrwa zapis")
+	check(PlayerProfile.from_dict({"commander": "kosmita"}).commander == Commanders.DEFAULT, "nieznany dowódca daje domyślnego")
+	var taktyk := Loadout.new()
+	Commanders.apply(taktyk, Commanders.TACTICIAN)
+	var s := GameSession.new(3, AiOpponent.Difficulty.HARD)
+	s.start_rejs(taktyk)
+	check(int(s.enemy_charges.get(Weapons.SALVO, 0)) == Upgrades.ENEMY_SALVOS_HARD - 1, "taktyk zabiera wrogowi salwę")
+	var q := PlayerProfile.new()
+	var sum := _summary(true, 50, 25, 10, AiOpponent.Difficulty.NORMAL)
+	sum.commander = Commanders.QUARTERMASTER
+	var r := Progression.finish_match(q, sum, "2026-12-12")
+	check(r.commander_coins == roundi(r.coins * Commanders.COIN_BONUS) and r.commander_coins > 0, "kwatermistrz dopłaca monety")
+	var classic := GameSession.new(4, AiOpponent.Difficulty.NORMAL)
+	check(classic.make_summary().commander == "", "w grze klasycznej dowódca nie działa")
+
+
 func _rejs_summary() -> MatchSummary:
 	var s := _summary(true, 50, 25, 10, AiOpponent.Difficulty.HARD)
 	s.mode = GameSession.Mode.REJS

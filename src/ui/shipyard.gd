@@ -160,6 +160,10 @@ func _rebuild() -> void:
 		child.queue_free()
 	_coins_label.text = str(profile.coins)
 	_medals_label.text = str(profile.medals)
+	_section("Dowódca floty", GameIcon.Kind.ANCHOR, Color("#9cc9f0"))
+	_body.add_child(_muted("Dowódca daje jedną umiejętność w Rejsie i w kontraktach z ulepszeniami. Nowych dowódców odblokowują stopnie kariery."))
+	for c in Commanders.CATALOG:
+		_commander_card(c)
 	_section("Pancerz okrętów", GameIcon.Kind.ARMOR, Palette.ARMOR)
 	_body.add_child(_muted("Płyta pancerza dodaje jeden punkt życia losowemu polu okrętu. Okręt tonie, gdy wszystkie pola mają 0. Wróg też ma pancerz, rosnący z poziomem trudności, a od poziomu normalnego także salwy krzyżowe."))
 	for length in [4, 3, 2]:
@@ -182,6 +186,26 @@ func _rebuild() -> void:
 	_body.add_child(grid)
 	for a in Achievements.CATALOG:
 		grid.add_child(_achievement_card(a))
+
+
+func _commander_card(c: Dictionary) -> void:
+	var id: String = c["id"]
+	var unlocked := profile.commander_unlocked(id)
+	var portrait := CommanderPortrait.new(c, 48)
+	portrait.dim = not unlocked
+	var button := Button.new()
+	if profile.commander == id:
+		button.text = "NA MOSTKU"
+		button.disabled = true
+	elif unlocked:
+		button.text = "WYBIERZ"
+		button.pressed.connect(func():
+			profile.last_unlocked.clear()
+			_buy(profile.select_commander(id)))
+	else:
+		button.text = "OD: %s" % Career.rank_name(int(c["rank"])).to_upper()
+		button.disabled = true
+	_card(portrait, "%s  ·  %s" % [c["role"], c["name"]], str(c["perk"]), Control.new(), null, button)
 
 
 func _armor_card(length: int) -> void:

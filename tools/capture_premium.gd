@@ -107,6 +107,15 @@ func _run() -> void:
 		game.session.cells_hit = 24
 		game._enter(game.State.OVER)
 		await _shot("61_kontrakt_wynik", 40)
+	if _wants("dowodcy"):
+		game.hud.hide_end()
+		game._back_to_menu()
+		profile.xp = int(Career.RANKS[5]["xp"]) + 100
+		profile.select_commander(Commanders.SONARMAN)
+		game.hud.refresh_wallet(profile)
+		game.hud.shipyard.open(profile)
+		await _shot("62_stocznia_dowodcy", 20)
+		game.hud.shipyard.close()
 	quit()
 
 

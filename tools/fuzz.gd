@@ -32,6 +32,8 @@ func _run() -> void:
 		test_profile.weapon_level[w] = Upgrades.charge_max(w)
 	for c in Contracts.CAMPAIGN:
 		test_profile.contract_stars[c["id"]] = 1
+	test_profile.xp = int(Career.RANKS[Career.RANKS.size() - 1]["xp"])
+	test_profile.select_commander(Commanders.TACTICIAN)
 	game.profile = test_profile
 	# Ważone działania: większość czasu gra toczy się normalnie, reszta to zakłócenia.
 	var weights := {"fire": 40, "fire_bad": 6, "new": 3, "random": 4, "start": 5, "menu": 4, "resume": 4,

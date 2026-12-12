@@ -570,6 +570,8 @@ func _reward_lines() -> Array:
 		return lines
 	var taper := "  (limit dzienny: 25%%)" if _reward.factor < 1.0 else ""
 	lines.append({"icon": GameIcon.Kind.COIN, "text": "Nagroda  +%d monet" + taper, "value": _reward.coins, "color": GameIcon.GOLD})
+	if _reward.commander_coins > 0:
+		lines.append({"icon": GameIcon.Kind.ANCHOR, "text": "Kwatermistrz  +%d monet", "value": _reward.commander_coins, "color": GameIcon.GOLD})
 	if _reward.first_win_bonus > 0:
 		lines.append({"icon": GameIcon.Kind.ANCHOR, "text": "Pierwsza wygrana dnia  +%d monet", "value": _reward.first_win_bonus, "color": GameIcon.GOLD})
 	if _reward.achievement_coins > 0 or _reward.medals > 0:

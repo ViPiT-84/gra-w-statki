@@ -87,3 +87,10 @@ Każde wydanie: kod z testami, zielone CI (testy, playtest, fuzz, sieć, balans)
 - `GameSession.start_contract` ustawia warunki, a limit strzałów kończy partię porażką („skończyła się amunicja”).
 - Widok: ekran „Kampania” (`src/ui/campaign.gd`) z kartami kontraktów, warunkami i celami gwiazdek; przycisk w menu z liczbą gwiazdek; nazwa kontraktu i pozostałe strzały na pasku górnym; gwiazdki w raporcie. „Jeszcze raz” powtarza ten sam kontrakt.
 - Dwa osiągnięcia: 10 i 30 gwiazdek.
+
+## 1.5: dowódcy
+
+- Logika w `src/core/commanders.gd` (klasa `Commanders`): pięciu dowódców, każdy z jedną umiejętnością bierną. Odblokowuje ich stopień kariery (bez monet): kwatermistrz od razu (+20% monet za bitwę Rejsu), artylerzysta od mata (+1 salwa), hydroakustyk od bosmana (+2 sonary), lotnik od podporucznika (+1 nalot), taktyk od kapitana (wróg ma o jedną salwę mniej).
+- Umiejętność działa w Rejsie i w kontraktach z ulepszeniami (przez `Loadout.commander`), nigdy w grze klasycznej ani sieciowej.
+- Widok: sekcja „Dowódca floty” na górze Stoczni z portretami rysowanymi wektorowo (`src/ui/commander_portrait.gd`), wiersz premii kwatermistrza w raporcie.
+- Ekonomia bez zmian w widełkach (komplet ulepszeń po 36 partiach).

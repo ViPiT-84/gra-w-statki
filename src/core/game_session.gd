@@ -61,6 +61,7 @@ func start_rejs(p_loadout: Loadout) -> void:
 	loadout = p_loadout
 	charges = p_loadout.charges.duplicate()
 	enemy_charges = Upgrades.enemy_weapons(ai.difficulty)
+	_apply_commander()
 	_apply_armor(enemy_board, Upgrades.enemy_armor(ai.difficulty))
 
 
@@ -75,7 +76,15 @@ func start_contract(contract: Dictionary, p_loadout: Loadout) -> void:
 	loadout = p_loadout if contract["rejs"] else Loadout.classic()
 	charges = loadout.charges.duplicate()
 	enemy_charges = {Weapons.SALVO: int(contract["enemy_salvos"])} if int(contract["enemy_salvos"]) > 0 else {}
+	_apply_commander()
 	_apply_armor(enemy_board, contract["enemy_armor"])
+
+
+## Taktyk zabiera wrogowi jedną salwę (wydanie 1.5).
+func _apply_commander() -> void:
+	var delta := Commanders.enemy_salvo_delta(loadout.commander)
+	if delta != 0 and enemy_charges.has(Weapons.SALVO):
+		enemy_charges[Weapons.SALVO] = maxi(0, int(enemy_charges[Weapons.SALVO]) + delta)
 
 
 func shots_left() -> int:
@@ -245,6 +254,7 @@ func make_summary() -> MatchSummary:
 	summary.mode = mode
 	summary.stats = stats.duplicate()
 	summary.contract_id = contract_id
+	summary.commander = loadout.commander if mode == Mode.REJS else ""
 	return summary
 
 

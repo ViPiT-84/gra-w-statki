@@ -12,6 +12,8 @@ static func finish_match(profile: PlayerProfile, summary: MatchSummary, today: S
 	var reward := RewardCalculator.compute(summary, profile.games_today)
 	profile.games_today += 1
 	profile.add_coins(reward.coins)
+	reward.commander_coins = roundi(reward.coins * Commanders.coin_bonus(summary.commander))
+	profile.add_coins(reward.commander_coins)
 	if summary.won and profile.last_win_day != today:
 		profile.last_win_day = today
 		reward.first_win_bonus = RewardCalculator.FIRST_WIN_BONUS
