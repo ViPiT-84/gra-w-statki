@@ -768,6 +768,18 @@ func test_tutorial_tips_once() -> void:
 		check(Tutorial.title(id) != "" and Tutorial.text(id).length() > 20, "porada %s ma treść" % id)
 
 
+func test_whats_new_once() -> void:
+	var p := PlayerProfile.new()
+	check(not WhatsNew.should_show(p.news_seen, 0), "nowy gracz nie dostaje okna nowości")
+	check(WhatsNew.should_show(p.news_seen, 5), "gracz z poprzedniej wersji widzi nowości")
+	p.news_seen = WhatsNew.VERSION
+	var back := PlayerProfile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check(not WhatsNew.should_show(back.news_seen, 5), "nowości pokazują się raz i przetrwają zapis")
+	for item in WhatsNew.ITEMS:
+		check(GameIcon.Kind.has(str(item["icon"])), "ikona %s istnieje" % item["icon"])
+		check(str(item["title"]) != "" and str(item["text"]).length() > 20, "pozycja %s ma treść" % item["title"])
+
+
 func _rejs_summary() -> MatchSummary:
 	var s := _summary(true, 50, 25, 10, AiOpponent.Difficulty.HARD)
 	s.mode = GameSession.Mode.REJS

@@ -541,6 +541,10 @@ func _enter(new_state: State) -> void:
 	match state:
 		State.MENU:
 			hud.hide_tip()
+			if not _is_replay and WhatsNew.should_show(profile.news_seen, profile.stat("games")):
+				profile.news_seen = WhatsNew.VERSION
+				ProfileStore.save_profile(profile)
+				hud.whats_new.open()
 			hud.set_turn("Oczekiwanie na rozkazy", false)
 			hud.set_hint("")
 			hud.set_cursor("")

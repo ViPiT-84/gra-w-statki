@@ -90,6 +90,7 @@ var weapon_bar: WeaponBar
 var shipyard: Shipyard
 var campaign: Campaign
 var captains_log: CaptainsLog
+var whats_new: WhatsNewPanel
 var tip_card: PanelContainer
 var _tip_title: Label
 var _tip_text: Label
@@ -203,6 +204,8 @@ func _ready() -> void:
 	root.add_child(campaign)
 	captains_log = CaptainsLog.new()
 	root.add_child(captains_log)
+	whats_new = WhatsNewPanel.new()
+	root.add_child(whats_new)
 	_build_tip_card()
 	_build_cell_tools()
 	_wipe = ScreenWipe.new()
@@ -871,6 +874,12 @@ func _build_main_page(page: VBoxContainer) -> void:
 	log_button.tooltip_text = "Statystyki i ostatnie bitwy, każdą można obejrzeć jeszcze raz (wydanie 1.7)."
 	log_button.pressed.connect(func(): log_requested.emit())
 	page.add_child(log_button)
+	var news_button := _plain("CO NOWEGO W WERSJI %s" % WhatsNew.VERSION)
+	news_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	UiTheme.with_icon(news_button, GameIcon.Kind.ANCHOR, 20)
+	news_button.tooltip_text = "Wszystkie nowości z drogi do wersji 2.0."
+	news_button.pressed.connect(func(): whats_new.open())
+	page.add_child(news_button)
 	new_game_button = Button.new()
 	new_game_button.text = "NOWA BITWA"
 	new_game_button.theme_type_variation = "ActionButton"

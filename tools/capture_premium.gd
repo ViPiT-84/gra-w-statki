@@ -33,6 +33,8 @@ func _run() -> void:
 	var game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	var profile: PlayerProfile = game.profile
+	profile.news_seen = WhatsNew.VERSION
+	game.hud.whats_new.visible = false
 	await _shot("00_start", 30)
 	if _wants("kariera"):
 		profile.coins = 820
@@ -206,6 +208,13 @@ func _run() -> void:
 			(scroll as ScrollContainer).scroll_vertical = 2000
 		await _shot("73_ustawienia_dostepnosc", 20)
 		game.hud.show_settings(false)
+	if _wants("nowosci"):
+		game.hud.hide_end()
+		game._back_to_menu()
+		await _shot("74_menu_2_0", 30)
+		game.hud.whats_new.open()
+		await _shot("75_co_nowego", 30)
+		game.hud.whats_new.close()
 	quit()
 
 

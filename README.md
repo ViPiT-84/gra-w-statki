@@ -154,7 +154,7 @@ Te same testy i test gry sieciowej uruchamia GitHub Actions przy każdym pull re
 
 Plansza 10×10, flota: 1× czteromasztowiec, 2× trójmasztowiec, 3× dwumasztowiec, 4× jednomasztowiec. Statki nie mogą się stykać, także rogami. Po trafieniu strzelasz dalej.
 
-## Nowe w 1.1 (decyzja 015)
+## Wersja 2.0 premium (decyzja 015)
 
 - **Kariera dowódcy**: XP za każdą partię i 15 stopni marynarki z naszywkami; awans płaci monety, co trzeci stopień medal.
 - **Misje dnia** (1.2): trzy zadania dziennie z nagrodą w monetach i XP, komplet daje medal.
@@ -165,3 +165,4 @@ Plansza 10×10, flota: 1× czteromasztowiec, 2× trójmasztowiec, 3× dwumasztow
 - **Dziennik kapitana i powtórki** (1.7): statystyki i kinowe powtórki 20 ostatnich bitew.
 - **Notatki na planszy** (1.8): znaczniki „woda” i „tu może być okręt” (N lub środkowy przycisk).
 - **Porady i tryb spokojny** (1.9): podpowiedzi dla nowych graczy i ustawienia dostępności.
+- **Okno „Co nowego”** (2.0): przegląd wszystkich nowości po aktualizacji, potem z menu.

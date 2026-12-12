@@ -120,3 +120,11 @@ Każde wydanie: kod z testami, zielone CI (testy, playtest, fuzz, sieć, balans)
 - Logika w `src/core/tutorial.gd` (klasa `Tutorial`): osiem porad (rozstawianie, celowanie, bronie, trafienie, pudło, zatopienie, pancerz, nagrody). Każda pokazuje się raz, profil pamięta obejrzane (`tips_seen`), a porady można wyłączyć w ustawieniach (`tips_on`). Research: samouczek „w trakcie gry” zamiast osobnego ekranu nauki.
 - Dostępność: „Tryb spokojny” w ustawieniach (`GameSettings.calm_mode`) przygasza błyski piorunów i wyłącza podskok przycisków. To odpowiedź na wytyczne dostępności gier (ograniczanie błysków i ruchu).
 - Ciągłość: po wygranym kontrakcie przycisk w raporcie prowadzi do następnego kontraktu, a po powtórce pozwala obejrzeć ją jeszcze raz.
+
+## 2.0: domknięcie
+
+- Okno „Co nowego na pokładzie” (`src/core/whats_new.gd`, `src/ui/whats_new_panel.gd`): osiem kart z nowościami 1.1–1.9. Pokazuje się raz graczom, którzy grali przed aktualizacją (nowi gracze dostają porady z 1.9), potem z przycisku w menu. Profil pamięta wersję (`news_seen`).
+- Końcowy balans (`tools/balance_sim.gd`, 60 partii na wariant): BALANS OK. Trudny bot z pełnymi ulepszeniami wygrywa z trudnym 67% (limit 75%), komplet ulepszeń po 36 partiach, średnio 99 monet za partię.
+- Testy końcowe: 64 testy logiki, playtest, fuzz (ziarna 1–3) i dwuprocesowy test sieci.
+
+**Wynik:** plan 1.1–2.0 zrealizowany w całości.

@@ -26,6 +26,7 @@ var skin := Skins.DEFAULT  # malowanie floty (wydanie 1.6)
 var skins_owned: Dictionary = {}  # id malowania -> true
 var tips_seen: Dictionary = {}  # porady samouczka już pokazane (wydanie 1.9)
 var tips_on := true
+var news_seen := ""  # wersja, której okno „Co nowego” gracz już widział (wydanie 2.0)
 var contract_stars: Dictionary = {}  # id kontraktu -> najlepszy wynik w gwiazdkach (wydanie 1.4)
 ## Nowo zdobyte osiągnięcia po ostatnim zakupie (nie jest zapisywane).
 var last_unlocked: Array[String] = []
@@ -211,6 +212,7 @@ func to_dict() -> Dictionary:
 		"skins": skins_owned.keys(),
 		"tips_seen": tips_seen.keys(),
 		"tips_on": tips_on,
+		"news_seen": news_seen,
 	}
 
 
@@ -261,6 +263,7 @@ static func from_dict(data: Variant) -> PlayerProfile:
 			if Tutorial.TIPS.has(str(key)):
 				profile.tips_seen[str(key)] = true
 	profile.tips_on = bool(d.get("tips_on", true))
+	profile.news_seen = str(d.get("news_seen", ""))
 	var raw_skins: Variant = d.get("skins", [])
 	if typeof(raw_skins) == TYPE_ARRAY:
 		for key in raw_skins:
