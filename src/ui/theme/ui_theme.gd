@@ -229,6 +229,10 @@ static func build() -> Theme:
 
 ## Animacja najechania (decyzja 012): przycisk lekko rośnie i wraca. Działa w kontenerach,
 ## bo kontenery ustawiają pozycję i rozmiar, a nie skalę.
+## Dostępność (wydanie 1.9): bez powiększania i rozbłysku przycisków.
+static var calm := false
+
+
 static func juice(button: BaseButton) -> void:
 	if button.has_meta("juiced"):
 		return
@@ -242,6 +246,9 @@ static func juice(button: BaseButton) -> void:
 			center.call()
 			if hover_callback.is_valid():
 				hover_callback.call()
+			if calm:
+				button.modulate = Color(1.1, 1.1, 1.1)
+				return
 			var t := button.create_tween().set_parallel(true)
 			t.tween_property(button, "scale", Vector2.ONE * HOVER_SCALE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			# Krótki rozbłysk: przycisk jaśnieje i wraca do lekkiego podświetlenia.

@@ -35,6 +35,8 @@ signal weather_toggled(on: bool)
 signal again_requested
 signal campaign_requested
 signal log_requested
+signal calm_toggled(on: bool)
+signal tips_toggled(on: bool)
 
 const FEED_SHADER := preload("res://assets/shaders/feed_overlay.gdshader")
 const SIDE_WIDTH := 280
@@ -88,6 +90,12 @@ var weapon_bar: WeaponBar
 var shipyard: Shipyard
 var campaign: Campaign
 var captains_log: CaptainsLog
+var tip_card: PanelContainer
+var _tip_title: Label
+var _tip_text: Label
+var _tip_tween: Tween
+var calm_check: CheckButton
+var tips_check: CheckButton
 var campaign_button: Button
 var wallet_label: Label
 var medals_label: Label
@@ -195,6 +203,7 @@ func _ready() -> void:
 	root.add_child(campaign)
 	captains_log = CaptainsLog.new()
 	root.add_child(captains_log)
+	_build_tip_card()
 	_build_cell_tools()
 	_wipe = ScreenWipe.new()
 	root.add_child(_wipe)
@@ -528,6 +537,76 @@ func _build_notice() -> void:
 	notice_label.add_theme_font_override("font", UiTheme.display(true, 3))
 	notice_label.add_theme_font_size_override("font_size", 20)
 	row.add_child(notice_label)
+
+
+## Karta porady samouczka (wydanie 1.9): pod paskiem górnym, nie zatrzymuje gry.
+func _build_tip_card() -> void:
+	tip_card = PanelContainer.new()
+	var st := UiTheme.panel_box(Color("#0d1a21f2"), Palette.ACCENT, 8)
+	st.set_content_margin_all(12)
+	st.content_margin_left = 16
+	tip_card.add_theme_stylebox_override("panel", st)
+	tip_card.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	tip_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	tip_card.offset_top = 104
+	tip_card.custom_minimum_size.x = 560
+	tip_card.visible = false
+	root.add_child(tip_card)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	tip_card.add_child(row)
+	row.add_child(GameIcon.new(GameIcon.Kind.ANCHOR, 30))
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 4)
+	row.add_child(col)
+	var cap := Label.new()
+	cap.text = "PORADA"
+	cap.theme_type_variation = "Caption"
+	cap.add_theme_color_override("font_color", Palette.ACCENT)
+	col.add_child(cap)
+	_tip_title = Label.new()
+	_tip_title.add_theme_font_override("font", UiTheme.display(true, 1))
+	_tip_title.add_theme_font_size_override("font_size", 20)
+	col.add_child(_tip_title)
+	_tip_text = Label.new()
+	_tip_text.theme_type_variation = "Mono"
+	_tip_text.add_theme_font_size_override("font_size", 13)
+	_tip_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tip_text.custom_minimum_size.x = 380
+	col.add_child(_tip_text)
+	var buttons := VBoxContainer.new()
+	buttons.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(buttons)
+	var ok := _plain("ROZUMIEM")
+	ok.pressed.connect(hide_tip)
+	buttons.add_child(ok)
+	var off := Button.new()
+	off.text = "bez porad"
+	off.flat = true
+	off.focus_mode = Control.FOCUS_NONE
+	off.add_theme_font_size_override("font_size", 12)
+	off.pressed.connect(func():
+		hide_tip()
+		tips_check.button_pressed = false)
+	buttons.add_child(off)
+
+
+func show_tip(title: String, text: String) -> void:
+	_tip_title.text = title
+	_tip_text.text = text
+	tip_card.visible = true
+	if _tip_tween and _tip_tween.is_valid():
+		_tip_tween.kill()
+	tip_card.modulate.a = 0.0
+	tip_card.offset_top = 90
+	_tip_tween = create_tween().set_parallel(true)
+	_tip_tween.tween_property(tip_card, "modulate:a", 1.0, 0.25)
+	_tip_tween.tween_property(tip_card, "offset_top", 104.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func hide_tip() -> void:
+	tip_card.visible = false
 
 
 ## Baner zatopienia (decyzja 008): duży napis z klasą okrętu na środku ekranu,
@@ -1056,6 +1135,19 @@ func _build_settings_page(page: VBoxContainer) -> void:
 	exclude_check.focus_mode = Control.FOCUS_NONE
 	exclude_check.toggled.connect(func(on: bool): auto_exclude_toggled.emit(on))
 	page.add_child(exclude_check)
+	tips_check = CheckButton.new()
+	tips_check.text = "Porady dla nowych graczy"
+	tips_check.focus_mode = Control.FOCUS_NONE
+	tips_check.tooltip_text = "Krótkie wskazówki przy pierwszym rozstawieniu, strzale, trafieniu...\nWłączenie pokazuje je wszystkie od nowa."
+	tips_check.toggled.connect(func(on: bool): tips_toggled.emit(on))
+	page.add_child(tips_check)
+	page.add_child(_menu_section("Dostępność"))
+	calm_check = CheckButton.new()
+	calm_check.text = "Łagodne efekty (słabe błyski, mniej ruchu)"
+	calm_check.focus_mode = Control.FOCUS_NONE
+	calm_check.tooltip_text = "Pioruny prawie nie rozjaśniają ekranu, a przyciski nie podskakują.\nDla osób wrażliwych na błyski i ruch."
+	calm_check.toggled.connect(func(on: bool): calm_toggled.emit(on))
+	page.add_child(calm_check)
 	page.add_child(_gap(10))
 	settings_done = Button.new()
 	settings_done.theme_type_variation = "ActionButton"
@@ -1598,6 +1690,7 @@ func apply_settings(settings: GameSettings) -> void:
 	sound_button.set_pressed_no_signal(settings.sound_on)
 	music_check.set_pressed_no_signal(settings.music_on)
 	weather_check.set_pressed_no_signal(settings.weather_on)
+	calm_check.set_pressed_no_signal(settings.calm_mode)
 	for sp in speed_buttons:
 		(speed_buttons[sp] as Button).set_pressed_no_signal(is_equal_approx(sp, settings.anim_speed))
 	for m in camera_buttons:
@@ -1614,6 +1707,10 @@ func apply_settings(settings: GameSettings) -> void:
 	log_check.set_pressed_no_signal(show_log)
 	hints_check.set_pressed_no_signal(show_hints)
 	_refresh_layout()
+
+
+func set_again_text(text: String) -> void:
+	end_again.text = text
 
 
 func set_again_visible(on: bool) -> void:

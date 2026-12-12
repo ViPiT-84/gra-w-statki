@@ -32,6 +32,8 @@ var _base: Dictionary = {}
 var _target: Dictionary = STILL.duplicate()
 var _cur: Dictionary = STILL.duplicate()
 var _flash := 0.0
+## Dostępność (wydanie 1.9): mnożnik jasności błysków piorunów (1 = pełne, 0.15 = łagodne).
+var flash_scale := 1.0
 var _flicker_at := -1.0
 var _thunder: Array = []  # [czas do grzmotu, głośność dB]
 var _rng := RandomNumberGenerator.new()
@@ -114,21 +116,22 @@ func _process(delta: float) -> void:
 func _apply() -> void:
 	if _base.is_empty():
 		return
+	var flash := _flash * flash_scale
 	var dark := float(_cur["dark"])
 	var red := float(_cur["red"]) * 0.8
 	if sky_mat:
 		sky_mat.set_shader_parameter("cloud_cover", float(_cur["clouds"]))
 		sky_mat.set_shader_parameter("cloud_speed", 0.004 + float(_cur["wind"]) * 0.018)
-		sky_mat.set_shader_parameter("flash", _flash)
+		sky_mat.set_shader_parameter("flash", flash)
 		for key in SKY_KEYS:
 			var c := _tone(key, dark, red)
 			var uniform_name: String = key + "_color" if key in ["zenith", "horizon", "below"] else key
 			sky_mat.set_shader_parameter(uniform_name, Vector3(c.r, c.g, c.b))
 	if sun:
-		sun.light_energy = float(_base["energy"]) * (1.0 - dark * 0.6) + _flash * 2.5
+		sun.light_energy = float(_base["energy"]) * (1.0 - dark * 0.6) + flash * 2.5
 		sun.light_color = (_base["sun_color"] as Color).lerp(Color(1.0, 0.45, 0.32), red * 0.7)
 	if env:
-		env.ambient_light_energy = float(_base["ambient"]) * (1.0 - dark * 0.35) + _flash * 0.8
+		env.ambient_light_energy = float(_base["ambient"]) * (1.0 - dark * 0.35) + flash * 0.8
 		env.fog_light_color = _tone("fog", dark, red)
 		env.fog_depth_end = lerpf(260.0, 150.0, float(_cur["rain"]))
 	if ocean:
@@ -138,11 +141,11 @@ func _apply() -> void:
 		_overlay_mat.set_shader_parameter("wind", float(_cur["wind"]))
 		_overlay_mat.set_shader_parameter("red", float(_cur["red"]))
 		_overlay_mat.set_shader_parameter("dark", dark)
-		_overlay_mat.set_shader_parameter("flash", _flash)
+		_overlay_mat.set_shader_parameter("flash", flash)
 		_overlay_mat.set_shader_parameter("now", _clock)
 		var size := _overlay.get_viewport_rect().size if _overlay.is_inside_tree() else Vector2(16, 9)
 		_overlay_mat.set_shader_parameter("aspect", Vector2(size.x / maxf(size.y, 1.0), 1.0))
-		_overlay.visible = float(_cur["rain"]) > 0.01 or float(_cur["red"]) > 0.01 or dark > 0.01 or _flash > 0.0
+		_overlay.visible = float(_cur["rain"]) > 0.01 or float(_cur["red"]) > 0.01 or dark > 0.01 or flash > 0.0
 	if sound:
 		sound.set_loop_level("rain", float(_cur["rain"]) * 0.9)
 		sound.set_loop_level("wind", maxf(0.0, float(_cur["wind"]) - 0.2) * 0.7)
