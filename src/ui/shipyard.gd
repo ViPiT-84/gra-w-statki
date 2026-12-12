@@ -215,8 +215,12 @@ func _weapon_card(weapon: String) -> void:
 		lock.position = Vector2(24, 24)
 		var coins := Upgrades.unlock_coins(weapon)
 		var medals := Upgrades.unlock_medals(weapon)
+		var need_rank := Upgrades.unlock_rank(weapon)
 		button.text = "ODBLOKUJ"
-		button.disabled = profile.coins < coins or profile.medals < medals
+		button.disabled = profile.coins < coins or profile.medals < medals or profile.rank() < need_rank
+		if profile.rank() < need_rank:
+			button.text = "OD: %s" % Career.rank_name(need_rank).to_upper()
+			button.tooltip_text = "Wymaga stopnia: %s" % Career.rank_name(need_rank)
 		button.pressed.connect(func(): _buy(profile.buy_weapon_unlock(weapon)))
 		price = _price(coins, medals)
 		pips = Pips.new(0, Upgrades.charge_max(weapon), color)

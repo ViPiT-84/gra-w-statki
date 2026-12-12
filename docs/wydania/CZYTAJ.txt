@@ -1,4 +1,4 @@
-GRA W STATKI 1.2.0
+GRA W STATKI 1.3.0
 
 Uruchomienie
   Windows: Statki.exe (przy pierwszym uruchomieniu SmartScreen może ostrzec,
@@ -10,6 +10,7 @@ Uruchomienie
 Sterowanie
   Mysz: celowanie i strzał, prawy przycisk obraca okręt przy rozstawianiu
   Strzałki/WASD + Enter: celowanie z klawiatury, R: obrót okrętu
+  Rejs: Q działo, E salwa, F torpeda, G nalot, V sonar
   1 / 2: mapa 2D / izometria, Spacja: pomiń animację, Esc: pomiń całą turę
   Tab: chowa i przywraca panele boczne
 

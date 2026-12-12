@@ -104,7 +104,7 @@ func buy_armor(length: int) -> bool:
 func buy_weapon_unlock(weapon: String) -> bool:
 	var cost := Upgrades.unlock_coins(weapon)
 	var medal_cost := Upgrades.unlock_medals(weapon)
-	if cost < 0 or is_unlocked(weapon) or coins < cost or medals < medal_cost:
+	if cost < 0 or is_unlocked(weapon) or coins < cost or medals < medal_cost or rank() < Upgrades.unlock_rank(weapon):
 		return false
 	coins -= cost
 	medals -= medal_cost

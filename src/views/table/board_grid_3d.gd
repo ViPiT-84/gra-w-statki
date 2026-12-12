@@ -285,6 +285,34 @@ func show_excluded(cell: Vector2i) -> void:
 	_markers[cell] = marker
 
 
+## Wynik sonaru (wydanie 1.3): ramka obszaru 3×3 i liczba pól okrętów na środku.
+func show_sonar(cell: Vector2i, count: int) -> Node3D:
+	var root := Node3D.new()
+	root.position = cell_local(cell)
+	var color := Palette.MISS if count == 0 else Palette.HIT
+	var mat := _new_glow_mat(color, 1.2)
+	for side in 4:
+		var bar := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(3.0, 0.02, 0.05)
+		bar.mesh = box
+		bar.material_override = mat
+		bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var a := side * PI / 2.0
+		bar.rotation.y = a
+		bar.position = Vector3(sin(a), 0.11, cos(a)) * 1.5 + Vector3(0, 0.11, 0)
+		root.add_child(bar)
+	var label := _flat_label(str(count), UiTheme.display(true, 0), 120)
+	label.modulate = color
+	label.position.y = 0.2
+	root.add_child(label)
+	_markers_root.add_child(root)
+	# Fala sonaru rozchodzi się od środka.
+	root.scale = Vector3(0.2, 1, 0.2)
+	create_tween().tween_property(root, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return root
+
+
 func add_fire(cell: Vector2i) -> void:
 	if _fires.has(cell):
 		return

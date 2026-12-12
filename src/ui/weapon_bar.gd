@@ -1,12 +1,13 @@
 class_name WeaponBar
 extends PanelContainer
 ## Pasek broni w bitwie Rejsu (decyzje 010 i 012): działo i bronie specjalne z ikonami
-## i liczbą ładunków w rombach. Klawisze: Q działo, E salwa krzyżowa, F torpeda.
+## i liczbą ładunków w rombach. Klawisze: Q działo, E salwa krzyżowa, F torpeda, G nalot, V sonar.
+## Broń, której gracz nie ma w Stoczni, jest ukryta.
 
 signal weapon_selected(weapon: String)
 
-const KEYS := {Weapons.BASIC: "Q", Weapons.SALVO: "E", Weapons.TORPEDO: "F"}
-const SHORT_NAMES := {Weapons.BASIC: "DZIAŁO", Weapons.SALVO: "SALWA", Weapons.TORPEDO: "TORPEDA"}
+const KEYS := {Weapons.BASIC: "Q", Weapons.SALVO: "E", Weapons.TORPEDO: "F", Weapons.AIRSTRIKE: "G", Weapons.SONAR: "V"}
+const SHORT_NAMES := {Weapons.BASIC: "DZIAŁO", Weapons.SALVO: "SALWA", Weapons.TORPEDO: "TORPEDA", Weapons.AIRSTRIKE: "NALOT", Weapons.SONAR: "SONAR"}
 
 var _buttons := {}
 var _icons := {}
@@ -19,14 +20,14 @@ func _init() -> void:
 	var box := HBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	add_child(box)
-	for id in [Weapons.BASIC, Weapons.SALVO, Weapons.TORPEDO]:
+	for id in [Weapons.BASIC, Weapons.SALVO, Weapons.TORPEDO, Weapons.AIRSTRIKE, Weapons.SONAR]:
 		var b := Button.new()
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 15)
 		b.tooltip_text = Weapons.description(id)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size = Vector2(150 if id == Weapons.BASIC else 204, 44)
+		b.custom_minimum_size = Vector2(140 if id == Weapons.BASIC else 184, 44)
 		b.text = "%s  [%s]" % [SHORT_NAMES[id], KEYS[id]]
 		b.pressed.connect(func(): weapon_selected.emit(id))
 		_icons[id] = UiTheme.with_icon(b, GameIcon.weapon_kind(id), 26)
@@ -45,6 +46,7 @@ func _init() -> void:
 func refresh(session: GameSession, selected: String) -> void:
 	for id in _buttons:
 		var b: Button = _buttons[id]
+		b.visible = id == Weapons.BASIC or int(session.loadout.charges.get(id, 0)) > 0
 		var usable := true
 		if id != Weapons.BASIC:
 			var charges := session.weapon_charges(id)

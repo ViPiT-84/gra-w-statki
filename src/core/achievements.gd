@@ -17,6 +17,8 @@ const CATALOG := [
 	{"id": "tough_nut", "name": "Twardy orzech", "desc": "Pancerz wytrzymał 25 trafień.", "stat": "armor_absorbed", "target": 25, "coins": 100, "medals": 0, "hidden": false},
 	{"id": "carpet", "name": "Dywanowy nalot", "desc": "Trafij salwą krzyżową co najmniej 3 pola naraz.", "stat": "salvo_big_hits", "target": 1, "coins": 100, "medals": 1, "hidden": true},
 	{"id": "torpedo_sink", "name": "Zatopiony torpedą", "desc": "Zatop okręt torpedą.", "stat": "torpedo_sinks", "target": 1, "coins": 100, "medals": 0, "hidden": true},
+	{"id": "sonar_10", "name": "Słuchacz głębin", "desc": "Użyj sonaru 10 razy.", "stat": "sonar_scans", "target": 10, "coins": 100, "medals": 1, "hidden": false},
+	{"id": "airstrike_sink", "name": "Eskadra", "desc": "Zatop okręt nalotem.", "stat": "airstrike_sinks", "target": 1, "coins": 100, "medals": 0, "hidden": true},
 	{"id": "comeback", "name": "Cudem", "desc": "Wygraj, tracąc co najmniej 8 własnych okrętów.", "stat": "comebacks", "target": 1, "coins": 150, "medals": 1, "hidden": true},
 ]
 

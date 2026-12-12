@@ -476,7 +476,7 @@ func _enter(new_state: State) -> void:
 				_count_turn(ShotEvent.Shooter.PLAYER)
 			hud.set_turn("Twoja salwa", true)
 			sound.play("ping", -8.0, 0.0)
-			hud.set_hint("Q działo · E salwa · F torpeda (R obraca) · wybierz cel na wodach wroga · Spacja pomija animację" if session.mode == GameSession.Mode.REJS else "Wybierz cel na wodach wroga · 1/2 zmienia widok · Spacja pomija animację")
+			hud.set_hint("Q działo · E salwa · F torpeda (R obraca) · G nalot · V sonar · wybierz cel na wodach wroga · Spacja pomija animację" if session.mode == GameSession.Mode.REJS else "Wybierz cel na wodach wroga · 1/2 zmienia widok · Spacja pomija animację")
 			_refresh_cursor()
 		State.ENEMY_TURN:
 			hud.set_turn("Ruch przeciwnika", false)
@@ -663,6 +663,9 @@ func _place_at_cursor() -> void:
 func _fire_at_cursor() -> void:
 	if not session.enemy_board.in_bounds(_cursor):
 		return
+	if _weapon == Weapons.SONAR and not online:
+		_scan_at_cursor()
+		return
 	if _weapon != Weapons.BASIC and not online:
 		var volley := session.player_fire(_weapon, _cursor, _torpedo_horizontal)
 		if volley.is_empty():
@@ -693,6 +696,33 @@ func _fire_at_cursor() -> void:
 		return
 	_enter(State.ANIMATING)
 	director.play(events)
+
+
+## Sonar (wydanie 1.3): liczba pól okrętów w obszarze 3×3, bez strzału i bez końca tury.
+## Pusty obszar wyklucza nieznane pola (jak pola wokół zatopionego okrętu).
+func _scan_at_cursor() -> void:
+	var count := session.player_scan(_cursor)
+	if count < 0:
+		hud.flash_toast("Sonar nie ma tu czego szukać", Palette.TEXT_MUTED)
+		sound.play("error", -4.0, 0.0)
+		return
+	sound.play("ping", -2.0, 0.0)
+	enemy_grid.add_ripple(_cursor, 1.4)
+	enemy_grid.show_sonar(_cursor, count)
+	var name := BoardGrid3D.cell_name(_cursor)
+	if count == 0:
+		for c in Weapons.footprint(Weapons.SONAR, _cursor, true, session.enemy_board):
+			if session.enemy_board.cell_state(c) == BoardModel.CellState.UNKNOWN:
+				_excluded[c] = true
+				if auto_exclude:
+					enemy_grid.show_excluded(c)
+		hud.flash_toast("Sonar · %s: czysto, w tym obszarze nie ma okrętów" % name, Palette.MISS)
+	else:
+		hud.flash_toast("Sonar · %s: echo z %d %s" % [name, count, "pola" if count == 1 else "pól"], Palette.HIT)
+	if session.weapon_charges(Weapons.SONAR) <= 0:
+		_weapon = Weapons.BASIC
+	hud.update_weapons(session, _weapon, true)
+	_refresh_cursor()
 
 
 func _on_sequence_started(event: ShotEvent) -> void:
@@ -862,6 +892,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_select_weapon(Weapons.SALVO)
 			KEY_F:
 				_select_weapon(Weapons.TORPEDO)
+			KEY_G:
+				_select_weapon(Weapons.AIRSTRIKE)
+			KEY_V:
+				_select_weapon(Weapons.SONAR)
 			KEY_TAB:
 				if state != State.MENU:
 					hud.toggle_focus()
@@ -949,6 +983,11 @@ func _open_cell_menu(cell: Vector2i, at: Vector2) -> void:
 		var torpedo := session.weapon_charges(Weapons.TORPEDO)
 		items.append({"id": 2, "text": "Torpeda w prawo  (ładunki: %d)" % torpedo, "disabled": torpedo <= 0 or Weapons.targets(Weapons.TORPEDO, cell, true, session.enemy_board).is_empty()})
 		items.append({"id": 3, "text": "Torpeda w dół  (ładunki: %d)" % torpedo, "disabled": torpedo <= 0 or Weapons.targets(Weapons.TORPEDO, cell, false, session.enemy_board).is_empty()})
+		for extra in [[4, Weapons.AIRSTRIKE], [5, Weapons.SONAR]]:
+			var w: String = extra[1]
+			if int(session.loadout.charges.get(w, 0)) > 0:
+				var left := session.weapon_charges(w)
+				items.append({"id": extra[0], "text": "%s  (ładunki: %d)" % [Weapons.display_name(w), left], "disabled": left <= 0 or Weapons.targets(w, cell, true, session.enemy_board).is_empty()})
 	items.append({"separator": "Widok"})
 	items.append({"id": 10, "text": "Mapa 2D  [1]"})
 	items.append({"id": 11, "text": "Izometria  [2]"})
@@ -973,6 +1012,10 @@ func _on_cell_menu(id: int) -> void:
 		2, 3:
 			_weapon = Weapons.TORPEDO
 			_torpedo_horizontal = id == 2
+		4:
+			_weapon = Weapons.AIRSTRIKE
+		5:
+			_weapon = Weapons.SONAR
 	hud.update_weapons(session, _weapon, true)
 	_refresh_cursor()
 	_fire_at_cursor()

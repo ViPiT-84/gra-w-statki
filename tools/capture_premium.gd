@@ -53,6 +53,38 @@ func _run() -> void:
 		await _shot("52_menu_misje", 15)
 		await _end_screen(game, profile)
 		await _shot("53_misje_po_bitwie", 40)
+	if _wants("bronie"):
+		game.hud.hide_end()
+		for w in Weapons.SPECIAL:
+			profile.weapon_level[w] = Upgrades.charge_max(w)
+		profile.xp = maxi(profile.xp, int(Career.RANKS[4]["xp"]))
+		game.rejs = true
+		game._new_game()
+		game._randomize_fleet()
+		game._start_battle()
+		game._set_view(CameraRig.View.MAP)
+		game._cursor = Vector2i(3, 3)
+		game._select_weapon(Weapons.AIRSTRIKE)
+		await _shot("54_nalot_podglad", 40)
+		game._select_weapon(Weapons.SONAR)
+		game._cursor = Vector2i(6, 5)
+		game._refresh_cursor()
+		await _shot("55_sonar_podglad", 15)
+		game._fire_at_cursor()
+		game._cursor = Vector2i(2, 7)
+		game._fire_at_cursor()
+		game._select_weapon(Weapons.BASIC)
+		await _shot("56_sonar_wynik", 40)
+		game._set_view(CameraRig.View.DIORAMA)
+		await _shot("57_sonar_diorama", 50)
+		game._back_to_menu()
+		profile.xp = int(Career.RANKS[2]["xp"])
+		profile.weapon_level.erase(Weapons.AIRSTRIKE)
+		game.hud.shipyard.open(profile)
+		for scroll in game.hud.shipyard.find_children("*", "ScrollContainer", true, false):
+			(scroll as ScrollContainer).scroll_vertical = 820
+		await _shot("58_stocznia_nowe_bronie", 20)
+		game.hud.shipyard.close()
 	quit()
 
 
