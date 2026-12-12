@@ -754,6 +754,20 @@ func test_board_notes() -> void:
 	check(notes.count(BoardNotes.Kind.WATER) == 1 and notes.count(BoardNotes.Kind.SUSPECT) == 0, "liczniki notatek")
 
 
+func test_tutorial_tips_once() -> void:
+	var p := PlayerProfile.new()
+	check(Tutorial.should_show("aim", p.tips_seen, p.tips_on), "nowy gracz widzi poradę")
+	p.tips_seen["aim"] = true
+	check(not Tutorial.should_show("aim", p.tips_seen, p.tips_on), "porada pokazuje się raz")
+	check(not Tutorial.should_show("hit", p.tips_seen, false), "wyłączone porady")
+	check(not Tutorial.should_show("nieznana", {}, true), "nieznana porada")
+	p.tips_on = false
+	var back := PlayerProfile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check(back.tips_seen.has("aim") and not back.tips_on, "porady przetrwają zapis")
+	for id in Tutorial.TIPS:
+		check(Tutorial.title(id) != "" and Tutorial.text(id).length() > 20, "porada %s ma treść" % id)
+
+
 func _rejs_summary() -> MatchSummary:
 	var s := _summary(true, 50, 25, 10, AiOpponent.Difficulty.HARD)
 	s.mode = GameSession.Mode.REJS

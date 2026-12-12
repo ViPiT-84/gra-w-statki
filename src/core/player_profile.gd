@@ -24,6 +24,8 @@ var missions_claimed: Dictionary = {}  # id misji -> true (nagroda wypłacona)
 var commander := Commanders.DEFAULT  # wybrany dowódca (wydanie 1.5)
 var skin := Skins.DEFAULT  # malowanie floty (wydanie 1.6)
 var skins_owned: Dictionary = {}  # id malowania -> true
+var tips_seen: Dictionary = {}  # porady samouczka już pokazane (wydanie 1.9)
+var tips_on := true
 var contract_stars: Dictionary = {}  # id kontraktu -> najlepszy wynik w gwiazdkach (wydanie 1.4)
 ## Nowo zdobyte osiągnięcia po ostatnim zakupie (nie jest zapisywane).
 var last_unlocked: Array[String] = []
@@ -207,6 +209,8 @@ func to_dict() -> Dictionary:
 		"commander": commander,
 		"skin": skin,
 		"skins": skins_owned.keys(),
+		"tips_seen": tips_seen.keys(),
+		"tips_on": tips_on,
 	}
 
 
@@ -251,6 +255,12 @@ static func from_dict(data: Variant) -> PlayerProfile:
 				profile.mission_progress[str(key)] = clampi(int(raw_mp[key]), 0, MAX_STAT)
 	var raw_cmd := str(d.get("commander", Commanders.DEFAULT))
 	profile.commander = raw_cmd if not Commanders.find(raw_cmd).is_empty() else Commanders.DEFAULT
+	var raw_tips: Variant = d.get("tips_seen", [])
+	if typeof(raw_tips) == TYPE_ARRAY:
+		for key in raw_tips:
+			if Tutorial.TIPS.has(str(key)):
+				profile.tips_seen[str(key)] = true
+	profile.tips_on = bool(d.get("tips_on", true))
 	var raw_skins: Variant = d.get("skins", [])
 	if typeof(raw_skins) == TYPE_ARRAY:
 		for key in raw_skins:

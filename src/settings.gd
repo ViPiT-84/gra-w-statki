@@ -20,6 +20,7 @@ var time_of_day := 0  # Game.TIMES_OF_DAY: 0 dzień, 1 zachód słońca
 var player_name := "Dowódca"
 var music_on := true
 var weather_on := true  # pogoda dynamiczna i klimat bitwy (decyzja 014)
+var calm_mode := false  # dostępność (wydanie 1.9): słabsze błyski piorunów, bez podskakujących przycisków
 
 
 static func load_or_default() -> GameSettings:
@@ -30,6 +31,7 @@ static func load_or_default() -> GameSettings:
 		s.sound_on = bool(cfg.get_value("audio", "on", s.sound_on))
 		s.music_on = bool(cfg.get_value("audio", "music", s.music_on))
 		s.weather_on = bool(cfg.get_value("view", "weather", s.weather_on))
+		s.calm_mode = bool(cfg.get_value("view", "calm", s.calm_mode))
 		s.fullscreen = bool(cfg.get_value("display", "fullscreen", s.fullscreen))
 		s.anim_speed = clampf(float(cfg.get_value("view", "anim_speed", s.anim_speed)), 1.0, 2.0)
 		s.camera_mode = clampi(int(cfg.get_value("view", "camera_mode", s.camera_mode)), 0, 2)
@@ -53,6 +55,7 @@ func save() -> void:
 	cfg.set_value("audio", "on", sound_on)
 	cfg.set_value("audio", "music", music_on)
 	cfg.set_value("view", "weather", weather_on)
+	cfg.set_value("view", "calm", calm_mode)
 	cfg.set_value("display", "fullscreen", fullscreen)
 	cfg.set_value("view", "anim_speed", anim_speed)
 	cfg.set_value("view", "camera_mode", camera_mode)

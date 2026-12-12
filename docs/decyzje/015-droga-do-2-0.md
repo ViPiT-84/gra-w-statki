@@ -114,3 +114,9 @@ Każde wydanie: kod z testami, zielone CI (testy, playtest, fuzz, sieć, balans)
 - Logika w `src/core/board_notes.gd` (klasa `BoardNotes`): notatka „woda” albo „tu może być okręt” na nieznanym polu wroga. Tylko podpowiedź: nie zmienia zasad i nie blokuje strzału; ostrzelane pole traci notatkę.
 - Sterowanie: klawisz N albo środkowy przycisk myszy przełącza woda / podejrzenie / brak, a menu pod prawym przyciskiem ma sekcję „Notatka”. Etykieta pola mówi o notatce.
 - Widok: niebieska fala „~” i żółty „?” na wodzie (`BoardGrid3D.show_note`). Działa w każdym trybie, także w grze sieciowej (notatki są tylko u gracza).
+
+## 1.9: porady, dostępność i ciągłość
+
+- Logika w `src/core/tutorial.gd` (klasa `Tutorial`): osiem porad (rozstawianie, celowanie, bronie, trafienie, pudło, zatopienie, pancerz, nagrody). Każda pokazuje się raz, profil pamięta obejrzane (`tips_seen`), a porady można wyłączyć w ustawieniach (`tips_on`). Research: samouczek „w trakcie gry” zamiast osobnego ekranu nauki.
+- Dostępność: „Tryb spokojny” w ustawieniach (`GameSettings.calm_mode`) przygasza błyski piorunów i wyłącza podskok przycisków. To odpowiedź na wytyczne dostępności gier (ograniczanie błysków i ruchu).
+- Ciągłość: po wygranym kontrakcie przycisk w raporcie prowadzi do następnego kontraktu, a po powtórce pozwala obejrzeć ją jeszcze raz.

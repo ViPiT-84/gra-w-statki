@@ -131,7 +131,7 @@ func _ready() -> void:
 		elif _contract.is_empty():
 			_new_game()
 		else:
-			_start_contract(str(_contract["id"])))
+			_start_contract(_next_contract_id()))
 	hud.campaign_requested.connect(func(): hud.campaign.open(profile))
 	hud.campaign.contract_chosen.connect(func(id: String): hud._wipe.cover(func(): _start_contract(id)))
 	hud.host_requested.connect(_host_game)
@@ -178,6 +178,17 @@ func _ready() -> void:
 		apply_time_of_day(m)
 		settings.time_of_day = m
 		settings.save())
+	hud.calm_toggled.connect(func(on: bool):
+		settings.calm_mode = on
+		_apply_calm()
+		settings.save())
+	hud.tips_toggled.connect(func(on: bool):
+		profile.tips_on = on
+		if on:
+			profile.tips_seen.clear()
+		else:
+			hud.hide_tip()
+		ProfileStore.save_profile(profile))
 	hud.ui_clicked.connect(func(): sound.play("click", -6.0))
 	UiTheme.hover_callback = func(): sound.play("hover", -14.0, 0.08)
 	hud.difficulty_selected.connect(func(d: AiOpponent.Difficulty): _difficulty = d)
@@ -205,6 +216,8 @@ func _ready() -> void:
 	director.speed = settings.anim_speed
 	director.camera_mode = settings.camera_mode as AttackDirector.CameraMode
 	hud.apply_settings(settings)
+	hud.tips_check.set_pressed_no_signal(profile.tips_on)
+	_apply_calm()
 	apply_time_of_day(settings.time_of_day)
 	apply_quality(settings.quality)
 	_apply_display()
@@ -401,6 +414,15 @@ func _start_contract(id: String) -> void:
 	_enter(State.PLACEMENT)
 
 
+## Po wygranym kontrakcie „Jeszcze raz” prowadzi do następnego (wydanie 1.9), po porażce powtarza.
+func _next_contract_id() -> String:
+	var id := str(_contract["id"])
+	var i := Contracts.index_of(id)
+	if session != null and session.is_over() and session.player_won() and i + 1 < Contracts.CAMPAIGN.size():
+		return str(Contracts.CAMPAIGN[i + 1]["id"])
+	return id
+
+
 func _update_contract_label() -> void:
 	if _contract.is_empty():
 		return
@@ -518,10 +540,12 @@ func _enter(new_state: State) -> void:
 	enemy_grid.clear_preview()
 	match state:
 		State.MENU:
+			hud.hide_tip()
 			hud.set_turn("Oczekiwanie na rozkazy", false)
 			hud.set_hint("")
 			hud.set_cursor("")
 		State.PLACEMENT:
+			_tip("placement")
 			hud.set_turn("Rozstawienie floty", true)
 			hud.set_hint("Mysz/strzałki: pozycja · R lub PPM: obrót · Enter: postaw okręt")
 			hud.set_action("GOTOWY" if online else "ROZPOCZNIJ BITWĘ", fleet_done)
@@ -533,6 +557,9 @@ func _enter(new_state: State) -> void:
 			hud.set_action("CZEKAM…", false)
 			hud.set_cursor("")
 		State.PLAYER_TURN:
+			if session.mode == GameSession.Mode.REJS and not session.loadout.charges.is_empty() and profile.tips_seen.has("aim"):
+				_tip("weapons")
+			_tip("aim")
 			if not online:
 				_count_turn(ShotEvent.Shooter.PLAYER)
 			hud.set_turn("Twoja salwa", true)
@@ -554,11 +581,15 @@ func _enter(new_state: State) -> void:
 			var opponent := "Przeciwnik: gracz sieciowy" if online else "Poziom: %s" % DIFFICULTY_NAMES[session.ai.difficulty]
 			_grant_rewards()
 			_save_record()
+			hud.hide_tip()
+			if not online:
+				_tip("rewards")
 			hud.set_end_rewards(_reward_lines())
 			var note := "Sprawdzam flotę przeciwnika…" if online and _verdict.is_empty() else ""
 			if session.out_of_shots:
 				note = "Skończyła się amunicja: limit %d strzałów kontraktu." % session.shot_limit
 			hud.set_end_note(note, Palette.TEXT_MUTED)
+			hud.set_again_text("NASTĘPNY KONTRAKT" if not _contract.is_empty() and _next_contract_id() != str(_contract["id"]) else "JESZCZE RAZ")
 			hud.show_end(session.player_won(), "Tury  %d\n%s\nCelność  %d%%\n%s" % [_turn, _shots_text(), session.accuracy_percent(), opponent])
 			_show_verdict()
 			if online and _verdict.is_empty():
@@ -617,6 +648,7 @@ func _finish_replay() -> void:
 	state = State.OVER
 	hud.set_action("KONIEC POWTÓRKI", false)
 	hud.set_end_rewards([])
+	hud.set_again_text("OBEJRZYJ JESZCZE RAZ")
 	hud.set_end_note("Powtórka z dziennika kapitana. Nagrody naliczono w oryginalnej partii.", Palette.TEXT_MUTED)
 	var r := _replay_record
 	hud.show_end(bool(r.get("won", false)), "Powtórka  %s\nStrzały  %d\nCelność  %d%%\nZatopione  %d · stracone %d" % [str(r.get("date", "")).replace("T", " ").left(16), int(r.get("shots", 0)), int(r.get("accuracy", 0)), int(r.get("sunk", 0)), int(r.get("lost", 0))])
@@ -839,6 +871,21 @@ func _play(events: Array[ShotEvent]) -> void:
 	director.play(events)
 
 
+## Dostępność (wydanie 1.9): łagodne błyski piorunów i przyciski bez podskoków.
+func _apply_calm() -> void:
+	weather_fx.flash_scale = 0.15 if settings.calm_mode else 1.0
+	UiTheme.calm = settings.calm_mode
+
+
+## Porada samouczka (wydanie 1.9): raz na gracza, przy pierwszej okazji. Nie w powtórce.
+func _tip(id: String) -> void:
+	if _is_replay or not Tutorial.should_show(id, profile.tips_seen, profile.tips_on):
+		return
+	profile.tips_seen[id] = true
+	ProfileStore.save_profile(profile)
+	hud.show_tip(Tutorial.title(id), Tutorial.text(id))
+
+
 ## Notatka na polu wroga (wydanie 1.8): N albo środkowy przycisk zmienia woda / podejrzenie / brak.
 func _cycle_note(cell: Vector2i) -> void:
 	if not session.enemy_board.in_bounds(cell) or not session.enemy_board.can_target(cell):
@@ -899,6 +946,16 @@ func _on_camera_entered(event: ShotEvent) -> void:
 
 func _on_event_presented(event: ShotEvent) -> void:
 	hud.show_feed(false)
+	if event.shooter == ShotEvent.Shooter.PLAYER:
+		match event.result:
+			BoardModel.ShotResult.HIT:
+				_tip("hit")
+			BoardModel.ShotResult.MISS:
+				_tip("miss")
+			BoardModel.ShotResult.SUNK:
+				_tip("sunk")
+			BoardModel.ShotResult.DAMAGED:
+				_tip("armor")
 	if event.shooter == ShotEvent.Shooter.PLAYER and notes.get_note(event.cell) != BoardNotes.Kind.NONE:
 		notes.set_note(event.cell, BoardNotes.Kind.NONE)
 		enemy_grid.show_note(event.cell, 0)

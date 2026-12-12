@@ -188,6 +188,24 @@ func _run() -> void:
 		game._open_cell_menu(Vector2i(6, 5), Vector2(1090, 450))
 		await _shot("70_notatki_menu", 20)
 		game.hud._cell_menu.hide()
+	if _wants("porady"):
+		game.hud.hide_end()
+		profile.tips_on = true
+		profile.tips_seen.clear()
+		game._new_game()
+		await _shot("71_porada_rozstawienie", 30)
+		game._randomize_fleet()
+		game._start_battle()
+		await _shot("72_porada_strzal", 30)
+		game.hud.hide_tip()
+		game._back_to_menu()
+		game.hud.show_settings(true)
+		for f in 5:
+			await process_frame
+		for scroll in game.hud.find_children("*", "ScrollContainer", true, false):
+			(scroll as ScrollContainer).scroll_vertical = 2000
+		await _shot("73_ustawienia_dostepnosc", 20)
+		game.hud.show_settings(false)
 	quit()
 
 

@@ -164,3 +164,4 @@ Plansza 10×10, flota: 1× czteromasztowiec, 2× trójmasztowiec, 3× dwumasztow
 - **Malowania floty** (1.6): sześć malowań z kamuflażami, czysto kosmetyczne.
 - **Dziennik kapitana i powtórki** (1.7): statystyki i kinowe powtórki 20 ostatnich bitew.
 - **Notatki na planszy** (1.8): znaczniki „woda” i „tu może być okręt” (N lub środkowy przycisk).
+- **Porady i tryb spokojny** (1.9): podpowiedzi dla nowych graczy i ustawienia dostępności.
