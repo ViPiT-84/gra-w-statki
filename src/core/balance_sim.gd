@@ -50,6 +50,8 @@ static func _pick_weapon(session: GameSession, target: Vector2i) -> String:
 		return Weapons.SALVO
 	if session.weapon_charges(Weapons.TORPEDO) > 0 and Weapons.targets(Weapons.TORPEDO, target, true, session.enemy_board).size() >= 3:
 		return Weapons.TORPEDO
+	if session.weapon_charges(Weapons.AIRSTRIKE) > 0 and Weapons.targets(Weapons.AIRSTRIKE, target, true, session.enemy_board).size() >= 4:
+		return Weapons.AIRSTRIKE
 	return Weapons.BASIC
 
 
@@ -97,7 +99,7 @@ static func buy_cheapest(profile: PlayerProfile) -> int:
 		for weapon in Weapons.SPECIAL:
 			if not profile.is_unlocked(weapon):
 				var unlock := Upgrades.unlock_coins(weapon)
-				if unlock <= profile.coins and Upgrades.unlock_medals(weapon) <= profile.medals and (best.is_empty() or unlock < int(best["cost"])):
+				if unlock <= profile.coins and Upgrades.unlock_medals(weapon) <= profile.medals and profile.rank() >= Upgrades.unlock_rank(weapon) and (best.is_empty() or unlock < int(best["cost"])):
 					best = {"cost": unlock, "kind": "unlock", "id": weapon}
 			else:
 				var charge := Upgrades.charge_cost(weapon, profile.weapon_charges(weapon) + 1)

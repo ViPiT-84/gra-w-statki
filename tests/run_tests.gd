@@ -566,6 +566,42 @@ func test_daily_missions_progress_and_pay_once() -> void:
 	check(back.missions_day == profile.missions_day and back.mission_progress == profile.mission_progress and back.missions_claimed.size() == profile.missions_claimed.size(), "misje przetrwają zapis")
 
 
+func test_airstrike_and_sonar() -> void:
+	var board := BoardModel.new()
+	board.place_ship(Vector2i(0, 0), 2, true)
+	var air := Weapons.footprint(Weapons.AIRSTRIKE, Vector2i(9, 9), true, board)
+	check(air.size() == 1, "nalot w rogu planszy jest przycięty")
+	check(Weapons.footprint(Weapons.AIRSTRIKE, Vector2i(3, 3), true, board).size() == 4, "nalot razi kwadrat 2×2")
+	check(Weapons.sonar_count(Vector2i(0, 0), board) == 2, "sonar liczy pola okrętu w obszarze")
+	board.shoot(Vector2i(0, 0))
+	check(Weapons.sonar_count(Vector2i(0, 0), board) == 1, "sonar pomija pola już trafione")
+	check(Weapons.sonar_count(Vector2i(6, 6), board) == 0, "pusty obszar")
+	var session := GameSession.new(7, AiOpponent.Difficulty.EASY)
+	var loadout := Loadout.new()
+	loadout.charges = {Weapons.SONAR: 1, Weapons.AIRSTRIKE: 1}
+	session.start_rejs(loadout)
+	session.randomize_player_fleet()
+	check(session.player_fire(Weapons.SONAR, Vector2i(4, 4)).is_empty(), "sonar nie strzela przez player_fire")
+	var count := session.player_scan(Vector2i(4, 4))
+	check(count >= 0 and count <= 9 and session.weapon_charges(Weapons.SONAR) == 0, "sonar zużywa ładunek i zwraca liczbę")
+	check(session.player_scan(Vector2i(4, 4)) == -1, "bez ładunku sonar nie działa")
+	check(session.player_shots == 0, "sonar nie jest strzałem")
+	var events := session.player_fire(Weapons.AIRSTRIKE, Vector2i(2, 2))
+	var player_cells := 0
+	for e in events:
+		if e.shooter == ShotEvent.Shooter.PLAYER:
+			player_cells += 1
+			check(e.weapon == Weapons.AIRSTRIKE, "zdarzenia nalotu mają broń")
+	check(player_cells == 4 and session.weapon_charges(Weapons.AIRSTRIKE) == 0, "nalot razi 4 pola")
+	var p := PlayerProfile.new()
+	p.coins = 5000
+	p.medals = 10
+	check(not p.buy_weapon_unlock(Weapons.AIRSTRIKE), "nalot wymaga stopnia chorążego")
+	p.xp = int(Career.RANKS[4]["xp"])
+	check(p.buy_weapon_unlock(Weapons.AIRSTRIKE), "chorąży może odblokować nalot")
+	check(GameSession.new(1, AiOpponent.Difficulty.EASY).player_scan(Vector2i(1, 1)) == -1, "sonar tylko w Rejsie")
+
+
 func _rejs_summary() -> MatchSummary:
 	var s := _summary(true, 50, 25, 10, AiOpponent.Difficulty.HARD)
 	s.mode = GameSession.Mode.REJS
@@ -707,7 +743,7 @@ func test_loadout_from_profile() -> void:
 func test_catalogs_are_consistent() -> void:
 	var ids := {}
 	var hidden := 0
-	var stat_keys := ["wins", "games", "sunk", "hard_wins", "sniper_wins", "quick_wins", "upgrades_bought", "armor_absorbed", "salvo_big_hits", "torpedo_sinks", "comebacks"]
+	var stat_keys := ["wins", "games", "sunk", "hard_wins", "sniper_wins", "quick_wins", "upgrades_bought", "armor_absorbed", "salvo_big_hits", "torpedo_sinks", "comebacks", "airstrike_sinks", "sonar_scans"]
 	for a in Achievements.CATALOG:
 		check(not ids.has(a["id"]), "id osiągnięcia jest unikalne: %s" % a["id"])
 		ids[a["id"]] = true
@@ -837,6 +873,7 @@ func test_balance_sim_shopping_buys_cheapest_first() -> void:
 	check(BalanceSim.buy_cheapest(profile) == 1 and profile.armor_level(2) == 1, "za 160 monet najtańszy jest pancerz niszczyciela (150)")
 	profile.coins = 100000
 	profile.medals = 10
+	profile.xp = int(Career.RANKS[4]["xp"])
 	BalanceSim.buy_cheapest(profile)
 	check(BalanceSim.is_complete(profile), "z dużą kasą bot kupuje komplet ulepszeń")
 

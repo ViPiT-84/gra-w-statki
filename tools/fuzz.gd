@@ -24,9 +24,17 @@ func _run() -> void:
 	var game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	await _frames(5)
+	# Rejs z kompletem broni (wydanie 1.3): profil testowy, prawdziwy zapis odtwarzamy na końcu.
+	var profile_path := ProjectSettings.globalize_path(ProfileStore.DEFAULT_PATH)
+	var profile_backup: Variant = FileAccess.get_file_as_string(profile_path) if FileAccess.file_exists(profile_path) else null
+	var test_profile := PlayerProfile.new()
+	for w in Weapons.SPECIAL:
+		test_profile.weapon_level[w] = Upgrades.charge_max(w)
+	game.profile = test_profile
 	# Ważone działania: większość czasu gra toczy się normalnie, reszta to zakłócenia.
 	var weights := {"fire": 40, "fire_bad": 6, "new": 3, "random": 4, "start": 5, "menu": 4, "resume": 4,
-		"leave": 1, "skip": 6, "settings": 4, "action": 4, "place": 6, "cell_menu": 5, "tag": 4, "weather": 4}
+		"leave": 1, "skip": 6, "settings": 4, "action": 4, "place": 6, "cell_menu": 5, "tag": 4, "weather": 4,
+		"rejs": 3, "weapon": 8}
 	var bag: Array = []
 	for k in weights:
 		for i in weights[k]:
@@ -78,13 +86,19 @@ func _run() -> void:
 				if game.state == game.State.PLAYER_TURN and game.session.enemy_board.in_bounds(c):
 					game._open_cell_menu(c, Vector2(400, 300))
 				game._menu_cell = c
-				game._on_cell_menu([0, 1, 2, 3, 10, 11][rng.randi_range(0, 5)])
+				game._on_cell_menu([0, 1, 2, 3, 4, 5, 10, 11][rng.randi_range(0, 7)])
 				game.hud.hide_cell_tag()
 			"tag":
 				var c2 := Vector2i(rng.randi_range(0, 9), rng.randi_range(0, 9))
 				if game.state == game.State.PLAYER_TURN or game.state == game.State.PLACEMENT:
 					var tag: Array = game._describe_cell(c2)
 					game.hud.show_cell_tag(tag[0], tag[1], Vector2(rng.randf_range(0, 1600), rng.randf_range(0, 900)))
+			"rejs":
+				game.rejs = not game.rejs
+			"weapon":
+				var all: Array = [Weapons.BASIC] + Array(Weapons.SPECIAL)
+				game._select_weapon(all[rng.randi_range(0, all.size() - 1)])
+				game._torpedo_horizontal = rng.randf() < 0.5
 			"weather":
 				# Pogoda i klimat bitwy (decyzja 014): przełącznik, zmiana pogody, piorun.
 				match rng.randi() % 3:
@@ -98,5 +112,11 @@ func _run() -> void:
 		await _frames(rng.randi_range(1, 12))
 	# Zmiany ustawień z testu nie mogą zostać w prawdziwym zapisie gracza.
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.PATH))
+	if profile_backup == null:
+		DirAccess.remove_absolute(profile_path)
+	else:
+		var f := FileAccess.open(profile_path, FileAccess.WRITE)
+		f.store_string(profile_backup)
+		f.close()
 	print("FUZZ: ", steps, " kroków, stany: ", seen.keys(), ", ziarno ", rng.seed)
 	quit(0)

@@ -4,7 +4,7 @@ extends Control
 ## płaski kolor, ciemny kontur i przesunięty cień jak w druku z lekkim przesunięciem.
 ## Siatka rysunku to 24×24 jednostki, skalowana do rozmiaru kontrolki.
 
-enum Kind { COIN, MEDAL, CANNON, SALVO, TORPEDO, ARMOR, STAR, LOCK, ANCHOR, SHIP }
+enum Kind { COIN, MEDAL, CANNON, SALVO, TORPEDO, ARMOR, STAR, LOCK, ANCHOR, SHIP, AIRSTRIKE, SONAR }
 
 const INK := Color("#0b1014")
 const SHADOW := Color(0.0, 0.0, 0.0, 0.45)
@@ -14,6 +14,8 @@ const SILVER := Color("#d9dfe4")
 const SALVO_COLOR := Color("#ff6a13")
 const TORPEDO_COLOR := Color("#2bb39a")
 const STEEL := Color("#9aa7b1")
+const AIRSTRIKE_COLOR := Color("#e8c547")
+const SONAR_COLOR := Color("#56b4e9")
 const FLAG_RED := Color("#d52b1e")
 const FLAG_BLUE := Color("#1f4e9c")
 
@@ -40,6 +42,10 @@ static func weapon_kind(weapon: String) -> Kind:
 			return Kind.SALVO
 		Weapons.TORPEDO:
 			return Kind.TORPEDO
+		Weapons.AIRSTRIKE:
+			return Kind.AIRSTRIKE
+		Weapons.SONAR:
+			return Kind.SONAR
 	return Kind.CANNON
 
 
@@ -49,6 +55,10 @@ static func weapon_color(weapon: String) -> Color:
 			return SALVO_COLOR
 		Weapons.TORPEDO:
 			return TORPEDO_COLOR
+		Weapons.AIRSTRIKE:
+			return AIRSTRIKE_COLOR
+		Weapons.SONAR:
+			return SONAR_COLOR
 	return SILVER
 
 
@@ -95,6 +105,10 @@ func _paint() -> void:
 			_anchor(Vector2(12, 12), 1.0, _c(SILVER))
 		Kind.SHIP:
 			_ship()
+		Kind.AIRSTRIKE:
+			_airstrike()
+		Kind.SONAR:
+			_sonar()
 
 
 func _coin() -> void:
@@ -155,6 +169,26 @@ func _torpedo() -> void:
 		for i in 3:
 			var y := 19.5 + i * 1.6
 			draw_line(Vector2(3 + i * 3, y), Vector2(9 + i * 3, y), _c(Color(0.75, 0.9, 1.0, 0.7 - i * 0.18)), 1.0, true)
+
+
+func _airstrike() -> void:
+	# Sylwetka samolotu z góry i dwie spadające bomby.
+	var plane := PackedVector2Array([Vector2(12, 1.5), Vector2(13.4, 6), Vector2(22, 9.5), Vector2(22, 11), Vector2(13.4, 10), Vector2(13, 14), Vector2(16, 16), Vector2(16, 17), Vector2(12, 16.2), Vector2(8, 17), Vector2(8, 16), Vector2(11, 14), Vector2(10.6, 10), Vector2(2, 11), Vector2(2, 9.5), Vector2(10.6, 6)])
+	draw_colored_polygon(_grow(plane, 1.1), _c(INK))
+	draw_colored_polygon(plane, _c(AIRSTRIKE_COLOR))
+	for p in [Vector2(5.5, 19.5), Vector2(18.5, 19.5)]:
+		draw_circle(p, 2.1, _c(INK), true, -1.0, true)
+		draw_circle(p, 1.3, _c(STEEL), true, -1.0, true)
+
+
+func _sonar() -> void:
+	draw_circle(Vector2(12, 12), 10.5, _c(INK), true, -1.0, true)
+	draw_circle(Vector2(12, 12), 9.4, _c(Color("#0f3346")), true, -1.0, true)
+	for r in [3.2, 6.0, 8.6]:
+		draw_arc(Vector2(12, 12), r, 0.0, TAU, 28, _c(Color(SONAR_COLOR, 0.8)), 1.0, true)
+	draw_line(Vector2(12, 12), Vector2(19, 6), _c(SONAR_COLOR), 1.6, true)
+	if not _shadow_pass:
+		draw_circle(Vector2(16, 15), 1.5, _c(Palette.HIT), true, -1.0, true)
 
 
 func _armor() -> void:

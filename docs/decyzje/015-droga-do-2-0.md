@@ -69,3 +69,13 @@ Każde wydanie: kod z testami, zielone CI (testy, playtest, fuzz, sieć, balans)
 - Profil zapisuje dzień, postęp i wypłacone misje; nowy dzień zeruje postęp.
 - Widok: ramka „Misje dnia” w menu (postęp i nagroda przy każdej), wiersze wykonanych misji w raporcie z bitwy.
 - Symulacja ekonomii (`tools/balance_sim.gd`) pokazała, że misje i awanse razem skracają drogę do kompletu ulepszeń do 22 partii (widełki 25–100). Nagroda za awans spada z 40 do 25 monet razy numer stopnia, a misje płacą 40–80 monet. Po zmianie: komplet po 26 partiach.
+
+## 1.3: nalot i rozpoznanie sonarem
+
+- **Nalot** (`Weapons.AIRSTRIKE`, klawisz G): bomby na kwadrat 2×2, kończy turę jak inne bronie specjalne. Odblokowanie: 500 monet i 2 medale, od stopnia chorążego; drugi ładunek 700 monet.
+- **Sonar** (`Weapons.SONAR`, klawisz V): podaje, ile nierozstrzygniętych pól okrętów kryje obszar 3×3. Nie strzela, nie kończy tury i nie liczy się do celności. Pusty obszar zostaje wykluczony (jak pola wokół zatopionego). Odblokowanie: 200 monet od stopnia starszego marynarza; ładunki do 3 (250 i 500 monet).
+- `GameSession.player_scan` rozstrzyga sonar w logice; na planszy zostaje ramka obszaru z liczbą (`BoardGrid3D.show_sonar`).
+- Stocznia pokazuje wymagany stopień na przycisku. Pasek broni pokazuje tylko bronie, które gracz ma.
+- Dwa nowe osiągnięcia: „Słuchacz głębin” (10 użyć sonaru) i ukryte „Eskadra” (zatopienie nalotem).
+- Fuzz dostał Rejs z kompletem broni i losowy wybór broni (profil testowy, prawdziwy zapis jest odtwarzany).
+- Balans (60 partii na wariant): mocny gracz z pełnymi ulepszeniami wygrywa z trudnym 67% (limit 75%), komplet ulepszeń po 36 partiach.

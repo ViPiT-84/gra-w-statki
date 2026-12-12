@@ -28,7 +28,7 @@ static func finish_match(profile: PlayerProfile, summary: MatchSummary, today: S
 			profile.add_stat("sniper_wins")
 		if summary.own_lost >= 8:
 			profile.add_stat("comebacks")
-	for key in ["salvo_big_hits", "torpedo_sinks", "armor_absorbed"]:
+	for key in ["salvo_big_hits", "torpedo_sinks", "armor_absorbed", "airstrike_sinks", "sonar_scans"]:
 		profile.add_stat(key, int(summary.stats.get(key, 0)))
 	reward.xp = Career.xp_for(summary)
 	_apply_missions(profile, summary, today, reward)

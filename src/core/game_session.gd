@@ -27,7 +27,7 @@ var charges: Dictionary = {}
 ## Ładunki przeciwnika (tylko Rejs, zależne od poziomu trudności).
 var enemy_charges: Dictionary = {}
 ## Liczniki z partii do osiągnięć.
-var stats: Dictionary = {"salvo_big_hits": 0, "torpedo_sinks": 0, "armor_absorbed": 0}
+var stats: Dictionary = {"salvo_big_hits": 0, "torpedo_sinks": 0, "armor_absorbed": 0, "airstrike_sinks": 0, "sonar_scans": 0}
 var _over := false
 var _player_armored := false
 var _volley_counter := 0
@@ -140,7 +140,7 @@ func player_fire(weapon: String, cell: Vector2i, horizontal: bool = true) -> Arr
 	if weapon == Weapons.BASIC:
 		return player_shoot(cell)
 	var events: Array[ShotEvent] = []
-	if _over or remote or mode != Mode.REJS or weapon_charges(weapon) <= 0:
+	if _over or remote or mode != Mode.REJS or weapon_charges(weapon) <= 0 or Weapons.is_scan(weapon):
 		return events
 	var targets := Weapons.targets(weapon, cell, horizontal, enemy_board)
 	if targets.is_empty():
@@ -163,6 +163,8 @@ func player_fire(weapon: String, cell: Vector2i, horizontal: bool = true) -> Arr
 			cells_hit += 1
 		if result == BoardModel.ShotResult.SUNK and weapon == Weapons.TORPEDO:
 			stats["torpedo_sinks"] = int(stats["torpedo_sinks"]) + 1
+		if result == BoardModel.ShotResult.SUNK and weapon == Weapons.AIRSTRIKE:
+			stats["airstrike_sinks"] = int(stats["airstrike_sinks"]) + 1
 		if enemy_board.all_sunk():
 			break
 		if weapon == Weapons.TORPEDO and result != BoardModel.ShotResult.MISS:
@@ -179,6 +181,18 @@ func player_fire(weapon: String, cell: Vector2i, horizontal: bool = true) -> Arr
 		return events
 	events.append_array(_enemy_turn())
 	return events
+
+
+## Rozpoznanie sonarem (wydanie 1.3): zużywa ładunek, nie strzela i nie kończy tury.
+## Zwraca liczbę nierozstrzygniętych pól okrętów w obszarze 3×3 albo -1, gdy nie wolno.
+func player_scan(cell: Vector2i) -> int:
+	if _over or remote or mode != Mode.REJS or weapon_charges(Weapons.SONAR) <= 0:
+		return -1
+	if not enemy_board.in_bounds(cell) or Weapons.targets(Weapons.SONAR, cell, true, enemy_board).is_empty():
+		return -1
+	charges[Weapons.SONAR] = weapon_charges(Weapons.SONAR) - 1
+	stats["sonar_scans"] = int(stats.get("sonar_scans", 0)) + 1
+	return Weapons.sonar_count(cell, enemy_board)
 
 
 ## Podsumowanie zakończonej partii do naliczenia nagród.
