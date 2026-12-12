@@ -59,6 +59,7 @@ func _ready() -> void:
 ## Bazowe światło pory dnia (Game.TIMES_OF_DAY); pogoda je przyciemnia i barwi.
 func set_base(time_of_day: Dictionary) -> void:
 	_base = time_of_day
+	_last_sig = []  # nowa pora dnia: przeliczyć wszystko, nawet przy tej samej pogodzie
 	_apply()
 
 
@@ -113,12 +114,26 @@ func _process(delta: float) -> void:
 	_apply()
 
 
+var _last_sig: Array = []
+
+
 func _apply() -> void:
 	if _base.is_empty():
 		return
 	var flash := _flash * flash_scale
 	var dark := float(_cur["dark"])
 	var red := float(_cur["red"]) * 0.8
+	# Gdy pogoda się ustaliła, nic nie zmieniamy (wydanie 2.1). Wcześniej ok. 25 parametrów
+	# nieba, światła i mgły szło do GPU w każdej klatce, a każda zmiana materiału nieba
+	# przelicza od nowa mapę odbić.
+	var size := _overlay.get_viewport_rect().size if _overlay and _overlay.is_inside_tree() else Vector2(16, 9)
+	var sig := [size]
+	for key in KEYS:
+		sig.append(snappedf(float(_cur[key]), 0.002))
+	sig.append(snappedf(flash, 0.002))
+	if sig == _last_sig:
+		return
+	_last_sig = sig
 	if sky_mat:
 		sky_mat.set_shader_parameter("cloud_cover", float(_cur["clouds"]))
 		sky_mat.set_shader_parameter("cloud_speed", 0.004 + float(_cur["wind"]) * 0.018)
@@ -142,8 +157,6 @@ func _apply() -> void:
 		_overlay_mat.set_shader_parameter("red", float(_cur["red"]))
 		_overlay_mat.set_shader_parameter("dark", dark)
 		_overlay_mat.set_shader_parameter("flash", flash)
-		_overlay_mat.set_shader_parameter("now", _clock)
-		var size := _overlay.get_viewport_rect().size if _overlay.is_inside_tree() else Vector2(16, 9)
 		_overlay_mat.set_shader_parameter("aspect", Vector2(size.x / maxf(size.y, 1.0), 1.0))
 		_overlay.visible = float(_cur["rain"]) > 0.01 or float(_cur["red"]) > 0.01 or dark > 0.01 or flash > 0.0
 	if sound:

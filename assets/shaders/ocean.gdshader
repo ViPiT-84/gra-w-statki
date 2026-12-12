@@ -14,12 +14,8 @@ uniform sampler2D ripple_normal_a : hint_normal, filter_linear_mipmap, repeat_en
 uniform sampler2D ripple_normal_b : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D foam_noise : filter_linear_mipmap, repeat_enable;
 
-uniform float wave_scale = 1.0;
 uniform float grid_opacity = 0.5;
 
-uniform vec2 board_a_center = vec2(-6.6, 0.0);
-uniform vec2 board_b_center = vec2(6.6, 0.0);
-uniform float board_half = 5.0;
 uniform sampler2D mask_a : filter_linear, repeat_disable;
 uniform sampler2D mask_b : filter_linear, repeat_disable;
 uniform vec2 hover_a = vec2(-10.0);
@@ -28,12 +24,17 @@ uniform vec4 hover_color_a : source_color = vec4(1.0);
 uniform vec4 hover_color_b : source_color = vec4(1.0);
 // xy = pozycja świata (x, z), z = czas startu, w = siła.
 uniform vec4 ripples[8];
-uniform float now = 0.0;
 uniform bool far_plane = false;
 uniform float far_hole = 0.0; // połowa boku głównej wody (lokalnie)
-// Spokojna woda nad planszami (decyzja 016, wydanie 2.0.1): fale nie mogą przykryć znaczników.
-uniform float board_calm = 0.22;
 varying vec2 local_xz;
+
+#include "res://assets/shaders/sea.gdshaderinc"
+// Krótsze nazwy wspólnego stanu morza w tym pliku.
+#define now sea_time
+#define wave_scale sea_waves
+#define board_a_center sea_board_a
+#define board_b_center sea_board_b
+#define board_half sea_board_half
 
 varying vec3 world_pos;
 varying float crest;
@@ -66,12 +67,6 @@ float ripple_field(vec2 xz) {
 	return r;
 }
 
-// 1 nad planszą i w pasie 0.6 wokół niej, dalej łagodnie do 0 (bez schodka na wodzie).
-float board_weight(vec2 xz, vec2 center) {
-	vec2 d = abs(xz - center) - vec2(board_half + 0.6);
-	return 1.0 - smoothstep(0.0, 1.6, max(d.x, d.y));
-}
-
 void vertex() {
 	local_xz = VERTEX.xz;
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -88,8 +83,7 @@ void vertex() {
 	// wodą, a pełne fale w sztormie sięgały 0.3 i zalewały je. Przesunięcie w bok też gasimy,
 	// żeby siatka nie pływała względem znaczników. Normalne zostają, więc woda dalej żyje.
 	float wave_h = offset.y;
-	float on_board = max(board_weight(p.xz, board_a_center), board_weight(p.xz, board_b_center));
-	offset *= mix(1.0, board_calm, on_board);
+	offset *= sea_calm(p.xz);
 	if (far_plane) {
 		// Dalekie morze: bez przesunięć, sama mapa normalnych.
 		offset = vec3(0.0);

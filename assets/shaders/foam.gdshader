@@ -6,11 +6,11 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 
 uniform vec4 foam_color : source_color = vec4(0.93, 0.96, 0.98, 1.0);
 uniform float opacity = 1.0;
-// Te same fale co w ocean.gdshader (czas i skala ustawia Ocean co klatkę),
+// Te same fale co w ocean.gdshader (wspólny stan morza z sea.gdshaderinc),
 // żeby piana unosiła się na wodzie zamiast znikać pod grzbietami fal.
-uniform float now = 0.0;
-uniform float wave_scale = 1.0;
 uniform float water_y = 0.0;
+#include "res://assets/shaders/sea.gdshaderinc"
+#define now sea_time
 // Wygaszanie piany pojedynczego okrętu (np. gdy idzie na dno).
 instance uniform float fade = 1.0;
 
@@ -38,20 +38,9 @@ float fbm(vec2 p) {
 	return v;
 }
 
-float wave_h(vec4 wave, vec2 xz, float t) {
-	float k = TAU / wave.w;
-	float c = sqrt(9.8 / k) * 0.35;
-	vec2 d = normalize(wave.xy);
-	return wave.z / k * sin(k * (dot(d, xz) - c * t));
-}
-
 void vertex() {
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float h = 0.0;
-	h += wave_h(vec4(1.0, 0.3, 0.06 * wave_scale, 9.0), p.xz, now);
-	h += wave_h(vec4(0.6, 1.0, 0.05 * wave_scale, 5.3), p.xz, now);
-	h += wave_h(vec4(-0.4, 0.8, 0.04 * wave_scale, 3.1), p.xz, now);
-	h += wave_h(vec4(0.9, -0.5, 0.03 * wave_scale, 1.9), p.xz, now);
+	float h = sea_height(p.xz);
 	vec3 target = vec3(p.x, water_y + h + 0.01, p.z);
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(target, 1.0)).xyz;
 }

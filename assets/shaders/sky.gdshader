@@ -1,6 +1,10 @@
 shader_type sky;
 render_mode use_quarter_res_pass;
 
+// Czas z globalnego parametru zamiast wbudowanego czasu shadera (wydanie 2.1): niebo,
+// które go używa, jest przeliczane do mapy odbić w każdej klatce, choć chmur tam nie ma.
+global uniform float sea_time;
+
 // Niebo nad morzem (wersja 0.3.0): gradient atmosfery, słońce z poświatą,
 // warstwa chmur kłębiastych liczona szumem fBm na płaszczyźnie nieba
 // i mglisty pas horyzontu, w który przechodzi daleka woda.
@@ -56,7 +60,7 @@ void sky() {
 
 	if (h > 0.0 && !AT_CUBEMAP_PASS) {
 		// Chmury: rzut kierunku na płaszczyznę nieba, im bliżej horyzontu, tym dalej i drobniej.
-		vec2 uv = dir.xz / (h + 0.08) * 0.9 + vec2(TIME * cloud_speed, TIME * cloud_speed * 0.4);
+		vec2 uv = dir.xz / (h + 0.08) * 0.9 + vec2(sea_time * cloud_speed, sea_time * cloud_speed * 0.4);
 		float base = fbm(uv * 1.3);
 		float detail = fbm(uv * 4.1 + 3.0);
 		float d = smoothstep(1.0 - cloud_cover, 1.0 - cloud_cover + 0.32, base * 0.75 + detail * 0.35);

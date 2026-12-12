@@ -9,7 +9,8 @@ uniform float wind : hint_range(0.0, 1.0) = 0.0;
 uniform float red : hint_range(0.0, 1.0) = 0.0;
 uniform float dark : hint_range(0.0, 1.0) = 0.0;
 uniform float flash : hint_range(0.0, 1.0) = 0.0;
-uniform float now = 0.0;
+global uniform float sea_time;
+#define now sea_time
 uniform vec2 aspect = vec2(1.78, 1.0);
 
 float hash(vec2 p) {
