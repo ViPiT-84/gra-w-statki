@@ -17,6 +17,7 @@ var weapon_level: Dictionary = {}  # id broni (String) -> poziom (0 = zablokowan
 var day := ""  # data ostatniej nagrodzonej partii (RRRR-MM-DD)
 var games_today := 0
 var last_win_day := ""  # dzień ostatniej premii „pierwsza wygrana dnia” (RRRR-MM-DD)
+var xp := 0  # doświadczenie dowódcy (decyzja 015)
 ## Nowo zdobyte osiągnięcia po ostatnim zakupie (nie jest zapisywane).
 var last_unlocked: Array[String] = []
 
@@ -47,6 +48,22 @@ func add_coins(amount: int) -> void:
 
 func add_medals(amount: int) -> void:
 	medals = clampi(medals + amount, 0, MAX_MEDALS)
+
+
+func rank() -> int:
+	return Career.rank_for(xp)
+
+
+## Dodaje XP i wypłaca nagrody za każdy zdobyty stopień. Zwraca numery nowych stopni.
+func add_xp(amount: int) -> Array[int]:
+	var before := rank()
+	xp = clampi(xp + maxi(amount, 0), 0, Career.MAX_XP)
+	var promoted: Array[int] = []
+	for r in range(before + 1, rank() + 1):
+		promoted.append(r)
+		add_coins(Career.rank_up_coins(r))
+		add_medals(Career.rank_up_medals(r))
+	return promoted
 
 
 ## Zakupy zwracają true tylko wtedy, gdy się udały. Przy braku środków nic się nie zmienia.
@@ -115,6 +132,7 @@ func to_dict() -> Dictionary:
 		"day": day,
 		"games_today": games_today,
 		"last_win_day": last_win_day,
+		"xp": xp,
 	}
 
 
@@ -150,4 +168,5 @@ static func from_dict(data: Variant) -> PlayerProfile:
 	profile.day = str(d.get("day", ""))
 	profile.games_today = clampi(int(d.get("games_today", 0)), 0, MAX_STAT)
 	profile.last_win_day = str(d.get("last_win_day", ""))
+	profile.xp = clampi(int(d.get("xp", 0)), 0, Career.MAX_XP)
 	return profile

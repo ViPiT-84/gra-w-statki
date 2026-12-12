@@ -1,0 +1,63 @@
+# Decyzja 015: droga do wersji 2.0 (premium)
+
+**Zgłoszenie kierownika (Piotr, 12.12):** „Powołaj zespół od speców kreatywnych i etapami ulepszajcie tę grę do gry premium, możecie zrobić cokolwiek chcecie. Przeprowadźcie ulepszenia i wydajcie wersję 2.0, ale etapami: 1.1, 1.2, 1.3, 1.4 i tak dalej. Działacie w pełni samodzielnie.”
+
+## Research
+
+- **Meta-gra ma dawać cel między partiami**, ale nie może zmieniać samej rozgrywki w grind. Najlepiej działają systemy, które nagradzają to, co gracz i tak robi (partie, celność, zatopienia). ([Meta game: adding purpose or shoehorning design?](https://www.gamedeveloper.com/design/meta-game-adding-purpose-or-shoehorning-design-), [An examination of meta game mechanics](https://www.gamedeveloper.com/design/an-examination-of-meta-game-mechanics-))
+- **Ekonomia gry**: kilka źródeł nagród o różnym rytmie (partia, dzień, kamień milowy) i jasne „ujścia” na waluty. Nagrody kosmetyczne nie psują balansu. ([Game economy design essentials, part 2](https://www.gamedeveloper.com/game-platforms/game-economy-design-essentials-part-2-best-practices))
+- **Gra premium nie sprzedaje przewagi**: wszystko zdobywa się grą, bez mikropłatności. ([The F2P feedback loop's impact on P2W design](https://www.gamedeveloper.com/design/the-f2p-feedback-loop-s-impact-on-p2w-design))
+
+## Burza mózgów (kolejka po 1.0 z `docs/zespol.md` i nowe pomysły)
+
+| # | Pomysł | Nakład |
+|---|---|---|
+| A | XP i stopnie marynarki z nagrodą za awans | S |
+| B | Misje dzienne (3 na dzień, z ziarna daty) | S |
+| C | Nowe bronie: nalot i rozpoznanie sonarem | M |
+| D | Kontrakty: bitwy z warunkami i modyfikatorami (kampania) | M |
+| E | Dowódcy z umiejętnościami biernymi | M |
+| F | Skórki floty (malowania kadłubów) | M |
+| G | Zapis partii i kinowa powtórka | M |
+| H | Ręczne notatki na planszy wroga (wariant C z decyzji 004) | S |
+| I | Dostępność: tryb dla daltonistów, większy tekst, testy scen | M |
+| J | Dziennik kapitana: statystyki i historia partii | S |
+| K | Samouczek dla nowych graczy | M |
+| L | Sezony z przepustką | L |
+| M | Ranking online | L |
+
+## Głosowanie (każda rola wybiera 8)
+
+- Kierownik: A, B, C, D, E, G, I, K
+- Programista: A, B, C, D, G, H, I, J
+- Grafik: A, C, E, F, G, I, J, K
+- Tester: A, B, C, D, G, H, I, K
+- Recenzent: A, B, C, D, E, F, H, J
+
+**Wynik:** A i C po 5 głosów, B, D, G, I po 4, E, H, J, K po 3, F po 2, L i M po 0.
+Sezony (L) i ranking (M) wymagają serwera, którego gra nie ma; odpadają. Skórki (F) zostają, bo są jedynym ujściem monet bez wpływu na balans (research: ekonomia).
+
+## Plan wydań
+
+| Wersja | Zakres |
+|---|---|
+| 1.1 | Kariera: XP i stopnie (A) |
+| 1.2 | Misje dzienne (B) |
+| 1.3 | Nalot i rozpoznanie (C) |
+| 1.4 | Kontrakty, czyli kampania z warunkami (D) |
+| 1.5 | Dowódcy (E) |
+| 1.6 | Skórki floty (F) |
+| 1.7 | Zapis partii i powtórka, dziennik kapitana (G, J) |
+| 1.8 | Notatki na planszy (H) |
+| 1.9 | Dostępność, samouczek, szlif (I, K) |
+| 2.0 | Domknięcie, balans, testy końcowe, wydanie premium |
+
+Każde wydanie: kod z testami, zielone CI (testy, playtest, fuzz, sieć, balans), zrzuty, notatki w `docs/wydania/`.
+
+## 1.1: kariera dowódcy
+
+- Logika w `src/core/career.gd` (klasa `Career`): 15 stopni od marynarza do admirała floty, progi XP rosnące coraz szybciej.
+- XP za partię: 20 za grę, 6 za każdy zatopiony okręt, za wygraną 60 i do 40 za celność. Mnożnik poziomu: łatwy 0,75, normalny 1, trudny 1,4. Porażka też daje XP.
+- Awans płaci 40 monet razy numer stopnia, co trzeci stopień także medal. XP nie zmienia zasad bitwy.
+- Widok: naszywka stopnia rysowana wektorowo (`src/ui/rank_badge.gd`: belki, paski, gwiazdy), pasek XP w menu, wiersz XP i awansu w raporcie z bitwy.
+- XP liczy się w każdym trybie, także w grze sieciowej.

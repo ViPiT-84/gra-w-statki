@@ -533,6 +533,12 @@ func _reward_lines() -> Array:
 		lines.append({"icon": GameIcon.Kind.ANCHOR, "text": "Pierwsza wygrana dnia  +%d monet", "value": _reward.first_win_bonus, "color": GameIcon.GOLD})
 	if _reward.achievement_coins > 0 or _reward.medals > 0:
 		lines.append({"icon": GameIcon.Kind.MEDAL, "text": "Osiągnięcia  +%d monet, +%d medali" % [_reward.achievement_coins, _reward.medals], "color": Color("#9cc9f0")})
+	lines.append({"icon": GameIcon.Kind.STAR, "text": "Doświadczenie  +%d XP", "value": _reward.xp, "color": Color("#9cc9f0")})
+	for r in _reward.promotions:
+		var extra := "  +%d monet" % Career.rank_up_coins(r)
+		if Career.rank_up_medals(r) > 0:
+			extra += ", +1 medal"
+		lines.append({"icon": GameIcon.Kind.ANCHOR, "text": "Awans: %s%s" % [Career.rank_name(r), extra], "color": GameIcon.GOLD, "badge": true, "rank": r})
 	for id in _reward.achievements:
 		lines.append({"icon": GameIcon.Kind.STAR, "text": str(Achievements.find(id).get("name", id)), "color": GameIcon.GOLD, "badge": true})
 	lines.append({"icon": GameIcon.Kind.COIN, "text": "Stan konta  %d monet, %d medali" % [profile.coins, profile.medals], "color": Palette.TEXT_MUTED})
