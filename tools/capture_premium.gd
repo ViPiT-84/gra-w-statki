@@ -208,6 +208,13 @@ func _run() -> void:
 			(scroll as ScrollContainer).scroll_vertical = 2000
 		await _shot("73_ustawienia_dostepnosc", 20)
 		game.hud.show_settings(false)
+	if _wants("menu"):
+		game.hud.hide_end()
+		game._back_to_menu()
+		for t in game.hud.TAB_NAMES.size():
+			game.hud.select_tab(t)
+			await _shot("76_menu_%s" % game.hud.TAB_NAMES[t].to_lower(), 30)
+		game.hud.select_tab(0)
 	if _wants("nowosci"):
 		game.hud.hide_end()
 		game._back_to_menu()

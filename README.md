@@ -22,7 +22,7 @@
 
 | | |
 |---|---|
-| ![Menu](docs/zrzuty/menu.jpg) | ![Bitwa w izometrii](docs/zrzuty/bitwa_izometria.jpg) |
+| ![Menu w zakładkach](docs/zrzuty/menu.jpg) | ![Bitwa w izometrii](docs/zrzuty/bitwa_izometria.jpg) |
 | ![Mapa 2D](docs/zrzuty/bitwa_mapa.jpg) | ![Zatopienie](docs/zrzuty/zatopienie.jpg) |
 | ![Kampania](docs/zrzuty/kampania.jpg) | ![Stocznia: dowódcy](docs/zrzuty/dowodcy.jpg) |
 | ![Stocznia: malowania](docs/zrzuty/malowania.jpg) | ![Dziennik kapitana](docs/zrzuty/dziennik.jpg) |
@@ -31,7 +31,7 @@
 
 ## Zasady
 
-Plansza ma 10×10 pól. Flota to 1 czteromasztowiec, 2 trójmasztowce, 3 dwumasztowce i 4 jednomasztowce. Okręty nie mogą się stykać, nawet rogami. Po trafieniu strzelasz dalej, a po pudle ruch ma przeciwnik.
+Plansza ma 10×10 pól. Flota to 1 czteromasztowiec, 2 trójmasztowce, 3 dwumasztowce i 4 jednomasztowce. Okręty nie mogą się stykać, nawet rogami. Po trafieniu strzelasz dalej, a po pudle ruch ma przeciwnik. W Rejsie okręty mogą mieć pancerz: pole z płytą trzeba trafić kilka razy, a strzał zatrzymany przez pancerz oddaje ruch przeciwnikowi.
 
 ## Sterowanie
 
@@ -45,6 +45,7 @@ Plansza ma 10×10 pól. Flota to 1 czteromasztowiec, 2 trójmasztowce, 3 dwumasz
 | 1 / 2 | Mapa 2D / izometria |
 | Spacja / Esc | Pomija animację / całą turę wroga |
 | Tab | Chowa i przywraca panele boczne |
+| Q / E w menu | Poprzednia / następna zakładka |
 
 ## Gra sieciowa
 

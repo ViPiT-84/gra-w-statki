@@ -990,7 +990,7 @@ func _on_event_presented(event: ShotEvent) -> void:
 		BoardModel.ShotResult.HIT:
 			hud.flash_toast(("Trafiony · %s" if mine else "Wróg trafił · %s") % cell, Palette.HIT)
 		BoardModel.ShotResult.DAMAGED:
-			hud.flash_toast(("Pancerz wytrzymał · %s" if mine else "Twój pancerz wytrzymał · %s") % cell, Palette.ARMOR)
+			hud.flash_toast(("Pancerz wytrzymał · %s · ruch wroga" if mine else "Twój pancerz wytrzymał · %s · Twój ruch") % cell, Palette.ARMOR)
 		BoardModel.ShotResult.SUNK:
 			var cls: String = ShipMeshFactory.CLASS_NAMES.get(event.ship.length if event.ship else 1, "Okręt")
 			var total := FleetRules.CLASSIC_FLEET.size()

@@ -344,6 +344,30 @@ func test_armored_cell_survives_first_hit_and_ship_sinks_last() -> void:
 	check(board.cell_state(plated) == BoardModel.CellState.SUNK and board.cell_state(plain) == BoardModel.CellState.SUNK, "po zatopieniu wszystkie pola to SUNK")
 
 
+func test_armor_block_ends_turn() -> void:
+	check(GameSession.keeps_turn(BoardModel.ShotResult.HIT), "trafienie: strzelasz dalej")
+	check(GameSession.keeps_turn(BoardModel.ShotResult.SUNK), "zatopienie: strzelasz dalej")
+	check(not GameSession.keeps_turn(BoardModel.ShotResult.MISS), "pudło: ruch przeciwnika")
+	check(not GameSession.keeps_turn(BoardModel.ShotResult.DAMAGED), "pancerz wytrzymał: ruch przeciwnika")
+	# Gracz trafia w pole z płytą pancerza: po strzale odpowiada przeciwnik.
+	var session := GameSession.new(77)
+	session.start_rejs(Loadout.new())
+	session.randomize_player_fleet()
+	var plated := Vector2i(-1, -1)
+	for ship in session.enemy_board.ships:
+		if ship.length >= 2:
+			ship.add_plate_at(ship.cells()[0])
+			plated = ship.cells()[0]
+			break
+	var events := session.player_shoot(plated)
+	check(events.size() >= 2 and events[0].result == BoardModel.ShotResult.DAMAGED, "pierwszy strzał w płytę: pancerz wytrzymał")
+	check(events.size() >= 2 and events[1].shooter == ShotEvent.Shooter.ENEMY, "po pancerzu strzela przeciwnik")
+	# Przeciwnik też traci turę na naszym pancerzu: jego seria kończy się na płycie.
+	for e in events.slice(1):
+		if e.result == BoardModel.ShotResult.DAMAGED:
+			check(e == events[-1], "seria wroga kończy się na naszym pancerzu")
+
+
 func test_ai_finishes_games_against_armored_fleets() -> void:
 	var rng := RandomNumberGenerator.new()
 	for difficulty in [AiOpponent.Difficulty.EASY, AiOpponent.Difficulty.NORMAL, AiOpponent.Difficulty.HARD]:
