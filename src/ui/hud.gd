@@ -34,6 +34,7 @@ signal music_toggled(on: bool)
 signal weather_toggled(on: bool)
 signal again_requested
 signal campaign_requested
+signal log_requested
 
 const FEED_SHADER := preload("res://assets/shaders/feed_overlay.gdshader")
 const SIDE_WIDTH := 280
@@ -86,6 +87,7 @@ var end_note: Label
 var weapon_bar: WeaponBar
 var shipyard: Shipyard
 var campaign: Campaign
+var captains_log: CaptainsLog
 var campaign_button: Button
 var wallet_label: Label
 var medals_label: Label
@@ -191,6 +193,8 @@ func _ready() -> void:
 	root.add_child(shipyard)
 	campaign = Campaign.new()
 	root.add_child(campaign)
+	captains_log = CaptainsLog.new()
+	root.add_child(captains_log)
 	_build_cell_tools()
 	_wipe = ScreenWipe.new()
 	root.add_child(_wipe)
@@ -234,7 +238,8 @@ func _build_top_bar() -> void:
 	_turn_line.offset_top = 45
 	_turn_line.offset_bottom = 47
 	_turn_line.scale.x = 0.0
-	bar.add_child(_turn_line)
+	# Poza PanelContainerem: kontener rozciągał linię na cały pasek (cały pasek błyskał kolorem).
+	root.add_child(_turn_line)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	bar.add_child(row)
@@ -781,6 +786,12 @@ func _build_main_page(page: VBoxContainer) -> void:
 	campaign_button.tooltip_text = "Dziesięć bitew z warunkami, gwiazdki i nagrody (wydanie 1.4)."
 	campaign_button.pressed.connect(func(): campaign_requested.emit())
 	page.add_child(campaign_button)
+	var log_button := _plain("DZIENNIK KAPITANA  ·  POWTÓRKI")
+	log_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	UiTheme.with_icon(log_button, GameIcon.Kind.SHIP, 20)
+	log_button.tooltip_text = "Statystyki i ostatnie bitwy, każdą można obejrzeć jeszcze raz (wydanie 1.7)."
+	log_button.pressed.connect(func(): log_requested.emit())
+	page.add_child(log_button)
 	new_game_button = Button.new()
 	new_game_button.text = "NOWA BITWA"
 	new_game_button.theme_type_variation = "ActionButton"
@@ -1351,6 +1362,7 @@ func _refresh_layout() -> void:
 	var battle := not menu.visible and not feed.visible
 	var placing := placement_tools.visible
 	top_bar.visible = battle
+	_turn_line.visible = battle
 	action_area.visible = battle
 	var fleets := show_fleets and not _focus
 	player_card.visible = fleets or placing

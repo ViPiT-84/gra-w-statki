@@ -139,6 +139,37 @@ func _run() -> void:
 			game._randomize_fleet()
 			game._set_view(CameraRig.View.DIORAMA)
 			await _shot("64_malowanie_" + id, 45)
+	if _wants("dziennik"):
+		game.hud.hide_end()
+		game._new_game()
+		game._randomize_fleet()
+		game._start_battle()
+		var guard := 0
+		while game.state != game.State.OVER and guard < 3000:
+			guard += 1
+			if game.state == game.State.PLAYER_TURN:
+				var board: BoardModel = game.session.enemy_board
+				for t in 50:
+					var c := Vector2i(randi() % 10, randi() % 10)
+					if board.can_target(c) and not game._is_excluded(c):
+						game._cursor = c
+						break
+				game._fire_at_cursor()
+			game.director.skip_all()
+			await process_frame
+		game._back_to_menu()
+		game.hud.captains_log.open(profile, game.history)
+		await _shot("66_dziennik_kapitana", 20)
+		game.hud.captains_log.close()
+		game._start_replay(game.history[0])
+		game._set_view(CameraRig.View.DIORAMA)
+		await _shot("67_powtorka", 200)
+		var wait := 0
+		while game.state != game.State.OVER and wait < 2000:
+			wait += 1
+			game.director.skip_all()
+			await process_frame
+		await _shot("68_koniec_powtorki", 60)
 	quit()
 
 

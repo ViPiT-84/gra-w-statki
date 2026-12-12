@@ -47,6 +47,17 @@ func add_armor(plates: int, rng: RandomNumberGenerator) -> int:
 	return added
 
 
+## Płyta pancerza na wskazanym polu (odtwarzanie zapisu partii, wydanie 1.7).
+func add_plate_at(cell: Vector2i) -> void:
+	if _hp.has(cell):
+		_hp[cell] = int(_hp[cell]) + 1
+		_max_hp[cell] = int(_max_hp[cell]) + 1
+
+
+func max_hp_at(cell: Vector2i) -> int:
+	return int(_max_hp.get(cell, 0))
+
+
 func armor_plates() -> int:
 	var total := 0
 	for c in _max_hp:
