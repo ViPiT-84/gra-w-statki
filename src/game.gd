@@ -221,7 +221,9 @@ func _ready() -> void:
 	apply_time_of_day(settings.time_of_day)
 	apply_quality(settings.quality)
 	_apply_display()
-	AttackEffects._puff()  # tekstura dymu liczona raz przy starcie, nie przy pierwszym wybuchu
+	# Efekty i okręty przygotowane przy starcie, nie przy pierwszym kliknięciu czy wybuchu (2.0.1).
+	AttackEffects.prewarm()
+	ShipMeshFactory.prewarm(Skins.livery(profile.skin))
 	_prepare_session()
 	_enter(State.MENU)
 

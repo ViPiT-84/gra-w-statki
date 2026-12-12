@@ -33,3 +33,23 @@ Same wyższe znaczniki (A) w sztormie wisiałyby wysoko nad wodą i w izometrii 
 - Shader oceanu (`board_calm = 0.22`): nad planszami i w pasie wokół nich fale mają 22% wysokości i przesunięcia, z łagodnym przejściem do pełnego morza. Mapa normalnych i kolor grzbietów zostają, więc woda dalej żyje, a siatka stoi w miejscu.
 - Najwyższa woda nad planszą w sztormie to ok. 0,07; znaczniki podniesione z zapasem: kropka i pole zatopienia 0,13, pierścień 0,14.
 - Sprawdzenie: `tools/capture_waves.gd` (plansza pełna znaczników, wiatr i sztorm, kilka chwil po sobie, izometria i mapa), zrzuty przed i po.
+
+## Dodatek: przycięcia przy rozstawianiu i salwie (issues #34, #35)
+
+**Zgłoszenie kierownika (Piotr, 12.12):** „Podczas rozstawiania statków przy każdym kliknięciu jest mikro ścinka, cyklicznie. Także podczas salwy, jak się przybliża i robi wybuch, też są przycinki.”
+
+**Pomiar (tester, `tools/perf_probe.gd`):**
+
+| Co | Przed | Po |
+|---|---|---|
+| Najgorsze kliknięcie przy rozstawianiu | 65 ms | 3 ms |
+| Rozstawienie całej floty (suma) | 470 ms | 24 ms |
+| 30 efektów salwy (wybuch, plusk, ogień) | 153 ms | 1,2 ms |
+
+**Przyczyny:**
+- `BoardGrid3D.rebuild_ships()` po każdym kliknięciu budował od zera wszystkie okręty, a `ShipMeshFactory.build` generuje kadłub i nadbudówki z siatek (4–16 ms na okręt). Im więcej okrętów na planszy, tym dłuższa przerwa, stąd wrażenie cykliczności. Duch okrętu pod kursorem był budowany od zera przy każdym ruchu.
+- `AttackEffects` przy każdym efekcie tworzył nowe materiały cząsteczek, siatki i tekstury gradientu, a pocisk dostawał nową kulę i materiał.
+
+**Głosowanie nad rozwiązaniem:** wzorce budowane raz i kopiowane (programista, recenzent, tester, kierownik) przeciw przebudowie tylko nowego okrętu (grafik). Wybrane wzorce: naprawiają też ducha pod kursorem i odsłanianie floty wroga.
+
+**Ustalenia:** wzorce okrętów według rodzaju, barwy i malowania (kopie dzielą siatki i materiały, lampki dostają własny rytm); wspólne zasoby cząsteczek według rodzaju efektu; wspólna kula pocisku; `AttackEffects.prewarm()` i `ShipMeshFactory.prewarm()` przy starcie gry.

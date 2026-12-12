@@ -510,8 +510,37 @@ static var _light_mesh: QuadMesh
 static var _light_mat: ShaderMaterial
 
 
+## Gotowe okręty według rodzaju (wydanie 2.0.1): budowa kadłuba i nadbudówek z siatek trwa
+## 4–17 ms, a rozstawianie przebudowywało całą flotę przy każdym kliknięciu (do 60 ms, przycięcie).
+## Teraz każdy rodzaj budujemy raz, a kolejne okręty to kopie dzielące siatki i materiały.
+static var _templates: Dictionary = {}
+
+
 ## livery: malowanie floty gracza (wydanie 1.6, klucze jak w Skins.CATALOG), puste = szary standard.
 static func build(length: int, tint: Color = Color.WHITE, foam := true, livery: Dictionary = {}) -> Node3D:
+	var key := [length, tint, foam, livery.hash()]
+	if not _templates.has(key):
+		_templates[key] = _build_fresh(length, tint, foam, livery)
+	var node := (_templates[key] as Node3D).duplicate() as Node3D
+	# Każdy okręt miga lampkami we własnym rytmie, jak przy budowie od zera.
+	var lamps := node.get_node_or_null("Lampy")
+	if lamps:
+		var shift := randf()
+		for lamp in lamps.get_children():
+			var mi := lamp as GeometryInstance3D
+			mi.set_instance_shader_parameter("phase", float(mi.get_instance_shader_parameter("phase")) + shift)
+	return node
+
+
+## Wzorce okrętów budowane przy starcie gry (duch przy rozstawianiu i flota w danym malowaniu).
+static func prewarm(livery: Dictionary = {}) -> void:
+	for length in range(1, 5):
+		build(length, Color.WHITE, true, livery).free()
+		build(length, Palette.VALID, false).free()
+		build(length, Palette.INVALID, false).free()
+
+
+static func _build_fresh(length: int, tint: Color, foam: bool, livery: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	_mast_tops.clear()
 	var bridge_x := 0.0
