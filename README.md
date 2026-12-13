@@ -11,6 +11,7 @@
 - **Dwa widoki planszy:** izometria z okrętami na falującym morzu albo czytelna mapa 2D. Przełączasz je klawiszami 1 i 2.
 - **Kamera dowódcy:** każdy strzał to krótka scena. Kamera namierza cel, pocisk leci, potem widzisz plusk, wybuch, pożar albo zatopienie.
 - **Pogoda i klimat bitwy:** cisza, wiatr, deszcz i sztorm z piorunami. Pod koniec bitwy niebo robi się czerwone, a muzyka groźna.
+- **Trzy akweny:** Bałtyk 10×10, Morze Północne 12×12 z 13 okrętami i Atlantyk 14×14 z 16 okrętami. Większe akweny odblokowujesz awansami.
 - **Rejs:** tryb z ulepszeniami. Masz pancerz, salwę, torpedę, nalot i sonar. Kupujesz je w Stoczni za monety z bitew.
 - **Łup na żywo:** każde trafienie sypie monetami. Lecą z trafionego okrętu do paska u góry i liczą się z dźwiękiem. Pasek pokazuje stale Twój stopień, monety i medale. Seria trafień z rzędu dokłada monety za każde pole, a ostatni okręt wroga idzie na dno w zwolnionym tempie.
 - **Port co dzień:** nagroda za codzienne odwiedziny, skrzynia siódmego dnia i zagadka floty dnia, ta sama dla wszystkich graczy.
@@ -34,12 +35,13 @@
 | | |
 |---|---|
 | ![Port: nagroda dnia i skrzynia](docs/zrzuty/port.jpg) | ![Zagadka floty dnia](docs/zrzuty/zagadka.jpg) |
+| ![Atlantyk 14×14](docs/zrzuty/atlantyk.jpg) | ![Atlantyk na mapie 2D](docs/zrzuty/atlantyk_mapa.jpg) |
 
 ![Bitwa o zachodzie słońca](docs/zrzuty/zachod.jpg)
 
 ## Zasady
 
-Plansza ma 10×10 pól. Flota to 1 czteromasztowiec, 2 trójmasztowce, 3 dwumasztowce i 4 jednomasztowce. Okręty nie mogą się stykać, nawet rogami. Po trafieniu strzelasz dalej, a po pudle ruch ma przeciwnik. W Rejsie okręty mogą mieć pancerz: pole z płytą trzeba trafić kilka razy, a strzał zatrzymany przez pancerz oddaje ruch przeciwnikowi.
+Klasyczna plansza (Bałtyk) ma 10×10 pól. Flota to 1 czteromasztowiec, 2 trójmasztowce, 3 dwumasztowce i 4 jednomasztowce. Okręty nie mogą się stykać, nawet rogami. Po trafieniu strzelasz dalej, a po pudle ruch ma przeciwnik. W Rejsie okręty mogą mieć pancerz: pole z płytą trzeba trafić kilka razy, a strzał zatrzymany przez pancerz oddaje ruch przeciwnikowi.
 
 ## Sterowanie
 
