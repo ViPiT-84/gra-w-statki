@@ -38,3 +38,13 @@ Kierownik przyjął rekomendację z decyzji 021: zostajemy w Godocie i podnosimy
 | Programista | Za, SMAA zamiast MSAA na wysokiej |
 | Tester | Za, porównania przed i po w sześciu ujęciach |
 | Recenzent | Za |
+
+## 3.3 „Światło i niebo”: ustalenia
+
+- **Niebo:** chmury mają srebrne brzegi, gdy patrzymy pod słońce; nad nimi wysokie chmury pierzaste rozciągnięte wiatrem; szersza poświata słońca i ciepły pas horyzontu po jego stronie.
+- **Mgła wolumetryczna** (tylko jakość wysoka, Forward+): bardzo rzadka przy ładnej pogodzie, gęstnieje w deszczu i sztormie i bierze barwę mgły z pogody (`WeatherFx`).
+- **Światło pożarów** (`FireLight`): każdy pożar ma migoczące, ciepłe światło bez cieni. Ogień odbija się też w wodzie.
+- **Miękkie cienie:** kąt słońca 0,3° na średniej i 0,6° na wysokiej.
+- **Obraz:** lekkie podbicie nasycenia (1,08) i kontrastu (1,04).
+- Iskry słońca na wodzie gasną w sztormie.
+- Issue: #67.

@@ -149,6 +149,9 @@ func _apply() -> void:
 		env.ambient_light_energy = float(_base["ambient"]) * (1.0 - dark * 0.35) + flash * 0.8
 		env.fog_light_color = _tone("fog", dark, red)
 		env.fog_depth_end = lerpf(260.0, 150.0, float(_cur["rain"]))
+		# Mgła wolumetryczna (wydanie 3.3, tylko jakość wysoka): w deszczu i sztormie gęstnieje.
+		env.volumetric_fog_density = 0.003 + float(_cur["rain"]) * 0.012 + dark * 0.004
+		env.volumetric_fog_albedo = _tone("fog", dark, red)
 	if ocean:
 		ocean.set_waves(float(_cur["waves"]))
 	if _overlay_mat:

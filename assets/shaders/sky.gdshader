@@ -8,6 +8,8 @@ global uniform float sea_time;
 // Niebo nad morzem (wersja 0.3.0): gradient atmosfery, słońce z poświatą,
 // warstwa chmur kłębiastych liczona szumem fBm na płaszczyźnie nieba
 // i mglisty pas horyzontu, w który przechodzi daleka woda.
+// Wydanie 3.3 (decyzja 023): prześwietlone słońcem brzegi chmur, wysokie pierzaste chmury,
+// szersza poświata wokół słońca i ciepły pas przy horyzoncie od strony słońca.
 
 uniform vec3 zenith_color : source_color = vec3(0.16, 0.30, 0.48);
 uniform vec3 horizon_color : source_color = vec3(0.66, 0.74, 0.80);
@@ -57,6 +59,9 @@ void sky() {
 	vec3 col = mix(horizon_color, zenith_color, pow(clamp(h, 0.0, 1.0), 0.45));
 	col += sun_col * 0.12 * pow(sun_dot, 6.0) * (1.0 - clamp(h, 0.0, 1.0));
 	col += sun_col * 0.35 * pow(sun_dot, 64.0);
+	// Szeroka poświata (rozpraszanie Mie) i ciepły pas horyzontu po stronie słońca.
+	col += sun_col * 0.08 * pow(sun_dot, 3.0);
+	col += sun_col * 0.10 * pow(sun_dot, 2.0) * exp(-abs(h) * 14.0);
 
 	if (h > 0.0 && !AT_CUBEMAP_PASS) {
 		// Chmury: rzut kierunku na płaszczyznę nieba, im bliżej horyzontu, tym dalej i drobniej.
@@ -68,7 +73,14 @@ void sky() {
 		float toward = fbm((uv + sun_dir.xz * 0.06) * 1.3);
 		float lit = clamp(0.55 + (base - toward) * 4.0, 0.0, 1.0);
 		vec3 cloud = mix(cloud_shadow, cloud_light, lit) + sun_col * 0.25 * pow(sun_dot, 8.0);
+		// Srebrny brzeg: cienkie krawędzie chmur pod słońce świecą najjaśniej.
+		float rim = d * (1.0 - d) * 4.0;
+		cloud += sun_col * rim * 0.55 * pow(sun_dot, 5.0);
 		float fade = smoothstep(0.0, 0.18, h);
+		// Wysokie pierzaste chmury: smugi rozciągnięte wiatrem, nad kłębiastymi.
+		vec2 cuv = dir.xz / (h + 0.3) * vec2(0.6, 2.4) + vec2(sea_time * cloud_speed * 0.5, 0.0);
+		float cirrus = smoothstep(0.55, 0.85, fbm(cuv * 1.7)) * (1.0 - cloud_cover * 0.6);
+		col = mix(col, cloud_light * 0.95 + sun_col * 0.15 * pow(sun_dot, 4.0), cirrus * fade * 0.35);
 		// Piorun rozświetla gęste chmury mocniej niż przejaśnienia.
 		cloud += flash_color * flash * (0.6 + d * 1.6);
 		col = mix(col, cloud, d * fade * 0.92);

@@ -11,6 +11,7 @@
 - **Dwa widoki planszy:** izometria z okrętami na falującym morzu albo czytelna mapa 2D. Przełączasz je klawiszami 1 i 2.
 - **Kamera dowódcy:** każdy strzał to krótka scena. Kamera namierza cel, pocisk leci, potem widzisz plusk, wybuch, pożar albo zatopienie.
 - **Ocean 2.0:** okręty i ogień odbijają się w wodzie, grzbiety fal prześwitują pod słońce, a w ciszy morze jest gładkie jak lustro.
+- **Światło i niebo:** chmury prześwietlone słońcem, mgła wolumetryczna w deszczu i płonące okręty, które oświetlają pokład i wodę.
 - **Pogoda i klimat bitwy:** cisza, wiatr, deszcz i sztorm z piorunami. Pod koniec bitwy niebo robi się czerwone, a muzyka groźna.
 - **Trzy akweny:** Bałtyk 10×10, Morze Północne 12×12 z 13 okrętami i Atlantyk 14×14 z 16 okrętami. Większe akweny odblokowujesz awansami.
 - **Własna bitwa:** salwa (tyle strzałów, ile masz okrętów), rafy i ukryte miny, do wyboru na każdym akwenie. Do tego wyzwania tygodnia.
@@ -44,7 +45,9 @@
 | ![Karta kapitana: rekordy, cele i galeria osiągnięć](docs/zrzuty/karta_kapitana.jpg) | ![Co nowego w 3.0](docs/zrzuty/co_nowego_3_0.jpg) |
 | ![Menu: wyprawy, kampania i okręt flagowy](docs/zrzuty/menu_wyprawy.jpg) | ![Menu w bitwie: wróć, zakończ bitwę, wyjście](docs/zrzuty/menu_w_bitwie.jpg) |
 
-![Ocean 2.0: odbicia okrętów o zachodzie słońca](docs/zrzuty/ocean_zachod.jpg)
+| | |
+|---|---|
+| ![Ocean 2.0 i niebo o zachodzie słońca](docs/zrzuty/niebo_zachod.jpg) | ![Pożar oświetla pokład](docs/zrzuty/pozar_swiatlo.jpg) |
 
 ![Bitwa o zachodzie słońca](docs/zrzuty/zachod.jpg)
 
