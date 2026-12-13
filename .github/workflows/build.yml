@@ -37,6 +37,9 @@ jobs:
       - name: Testy
         run: ./godot --headless --script res://tests/run_tests.gd
 
+      - name: Menu bez przewijania (każda zakładka mieści się na ekranie)
+        run: ./godot --headless --script res://tools/menu_fit.gd
+
       - name: Playtest (pełne partie, menu, nowa bitwa w trakcie salwy)
         run: |
           timeout 300 ./godot --headless --script res://tools/playtest.gd 2>&1 | tee playtest.log

@@ -214,6 +214,24 @@ func _run() -> void:
 		for t in game.hud.TAB_NAMES.size():
 			game.hud.select_tab(t)
 			await _shot("76_menu_%s" % game.hud.TAB_NAMES[t].to_lower(), 30)
+		# Wydanie 3.1: własna bitwa, podzakładki opcji i menu w trakcie bitwy.
+		game.hud.select_tab(game.hud.Tab.BATTLE)
+		game.hud.select_mode(2)
+		await _shot("77_menu_bitwa_wlasna", 30)
+		game.hud.select_mode(0)
+		game.hud.select_tab(game.hud.Tab.OPTIONS)
+		game.hud.select_option_page(1)
+		await _shot("77_menu_opcje_kamera", 30)
+		game.hud.select_option_page(0)
+		game._start_battle()
+		await _shot("_tmp", 20)
+		game.hud.hide_tip()
+		game.hud.open_menu(true)
+		await _shot("78_menu_w_bitwie", 30)
+		game.hud.leave_button.pressed.emit()
+		await _shot("79_menu_zakoncz_na_pewno", 10)
+		game.hud.close_menu()
+		game._back_to_menu()
 		game.hud.select_tab(0)
 	if _wants("lup"):
 		# Wydanie 2.3: wyjście obok nowej bitwy, pasek statusu i monety łupu lecące z trafienia.
@@ -341,7 +359,7 @@ func _run() -> void:
 		game.hud.custom_button.button_pressed = true
 		game.hud.custom_button.emit_signal("pressed")
 		await _shot("93_menu_wlasna", 20)
-		game.hud.select_tab(1)
+		game.hud.select_tab(game.hud.Tab.CAREER)
 		await _shot("94_wyzwania_tygodnia", 20)
 		game.hud.select_tab(0)
 		game.sea = Seas.NORTH
@@ -415,7 +433,7 @@ func _run() -> void:
 			profile.stats[k] = veteran[k]
 		Progression.award(profile)
 		game.hud.refresh_wallet(profile)
-		game.hud.select_tab(1)
+		game.hud.select_tab(game.hud.Tab.CAREER)
 		await _shot("a3_menu_kariera_3_0", 20)
 		game.hud.captain_card.open(profile)
 		await _shot("a4_karta_kapitana", 30)

@@ -27,7 +27,7 @@
 
 | | |
 |---|---|
-| ![Menu w zakładkach](docs/zrzuty/menu.jpg) | ![Bitwa w izometrii](docs/zrzuty/bitwa_izometria.jpg) |
+| ![Menu w zakładkach: BITWA](docs/zrzuty/menu.jpg) | ![Bitwa w izometrii](docs/zrzuty/bitwa_izometria.jpg) |
 | ![Mapa 2D](docs/zrzuty/bitwa_mapa.jpg) | ![Zatopienie](docs/zrzuty/zatopienie.jpg) |
 | ![Kampania](docs/zrzuty/kampania.jpg) | ![Stocznia: dowódcy](docs/zrzuty/dowodcy.jpg) |
 | ![Stocznia: malowania](docs/zrzuty/malowania.jpg) | ![Dziennik kapitana](docs/zrzuty/dziennik.jpg) |
@@ -41,6 +41,7 @@
 | ![Własna bitwa: salwa, rafy i miny](docs/zrzuty/wlasna_bitwa.jpg) | ![Wyzwania tygodnia](docs/zrzuty/wyzwania.jpg) |
 | ![Okręt flagowy i pasek życia](docs/zrzuty/flagowiec.jpg) | ![Zatopienie okrętu flagowego](docs/zrzuty/flagowiec_zatopiony.jpg) |
 | ![Karta kapitana: rekordy, cele i galeria osiągnięć](docs/zrzuty/karta_kapitana.jpg) | ![Co nowego w 3.0](docs/zrzuty/co_nowego_3_0.jpg) |
+| ![Menu: wyprawy, kampania i okręt flagowy](docs/zrzuty/menu_wyprawy.jpg) | ![Menu w bitwie: wróć, zakończ bitwę, wyjście](docs/zrzuty/menu_w_bitwie.jpg) |
 
 ![Bitwa o zachodzie słońca](docs/zrzuty/zachod.jpg)
 

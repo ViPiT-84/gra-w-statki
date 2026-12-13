@@ -101,12 +101,20 @@ var leave_button: Button
 var camera_note: Label
 var _main_page: VBoxContainer
 var _settings_page: VBoxContainer
-# Menu w zakładkach (wydanie 2.2): GRAJ, KARIERA, SIEĆ, OPCJE.
-enum Tab { PLAY, CAREER, NET, OPTIONS }
-const TAB_NAMES := ["GRAJ", "KARIERA", "SIEĆ", "OPCJE"]
+# Menu w zakładkach (wydanie 2.2, od 3.1 pięć zakładek bez przewijania):
+# BITWA (tryb, przeciwnik, akwen), WYPRAWY (port, kampania, flagowiec, stocznia), KARIERA, SIEĆ, OPCJE.
+enum Tab { BATTLE, VOYAGES, CAREER, NET, OPTIONS }
+const TAB_NAMES := ["BITWA", "WYPRAWY", "KARIERA", "SIEĆ", "OPCJE"]
+const OPTION_PAGES := ["EKRAN I DŹWIĘK", "KAMERA I PANELE", "ROZGRYWKA"]
 var _tab_pages: Array[VBoxContainer] = []
 var _tab_buttons: Array[Button] = []
-var _tab := Tab.PLAY
+var _tab := Tab.BATTLE
+var _option_pages: Array[VBoxContainer] = []
+var _option_buttons: Array[Button] = []
+var _mode_buttons: Array[Button] = []
+var _keys_label: Label
+var _new_game_row: Control
+var _leave_armed := false
 var _menu_scroll: ScrollContainer
 var net_status: Label
 var address_edit: LineEdit
@@ -1024,7 +1032,7 @@ func _build_menu() -> void:
 	style.content_margin_bottom = 24
 	panel.add_theme_stylebox_override("panel", style)
 	panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	panel.custom_minimum_size.x = 500
+	panel.custom_minimum_size.x = 540  # od 3.1 tyle samo w bitwie i poza nią
 	var backdrop := ChartBackdrop.new()
 	shade.add_child(backdrop)
 	backdrop.follow = panel
@@ -1070,24 +1078,25 @@ func _build_menu() -> void:
 	for t in TAB_NAMES.size():
 		var page := VBoxContainer.new()
 		page.add_theme_constant_override("separation", 10)
-		page.visible = t == Tab.PLAY
+		page.visible = t == Tab.BATTLE
 		pages.add_child(page)
 		_tab_pages.append(page)
-	_main_page = _tab_pages[Tab.PLAY]
+	_main_page = _tab_pages[Tab.BATTLE]
 	_settings_page = _tab_pages[Tab.OPTIONS]
-	_build_play_tab(_tab_pages[Tab.PLAY])
+	_build_battle_tab(_tab_pages[Tab.BATTLE])
+	_build_voyages_tab(_tab_pages[Tab.VOYAGES])
 	_build_career_tab(_tab_pages[Tab.CAREER])
 	_build_net_tab(_tab_pages[Tab.NET])
 	_build_settings_page(_settings_page)
 	# Główne przyciski przypięte pod zakładkami: zawsze w tym samym miejscu.
 	box.add_child(_build_menu_actions())
-	var keys := Label.new()
-	keys.theme_type_variation = "Mono"
-	keys.add_theme_font_size_override("font_size", 12)
-	keys.add_theme_color_override("font_color", Palette.HOLO_DIM)
-	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	keys.text = "Q / E zakładki · Enter nowa bitwa · Esc powrót"
-	box.add_child(keys)
+	_keys_label = Label.new()
+	_keys_label.theme_type_variation = "Mono"
+	_keys_label.add_theme_font_size_override("font_size", 12)
+	_keys_label.add_theme_color_override("font_color", Palette.HOLO_DIM)
+	_keys_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_keys_label.text = "Q / E zakładki · Enter nowa bitwa · Esc powrót"
+	box.add_child(_keys_label)
 
 
 ## Pasek zakładek menu (wydanie 2.2). Kategorie jak w grach z rozbudowanym menu:
@@ -1100,7 +1109,7 @@ func _build_tab_bar() -> Control:
 		var b := _toggle(TAB_NAMES[t], group)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size.y = 38
-		b.button_pressed = t == Tab.PLAY
+		b.button_pressed = t == Tab.BATTLE
 		b.pressed.connect(func(): select_tab(t))
 		bar.add_child(b)
 		_tab_buttons.append(b)
@@ -1134,7 +1143,8 @@ func _build_wallet_row() -> Control:
 	return _wallet_row
 
 
-## Przypięte przyciski: w bitwie „Wróć do bitwy” na pierwszym planie, poza nią „Nowa bitwa”.
+## Przypięte przyciski. Poza bitwą: „Nowa bitwa” i „Wyjście”. W bitwie (wydanie 3.1):
+## „Wróć do bitwy”, a pod nim „Zakończ bitwę” i „Wyjście”, oba z potwierdzeniem.
 func _build_menu_actions() -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
@@ -1144,8 +1154,9 @@ func _build_menu_actions() -> Control:
 	resume_button.focus_mode = Control.FOCUS_NONE
 	resume_button.pressed.connect(func(): resume_requested.emit())
 	col.add_child(resume_button)
-	resume_note = _muted("Gra wstrzymana. Esc też wraca do bitwy.")
-	col.add_child(resume_note)
+	# Stara notka pod przyciskiem trafiła do linii klawiszy (mniej wierszy, menu bez przewijania).
+	resume_note = _muted("")
+	resume_note.visible = false
 	new_game_button = Button.new()
 	new_game_button.text = "NOWA BITWA"
 	new_game_button.theme_type_variation = "ActionButton"
@@ -1154,8 +1165,19 @@ func _build_menu_actions() -> Control:
 	# Wyjście z gry obok nowej bitwy (wydanie 2.3): duże i widoczne, a nie schowane w opcjach.
 	var main_row := HBoxContainer.new()
 	main_row.add_theme_constant_override("separation", 8)
+	_new_game_row = main_row
 	new_game_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	main_row.add_child(new_game_button)
+	# Zakończenie bitwy w tym samym miejscu co „Nowa bitwa” (wydanie 3.1).
+	leave_button = Button.new()
+	leave_button.text = "ZAKOŃCZ BITWĘ"
+	leave_button.theme_type_variation = "ExitButton"
+	leave_button.focus_mode = Control.FOCUS_NONE
+	leave_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	leave_button.tooltip_text = "Przerywa bitwę i wraca do menu. Partia nie liczy się do kariery."
+	leave_button.visible = false
+	leave_button.pressed.connect(_on_leave_pressed)
+	main_row.add_child(leave_button)
 	exit_button = Button.new()
 	exit_button.text = "WYJŚCIE"
 	exit_button.theme_type_variation = "ExitButton"
@@ -1175,6 +1197,20 @@ func _build_menu_actions() -> Control:
 	return col
 
 
+## Zakończenie bitwy też wymaga drugiego kliknięcia, żeby nie przerwać partii przypadkiem.
+func _on_leave_pressed() -> void:
+	if _leave_armed:
+		_leave_armed = false
+		leave_button.text = "ZAKOŃCZ BITWĘ"
+		_wipe.cover(func(): leave_requested.emit())
+		return
+	_leave_armed = true
+	leave_button.text = "NA PEWNO?"
+	get_tree().create_timer(2.5).timeout.connect(func():
+		_leave_armed = false
+		leave_button.text = "ZAKOŃCZ BITWĘ")
+
+
 ## W trakcie bitwy wyjście wymaga drugiego kliknięcia, żeby nie przerwać partii przypadkiem.
 func _on_exit_pressed() -> void:
 	if not resume_button.visible or _exit_armed:
@@ -1187,16 +1223,37 @@ func _on_exit_pressed() -> void:
 		exit_button.text = "WYJŚCIE")
 
 
-## Zakładka GRAJ: przeciwnik, tryb gry, kampania i Stocznia. Wszystko, co trzeba wybrać przed bitwą.
-func _build_play_tab(page: VBoxContainer) -> void:
-	# Port na samej górze: nagroda dnia ma być pierwszą rzeczą, którą widać (wydanie 2.5).
-	port_button = _plain("PORT")
-	port_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	port_button.custom_minimum_size.y = 44
-	UiTheme.with_icon(port_button, GameIcon.Kind.CHEST, 26)
-	port_button.tooltip_text = "Nagroda za codzienne odwiedziny i zagadka floty dnia."
-	port_button.pressed.connect(func(): port_requested.emit())
-	page.add_child(port_button)
+## Zakładka BITWA (wydanie 3.1): najpierw tryb gry, potem przeciwnik i akwen.
+## Opcje własnej bitwy pokazują się na dole tylko w tym trybie.
+func _build_battle_tab(page: VBoxContainer) -> void:
+	page.add_child(_menu_section("Tryb gry"))
+	var mode_row := HBoxContainer.new()
+	mode_row.add_theme_constant_override("separation", 4)
+	var mode_group := ButtonGroup.new()
+	classic_button = _toggle("KLASYCZNA", mode_group)
+	classic_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	classic_button.button_pressed = true
+	classic_button.pressed.connect(func():
+		_describe_mode(false, false)
+		rejs_selected.emit(false))
+	mode_row.add_child(classic_button)
+	rejs_button = _toggle("REJS", mode_group)
+	rejs_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rejs_button.pressed.connect(func():
+		_describe_mode(true, false)
+		rejs_selected.emit(true))
+	mode_row.add_child(rejs_button)
+	custom_button = _toggle("WŁASNA BITWA", mode_group)
+	custom_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	custom_button.pressed.connect(func():
+		_describe_mode(false, true)
+		custom_selected.emit()
+		_emit_custom())
+	mode_row.add_child(custom_button)
+	_mode_buttons = [classic_button, rejs_button, custom_button]
+	page.add_child(mode_row)
+	mode_note = _muted("")
+	page.add_child(mode_note)
 	page.add_child(_menu_section("Przeciwnik"))
 	var diff_row := HBoxContainer.new()
 	diff_row.add_theme_constant_override("separation", 4)
@@ -1227,54 +1284,52 @@ func _build_play_tab(page: VBoxContainer) -> void:
 	page.add_child(sea_row)
 	sea_note = _muted("")
 	page.add_child(sea_note)
-	page.add_child(_menu_section("Tryb gry"))
-	var mode_row := HBoxContainer.new()
-	mode_row.add_theme_constant_override("separation", 4)
-	var mode_group := ButtonGroup.new()
-	classic_button = _toggle("KLASYCZNA", mode_group)
-	classic_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	classic_button.button_pressed = true
-	classic_button.pressed.connect(func():
-		_describe_mode(false, false)
-		rejs_selected.emit(false))
-	mode_row.add_child(classic_button)
-	rejs_button = _toggle("REJS", mode_group)
-	rejs_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rejs_button.pressed.connect(func():
-		_describe_mode(true, false)
-		rejs_selected.emit(true))
-	mode_row.add_child(rejs_button)
-	custom_button = _toggle("WŁASNA BITWA", mode_group)
-	custom_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	custom_button.pressed.connect(func():
-		_describe_mode(false, true)
-		custom_selected.emit()
-		_emit_custom())
-	mode_row.add_child(custom_button)
-	page.add_child(mode_row)
-	mode_note = _muted("")
-	page.add_child(mode_note)
 	page.add_child(_build_custom_box())
 	_describe_mode(false)
-	var yard := _plain("STOCZNIA  ·  ULEPSZENIA, DOWÓDCY, MALOWANIA")
-	yard.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	UiTheme.with_icon(yard, GameIcon.Kind.ANCHOR, 20)
-	yard.tooltip_text = "Pancerz i bronie do Rejsu, dowódca floty i malowanie okrętów."
-	yard.pressed.connect(func(): shipyard_requested.emit())
-	page.add_child(yard)
-	page.add_child(_menu_section("Kampania"))
+
+
+## Wybiera tryb gry tak, jakby gracz kliknął (0 klasyczna, 1 Rejs, 2 własna bitwa).
+func select_mode(m: int) -> void:
+	var b := _mode_buttons[clampi(m, 0, _mode_buttons.size() - 1)]
+	b.button_pressed = true
+	b.pressed.emit()
+
+
+## Zakładka WYPRAWY (wydanie 3.1): wszystko poza zwykłą bitwą. Port co dzień, kampania,
+## okręt flagowy i Stocznia, każde z jednym zdaniem opisu.
+func _build_voyages_tab(page: VBoxContainer) -> void:
+	page.add_child(_menu_section("Co dzień"))
+	port_button = _plain("PORT")
+	port_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	port_button.custom_minimum_size.y = 44
+	UiTheme.with_icon(port_button, GameIcon.Kind.CHEST, 26)
+	port_button.tooltip_text = "Nagroda za codzienne odwiedziny i zagadka floty dnia."
+	port_button.pressed.connect(func(): port_requested.emit())
+	page.add_child(port_button)
+	page.add_child(_muted("Nagroda za odwiedziny, skrzynia co siedem dni i zagadka floty dnia."))
+	page.add_child(_menu_section("Bitwy specjalne"))
 	campaign_button = _plain("KAMPANIA  ·  KONTRAKTY")
 	campaign_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	UiTheme.with_icon(campaign_button, GameIcon.Kind.STAR, 20)
 	campaign_button.tooltip_text = "Dziesięć bitew z warunkami, gwiazdki i nagrody."
 	campaign_button.pressed.connect(func(): campaign_requested.emit())
 	page.add_child(campaign_button)
+	page.add_child(_muted("Dziesięć bitew z warunkami. Za każdą do trzech gwiazdek."))
 	flagship_button = _plain("OKRĘT FLAGOWY  ·  WYDARZENIE")
 	flagship_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	UiTheme.with_icon(flagship_button, GameIcon.Kind.SHIP, 20)
 	flagship_button.tooltip_text = "Bitwa z pięciopolowym okrętem flagowym w pełnym pancerzu i jego eskortą.\nGrasz z ulepszeniami Rejsu. Pierwsza wygrana dnia: +%d monet i medal." % Progression.FLAGSHIP_WIN_COINS
 	flagship_button.pressed.connect(func(): flagship_requested.emit())
 	page.add_child(flagship_button)
+	page.add_child(_muted("Pancerny okręt flagowy z eskortą i paskiem życia. Grasz z ulepszeniami Rejsu."))
+	page.add_child(_menu_section("Stocznia"))
+	var yard := _plain("STOCZNIA  ·  ULEPSZENIA, DOWÓDCY, MALOWANIA")
+	yard.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	UiTheme.with_icon(yard, GameIcon.Kind.ANCHOR, 20)
+	yard.tooltip_text = "Pancerz i bronie do Rejsu, dowódca floty i malowanie okrętów."
+	yard.pressed.connect(func(): shipyard_requested.emit())
+	page.add_child(yard)
+	page.add_child(_muted("Ulepszenia do Rejsu, dowódcy floty i malowania okrętów."))
 
 
 ## Zakładka KARIERA: misje dnia, dziennik kapitana z powtórkami i nowości.
@@ -1478,10 +1533,28 @@ func _refresh_missions(profile: PlayerProfile) -> void:
 
 
 ## Ekran ustawień: wszystko w jednym miejscu, zmiany działają od razu i są zapisywane.
-func _build_settings_page(page: VBoxContainer) -> void:
-	page.add_child(_muted("Zmiany działają od razu i są zapisywane."))
-	page.add_child(_gap(6))
-
+func _build_settings_page(outer: VBoxContainer) -> void:
+	# Opcje w trzech podzakładkach (wydanie 3.1), żeby nic nie trzeba było przewijać.
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 4)
+	var group := ButtonGroup.new()
+	for i in OPTION_PAGES.size():
+		var b := _toggle(OPTION_PAGES[i], group)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 13)
+		b.button_pressed = i == 0
+		b.pressed.connect(func(): select_option_page(i))
+		bar.add_child(b)
+		_option_buttons.append(b)
+	outer.add_child(bar)
+	outer.add_child(_muted("Zmiany działają od razu i są zapisywane."))
+	for i in OPTION_PAGES.size():
+		var sub := VBoxContainer.new()
+		sub.add_theme_constant_override("separation", 10)
+		sub.visible = i == 0
+		outer.add_child(sub)
+		_option_pages.append(sub)
+	var page := _option_pages[0]
 	page.add_child(_menu_section("Dźwięk i ekran"))
 	var vol_row := HBoxContainer.new()
 	vol_row.add_theme_constant_override("separation", 12)
@@ -1545,8 +1618,8 @@ func _build_settings_page(page: VBoxContainer) -> void:
 		q_row.add_child(b)
 	page.add_child(q_row)
 	page.add_child(_muted("Niska: dla słabszych komputerów (bez wygładzania, SSAO i poświaty, prostsze cienie i fale)."))
-	page.add_child(_gap(6))
 
+	page = _option_pages[1]
 	page.add_child(_menu_section("Strzał i kamera"))
 	var cam_label := Label.new()
 	cam_label.text = "Zbliżenie kamery przy strzale"
@@ -1566,6 +1639,18 @@ func _build_settings_page(page: VBoxContainer) -> void:
 	page.add_child(cam_row)
 	camera_note = _muted("")
 	page.add_child(camera_note)
+
+	page.add_child(_menu_section("Panele w bitwie"))
+	fleets_check = _panel_check("Stan obu flot", func(on: bool): show_fleets = on)
+	page.add_child(fleets_check)
+	log_check = _panel_check("Dziennik ostrzału", func(on: bool): show_log = on)
+	page.add_child(log_check)
+	hints_check = _panel_check("Podpowiedzi sterowania", func(on: bool): show_hints = on)
+	page.add_child(hints_check)
+	page.add_child(_muted("W bitwie klawisz Tab chowa i przywraca panele boczne."))
+
+	page = _option_pages[2]
+	page.add_child(_menu_section("Tempo"))
 	var speed_row := HBoxContainer.new()
 	speed_row.add_theme_constant_override("separation", 4)
 	var speed_label := Label.new()
@@ -1580,18 +1665,6 @@ func _build_settings_page(page: VBoxContainer) -> void:
 		speed_buttons[sp] = b
 		speed_row.add_child(b)
 	page.add_child(speed_row)
-	page.add_child(_gap(6))
-
-	page.add_child(_menu_section("Panele w bitwie"))
-	fleets_check = _panel_check("Stan obu flot", func(on: bool): show_fleets = on)
-	page.add_child(fleets_check)
-	log_check = _panel_check("Dziennik ostrzału", func(on: bool): show_log = on)
-	page.add_child(log_check)
-	hints_check = _panel_check("Podpowiedzi sterowania", func(on: bool): show_hints = on)
-	page.add_child(hints_check)
-	page.add_child(_muted("W bitwie klawisz Tab chowa i przywraca panele boczne."))
-	page.add_child(_gap(6))
-
 	page.add_child(_menu_section("Zasady"))
 	exclude_check = CheckButton.new()
 	exclude_check.text = "Wykluczaj pola wokół zatopionych"
@@ -1611,13 +1684,12 @@ func _build_settings_page(page: VBoxContainer) -> void:
 	calm_check.tooltip_text = "Pioruny prawie nie rozjaśniają ekranu, a przyciski nie podskakują.\nDla osób wrażliwych na błyski i ruch."
 	calm_check.toggled.connect(func(on: bool): calm_toggled.emit(on))
 	page.add_child(calm_check)
-	page.add_child(_menu_section("Gra"))
-	leave_button = _plain("ZAKOŃCZ BITWĘ")
-	leave_button.pressed.connect(func(): leave_requested.emit())
-	page.add_child(leave_button)
-	var quit := _plain("WYJŚCIE Z GRY")
-	quit.pressed.connect(func(): quit_requested.emit())
-	page.add_child(quit)
+
+
+func select_option_page(i: int) -> void:
+	for k in _option_pages.size():
+		_option_pages[k].visible = k == i
+		_option_buttons[k].set_pressed_no_signal(k == i)
 
 
 func _muted(text: String) -> Label:
@@ -1846,11 +1918,17 @@ func show_menu(on: bool) -> void:
 func open_menu(in_game: bool, paused := true) -> void:
 	menu_in_game = in_game
 	resume_button.visible = in_game
-	resume_note.visible = in_game
-	resume_note.text = "Gra wstrzymana. Esc też wraca do bitwy." if paused else "Gra sieciowa toczy się dalej. Esc wraca do bitwy."
 	leave_button.visible = in_game
-	new_game_button.theme_type_variation = "" if in_game else "ActionButton"
-	select_tab(Tab.PLAY)
+	new_game_button.visible = not in_game
+	_leave_armed = false
+	leave_button.text = "ZAKOŃCZ BITWĘ"
+	if not in_game:
+		_keys_label.text = "Q / E zakładki · Enter nowa bitwa · Esc powrót"
+	elif paused:
+		_keys_label.text = "Gra wstrzymana · Esc lub Enter wraca do bitwy · Q / E zakładki"
+	else:
+		_keys_label.text = "Gra sieciowa toczy się dalej · Esc wraca do bitwy · Q / E zakładki"
+	select_tab(Tab.BATTLE)
 	var was_visible := menu.visible
 	menu.visible = true
 	_refresh_layout()
@@ -1891,7 +1969,7 @@ func close_menu() -> void:
 
 ## Zakładka OPCJE (dawniej osobna strona ustawień).
 func show_settings(on: bool) -> void:
-	select_tab(Tab.OPTIONS if on else Tab.PLAY)
+	select_tab(Tab.OPTIONS if on else Tab.BATTLE)
 
 
 ## Esc w menu: z ustawień wraca do menu, z menu w trakcie bitwy wraca do gry.
@@ -1915,8 +1993,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if key != KEY_ESCAPE:
 		return
-	if _tab != Tab.PLAY:
-		select_tab(Tab.PLAY)
+	if _tab != Tab.BATTLE:
+		select_tab(Tab.BATTLE)
 	elif menu_in_game:
 		resume_requested.emit()
 	get_viewport().set_input_as_handled()
