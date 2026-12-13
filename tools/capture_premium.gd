@@ -215,6 +215,30 @@ func _run() -> void:
 			game.hud.select_tab(t)
 			await _shot("76_menu_%s" % game.hud.TAB_NAMES[t].to_lower(), 30)
 		game.hud.select_tab(0)
+	if _wants("lup"):
+		# Wydanie 2.3: wyjście obok nowej bitwy, pasek statusu i monety łupu lecące z trafienia.
+		game.hud.hide_end()
+		game._back_to_menu()
+		profile.coins = 1240
+		profile.medals = 7
+		profile.xp = int(Career.RANKS[3]["xp"]) + 40
+		game.hud.refresh_wallet(profile)
+		await _shot("77_menu_wyjscie", 30)
+		game.rejs = false
+		game._new_game()
+		game._randomize_fleet()
+		game._start_battle()
+		game._set_view(CameraRig.View.DIORAMA)
+		await _shot("78_pasek_statusu", 40)
+		var ship: Ship = null
+		for sh in game.session.enemy_board.ships:
+			if sh.length == 1:
+				ship = sh
+		game._cursor = ship.cells()[0]
+		game._refresh_cursor()
+		game._fire_at_cursor()
+		for k in 30:
+			await _shot("79_lup_%02d" % k, 3)
 	if _wants("nowosci"):
 		game.hud.hide_end()
 		game._back_to_menu()

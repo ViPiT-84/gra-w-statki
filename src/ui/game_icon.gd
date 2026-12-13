@@ -4,7 +4,7 @@ extends Control
 ## płaski kolor, ciemny kontur i przesunięty cień jak w druku z lekkim przesunięciem.
 ## Siatka rysunku to 24×24 jednostki, skalowana do rozmiaru kontrolki.
 
-enum Kind { COIN, MEDAL, CANNON, SALVO, TORPEDO, ARMOR, STAR, LOCK, ANCHOR, SHIP, AIRSTRIKE, SONAR }
+enum Kind { COIN, MEDAL, CANNON, SALVO, TORPEDO, ARMOR, STAR, LOCK, ANCHOR, SHIP, AIRSTRIKE, SONAR, EXIT }
 
 const INK := Color("#0b1014")
 const SHADOW := Color(0.0, 0.0, 0.0, 0.45)
@@ -18,6 +18,7 @@ const AIRSTRIKE_COLOR := Color("#e8c547")
 const SONAR_COLOR := Color("#56b4e9")
 const FLAG_RED := Color("#d52b1e")
 const FLAG_BLUE := Color("#1f4e9c")
+const EXIT_COLOR := Color("#e8735a")
 
 var kind: Kind = Kind.COIN
 ## Szara, przygaszona wersja (np. broń zablokowana, osiągnięcie niezdobyte).
@@ -109,6 +110,16 @@ func _paint() -> void:
 			_airstrike()
 		Kind.SONAR:
 			_sonar()
+		Kind.EXIT:
+			_exit()
+
+
+## Wyjście z gry (wydanie 2.3): znak zasilania, pierścień z przerwą u góry i kreska.
+func _exit() -> void:
+	draw_arc(Vector2(12, 13), 8.2, deg_to_rad(-55), deg_to_rad(235), 28, _c(INK), 4.6, true)
+	draw_line(Vector2(12, 2.6), Vector2(12, 12.4), _c(INK), 4.6, true)
+	draw_arc(Vector2(12, 13), 8.2, deg_to_rad(-55), deg_to_rad(235), 28, _c(EXIT_COLOR), 2.6, true)
+	draw_line(Vector2(12, 3.4), Vector2(12, 11.6), _c(EXIT_COLOR), 2.6, true)
 
 
 func _coin() -> void:

@@ -32,6 +32,8 @@ var stats: Dictionary = {"salvo_big_hits": 0, "torpedo_sinks": 0, "armor_absorbe
 var contract_id := ""
 var shot_limit := 0
 var out_of_shots := false
+## Łup z bitwy (wydanie 2.3): monety zebrane trafieniami, liczone od razu przy rozstrzygnięciu.
+var loot := 0
 var _over := false
 var _player_armored := false
 var _volley_counter := 0
@@ -149,10 +151,16 @@ func apply_outgoing(cell: Vector2i, result: BoardModel.ShotResult, ship_cells: A
 	var ship := enemy_board.record_result(cell, result, ship_cells)
 	_count_shot(result != BoardModel.ShotResult.MISS)
 	var event := ShotEvent.new(ShotEvent.Shooter.PLAYER, cell, result, ship)
+	_add_loot(event)
 	if player_won():
 		_over = true
 		event.ends_game = true
 	return event
+
+
+func _add_loot(event: ShotEvent) -> void:
+	event.loot = BattleLoot.coins_for(event.result)
+	loot += event.loot
 
 
 ## Czy strzelec strzela dalej (wydanie 2.2): tylko po trafieniu i zatopieniu. Pudło i strzał,
@@ -171,6 +179,7 @@ func player_shoot(cell: Vector2i) -> Array[ShotEvent]:
 	var result := enemy_board.shoot(cell)
 	_count_shot(result != BoardModel.ShotResult.MISS)
 	var event := ShotEvent.new(ShotEvent.Shooter.PLAYER, cell, result, enemy_board.ship_at(cell))
+	_add_loot(event)
 	events.append(event)
 	if enemy_board.all_sunk():
 		_over = true
@@ -206,6 +215,7 @@ func player_fire(weapon: String, cell: Vector2i, horizontal: bool = true) -> Arr
 		var event := ShotEvent.new(ShotEvent.Shooter.PLAYER, target, result, enemy_board.ship_at(target))
 		event.weapon = weapon
 		event.volley_id = _volley_counter
+		_add_loot(event)
 		events.append(event)
 		cells_fired += 1
 		if result != BoardModel.ShotResult.MISS:
@@ -256,6 +266,7 @@ func make_summary() -> MatchSummary:
 	summary.cells_fired = cells_fired
 	summary.cells_hit = cells_hit
 	summary.sunk = enemy_board.sunk_count()
+	summary.loot = loot
 	summary.own_lost = player_board.sunk_count()
 	summary.difficulty = ai.difficulty
 	summary.mode = mode

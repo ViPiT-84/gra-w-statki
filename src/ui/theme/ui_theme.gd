@@ -155,6 +155,27 @@ static func build() -> Theme:
 	theme.set_color("font_hover_color", "ActionButton", Color("#1a0d05"))
 	theme.set_color("font_disabled_color", "ActionButton", Color("#6b5d50"))
 
+	# Wyjście z gry (wydanie 2.3): tak duże jak główny przycisk, ale ciemne, żeby nie kusiło.
+	theme.add_type("ExitButton")
+	theme.set_type_variation("ExitButton", "Button")
+	var ex := panel_box(Color("#1d1a1a"), Color("#6b3a30"), 10)
+	ex.content_margin_left = 56
+	ex.content_margin_right = 24
+	ex.content_margin_top = 14
+	ex.content_margin_bottom = 14
+	var ex_hover := ex.duplicate()
+	ex_hover.bg_color = Color("#2c2020")
+	ex_hover.border_color = Color("#e8735a")
+	theme.set_stylebox("normal", "ExitButton", ex)
+	theme.set_stylebox("hover", "ExitButton", ex_hover)
+	theme.set_stylebox("pressed", "ExitButton", ex_hover)
+	theme.set_stylebox("focus", "ExitButton", StyleBoxEmpty.new())
+	theme.set_font("font", "ExitButton", display(true, 3))
+	theme.set_font_size("font_size", "ExitButton", 26)
+	theme.set_color("font_color", "ExitButton", Color("#e9d6cf"))
+	theme.set_color("font_hover_color", "ExitButton", Color.WHITE)
+	theme.set_color("font_pressed_color", "ExitButton", Color("#e8735a"))
+
 	var line := StyleBoxFlat.new()
 	line.bg_color = Color("#11161a")
 	line.border_color = Palette.STEEL_LINE

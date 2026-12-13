@@ -42,6 +42,7 @@ func _ready() -> void:
 		"launch": SfxBank.launch(_rng),
 		"ping": SfxBank.ping(),
 		"click": SfxBank.click(),
+		"coin": SfxBank.coin(),
 		"hover": SfxBank.hover(),
 		"error": SfxBank.error(),
 		"thunder": SfxBank.thunder(_rng),
@@ -74,13 +75,14 @@ func set_loop_level(key: String, level: float) -> void:
 	p.volume_db = -80.0 if level <= 0.01 else linear_to_db(level) - 10.0 + _gain_db()
 
 
-func play(name: String, volume_db := 0.0, pitch_jitter := 0.06) -> void:
+## pitch to bazowa wysokość (np. rosnące „dzyń” kolejnych monet łupu).
+func play(name: String, volume_db := 0.0, pitch_jitter := 0.06, pitch := 1.0) -> void:
 	if not enabled or not _bank.has(name):
 		return
 	var player := _free_player()
 	player.stream = _bank[name]
 	player.volume_db = volume_db + _gain_db()
-	player.pitch_scale = 1.0 + _rng.randf_range(-pitch_jitter, pitch_jitter)
+	player.pitch_scale = pitch + _rng.randf_range(-pitch_jitter, pitch_jitter)
 	player.play()
 
 

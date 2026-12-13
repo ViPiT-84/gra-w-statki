@@ -4,7 +4,7 @@ extends RefCounted
 
 var coins := 0  # monety za samą partię (po obniżce dziennej)
 var base := 0
-var sunk_bonus := 0
+var loot := 0  # łup z bitwy (wydanie 2.3), wypłacany w całości także po porażce
 var speed_bonus := 0
 var factor := 1.0  # 1.0 albo obniżka po wielu partiach w ciągu dnia
 var first_win_bonus := 0  # premia za pierwszą wygraną dnia (nie podlega obniżce dziennej)
