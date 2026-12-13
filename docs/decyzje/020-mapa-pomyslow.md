@@ -108,6 +108,7 @@ Każdy wybierał po 5 pomysłów.
 - **Karta kapitana** w zakładce KARIERA: naszywka i stopień z paskiem XP, osiem rekordów (partie, wygrane, zatopione, najdłuższa seria, flagowce, zagadki, dni w porcie, akweny), **trzy najbliższe cele** z paskami i nagrodą oraz **galeria** wszystkich 25 osiągnięć (złote zdobyte, przygaszone do zdobycia, ukryte jako „???”).
 - Najbliższe cele wybiera logika (`Achievements.closest`): niezdobyte, jawne, z największym postępem. Ukrytych nie podpowiadamy.
 - **„Co nowego w 3.0”** opisuje całą drogę 2.3–3.0 w dziesięciu kartach i pokaże się raz każdemu, kto już grał.
-- Szlif i bilans: pełna symulacja `balance_sim` przed wydaniem, testy wydajności, sieci i fuzz.
+- Szlif i bilans: pełna symulacja `balance_sim` przed wydaniem (BALANS OK, 110 monet na partię, komplet ulepszeń po 31 partiach), testy wydajności, sieci i fuzz.
+- Poprawka: symulacja balansu podawała wyzwaniom tygodnia nieprawdziwe daty, a `Weekly.week_of` sypał błędami silnika. Symulacja liczy teraz prawdziwe dni, a nieprawidłowa data nie wywołuje błędu.
 - Issue: #61.
 - To zamyka mapę 2.5–3.0. Następny krok to burza mózgów o silniku i grafice (decyzja 021).

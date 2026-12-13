@@ -32,6 +32,9 @@ static func describe(w: Dictionary) -> String:
 
 ## Klucz tygodnia: data poniedziałku (RRRR-MM-DD).
 static func week_of(day: String) -> String:
+	# Nieprawidłowa data (np. zepsuty zapis) to osobny „tydzień” zamiast błędu silnika.
+	if not RegEx.create_from_string("^\\d{4}-\\d{2}-\\d{2}$").search(day):
+		return day
 	var t := Time.get_unix_time_from_datetime_string(day + "T12:00:00")
 	var weekday := int(Time.get_datetime_dict_from_unix_time(t)["weekday"])  # 0 = niedziela
 	var back := (weekday + 6) % 7

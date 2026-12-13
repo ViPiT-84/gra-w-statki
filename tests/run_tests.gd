@@ -578,6 +578,7 @@ func test_custom_battle_rules() -> void:
 func test_weekly_challenges() -> void:
 	check(Weekly.week_of("2026-12-13") == "2026-12-07", "niedziela należy do tygodnia od poniedziałku 7.12")
 	check(Weekly.week_of("2026-12-14") == "2026-12-14", "poniedziałek zaczyna tydzień")
+	check(Weekly.week_of("dzien-3") == "dzien-3", "nieprawidłowa data nie wywraca wyzwań tygodnia")
 	var ids := Weekly.for_week("2026-12-07", 0)
 	check(ids.size() == 3 and ids == Weekly.for_week("2026-12-07", 0), "trzy wyzwania, te same dla tygodnia")
 	check(not ("w_big" in ids), "wyzwanie dużych akwenów nie trafia do marynarza")
