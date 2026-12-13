@@ -374,6 +374,37 @@ static func _bow_fittings(parent: Node3D, L: float, beam: float, freeboard: floa
 		_cyl(parent, 0.009, 0.011, 0.012, Vector3(x - 0.05, deck + 0.006, side * beam * 0.07), dark, Vector3.ZERO, 8)
 
 
+## Relingi (wydanie 3.5, decyzja 023): słupki i dwie linki wzdłuż burt, od rufy po dziób,
+## po linii pokładu (z uniesieniem dziobu). Łączą się z resztą części w jedną siatkę.
+static func _railings(parent: Node3D, L: float, beam: float, freeboard: float, mat: Material) -> void:
+	var height := 0.022
+	var step := 0.075
+	var count := int(L / step)
+	for side in [-1.0, 1.0]:
+		var prev := Vector3.INF
+		for i in count + 1:
+			var t := lerpf(-0.97, 0.9, float(i) / count)
+			var top := _sheer(t, freeboard, false)
+			var z := _section_point(t, 0.0, L, beam, freeboard, 0.1, false).z - 0.006
+			var p := Vector3(t * L * 0.5, top, side * z)
+			_box(parent, Vector3(0.0025, height, 0.0025), p + Vector3(0, height * 0.5, 0), mat)
+			if prev != Vector3.INF:
+				for k in [0.55, 1.0]:
+					var a := prev + Vector3(0, height * k, 0)
+					var b := p + Vector3(0, height * k, 0)
+					var seg := _box(parent, Vector3(a.distance_to(b), 0.0015, 0.0015), (a + b) * 0.5, mat)
+					var d := b - a
+					seg.rotation = Vector3(0.0, atan2(-d.z, d.x), atan2(d.y, Vector2(d.x, d.z).length()))
+			prev = p
+
+
+## Reflektor na mostku: obudowa i jasna szyba.
+static func _searchlight(parent: Node3D, pos: Vector3, side: float, mat: Material, lens: Material) -> void:
+	_cyl(parent, 0.008, 0.009, 0.01, pos, mat, Vector3.ZERO, 8)
+	_cyl(parent, 0.012, 0.012, 0.018, pos + Vector3(0.004, 0.016, 0), mat, Vector3(0, 0, 90), 10)
+	_cyl(parent, 0.0105, 0.0105, 0.002, pos + Vector3(0.0135, 0.016, 0), lens, Vector3(0, 0, 90), 10)
+
+
 static func _lifeboat(parent: Node3D, pos: Vector3, mat: Material) -> void:
 	var b := _cyl(parent, 0.02, 0.02, 0.15, pos, mat, Vector3(0, 0, 90), 10)
 	b.scale = Vector3(1.0, 0.75, 0.7)
@@ -544,6 +575,8 @@ static func _build_fresh(length: int, tint: Color, foam: bool, livery: Dictionar
 	var root := Node3D.new()
 	_mast_tops.clear()
 	var bridge_x := 0.0
+	var bridge_y := 0.0  # wysokość dachu mostka (reflektory, wydanie 3.5)
+	var bridge_w := 0.0
 	root.name = CLASS_NAMES.get(length, "Okret")
 	var hull_mat := _hull_mat(tint, length == 1, livery)
 	var grey := _ship_mat(0, livery.get("steel", HULL_GREY), tint, livery)
@@ -575,6 +608,8 @@ static func _build_fresh(length: int, tint: Color, foam: bool, livery: Dictionar
 			var y4 := _level(root, L * 0.09, y3, 0.11, 0.12, 0.045, deck_grey, dark)
 			_box(root, Vector3(0.03, 0.022, 0.24), Vector3(L * 0.09, y3 + 0.06, 0), dark)
 			bridge_x = L * 0.09
+			bridge_y = y3
+			bridge_w = 0.1
 			_tripod(root, L * 0.05, y4, 0.32, 1.3, deck_grey, dark)
 			_funnel(root, -L * 0.04, y, 0.07, 0.28, 8.0, deck_grey, black)
 			_funnel(root, -L * 0.11, y, 0.065, 0.25, 8.0, deck_grey, black)
@@ -601,6 +636,8 @@ static func _build_fresh(length: int, tint: Color, foam: bool, livery: Dictionar
 			_level(root, L * 0.075, y3, 0.09, 0.1, 0.035, deck_grey, dark)
 			_box(root, Vector3(0.025, 0.02, 0.2), Vector3(L * 0.075, y3 + 0.05, 0), dark)
 			bridge_x = L * 0.075
+			bridge_y = y3
+			bridge_w = 0.085
 			_tripod(root, L * 0.035, y2, 0.26, 1.2, deck_grey, dark)
 			_funnel(root, -L * 0.075, y, 0.065, 0.26, 8.0, deck_grey, black)
 			_level(root, -L * 0.17, 0.12, L * 0.12, 0.2, 0.08, deck_grey, dark)
@@ -624,6 +661,8 @@ static func _build_fresh(length: int, tint: Color, foam: bool, livery: Dictionar
 			_level(root, L * 0.14, y3, 0.06, 0.07, 0.03, deck_grey, dark)
 			_box(root, Vector3(0.02, 0.016, 0.15), Vector3(L * 0.14, y3 + 0.042, 0), dark)
 			bridge_x = L * 0.14
+			bridge_y = y3
+			bridge_w = 0.07
 			_tripod(root, L * 0.085, y, 0.24, 1.0, deck_grey, dark)
 			_funnel(root, -L * 0.005, y, 0.045, 0.19, 6.0, deck_grey, black)
 			_level(root, -L * 0.13, 0.11, L * 0.15, 0.18, 0.06, deck_grey, dark)
@@ -644,6 +683,8 @@ static func _build_fresh(length: int, tint: Color, foam: bool, livery: Dictionar
 			var y2 := _level(root, L * 0.15, y, 0.12, 0.12, 0.05, grey, dark, glass, 0.19)
 			_box(root, Vector3(0.016, 0.014, 0.1), Vector3(L * 0.15, y2 + 0.008, 0), dark)
 			bridge_x = L * 0.15
+			bridge_y = y2
+			bridge_w = 0.05
 			_pole_mast(root, L * 0.09, y, 0.24, 0.12, dark)
 			_level(root, -L * 0.03, 0.095, L * 0.2, 0.11, 0.035, deck_grey, dark)
 			_funnel(root, -L * 0.01, 0.131, 0.034, 0.15, 8.0, deck_grey, black)
@@ -677,6 +718,11 @@ static func _build_fresh(length: int, tint: Color, foam: bool, livery: Dictionar
 			_box(root, Vector3(0.05, 0.005, 0.13), Vector3(-L * 0.46, -0.01, 0), sub_mat)
 	if length >= 2:
 		_bow_fittings(root, L, dims.x, dims.y, dark)
+		_railings(root, L, dims.x, dims.y, dark)
+		if bridge_y > 0.0:
+			var lens := _ship_mat(4, Color("#e8e4d0"), tint)
+			for side in [-1.0, 1.0]:
+				_searchlight(root, Vector3(bridge_x - 0.02, bridge_y, side * bridge_w), side, dark, lens)
 	hull.mesh.surface_set_material(0, hull_mat)
 	hull.mesh.surface_set_material(1, deck_mat)
 	_merge_parts(root, hull)
