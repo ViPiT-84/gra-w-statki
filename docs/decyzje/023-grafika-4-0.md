@@ -48,3 +48,13 @@ Kierownik przyjął rekomendację z decyzji 021: zostajemy w Godocie i podnosimy
 - **Obraz:** lekkie podbicie nasycenia (1,08) i kontrastu (1,04).
 - Iskry słońca na wodzie gasną w sztormie.
 - Issue: #67.
+
+## 3.4 „Efekty”: ustalenia
+
+- **Wybuch:** krótka, bardzo jasna kula w środku (z poświatą), fala uderzeniowa przebiegająca po wodzie, iskry unoszone gorącym powietrzem; dym i iskry poruszane turbulencją.
+- **Plusk:** korona kropel wyrzucona skośnie na boki i pierścień piany rozchodzący się po wodzie.
+- **Pocisk:** smuga dymu i iskier zostająca w powietrzu.
+- **Pożar:** dym z turbulencją.
+- **Wydajność:** pierścienie na wodzie mają wspólną siatkę i materiał (na kolor), a gasną przez przezroczystość instancji. `perf_probe`: 30 efektów w ok. 2–3 ms (wcześniej ok. 10 ms).
+- Nowe ujęcia w `capture_gfx.gd`: `efekty` (błysk, wybuch, plusk).
+- Issue: #69.

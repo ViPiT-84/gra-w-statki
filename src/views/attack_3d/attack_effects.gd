@@ -1,6 +1,8 @@
 class_name AttackEffects
 extends RefCounted
 ## Efekty proceduralne na cząsteczkach GPU: plusk, wybuch, ogień, dym, bąble.
+## Wydanie 3.4 (decyzja 023): kula ognia z błyskiem, fala uderzeniowa i pierścień piany
+## na wodzie, korona rozbryzgu, iskry i dym poruszane turbulencją, smuga za pociskiem.
 
 
 ## Wspólne zasoby cząsteczek (wydanie 2.0.1): każdy wybuch, plusk i ogień tworzył od nowa
@@ -57,7 +59,7 @@ static var _puff_cache: Texture2D
 ## nie płacił za budowę materiałów i tekstur (wydanie 2.0.1).
 static func prewarm() -> void:
 	_puff()
-	var made: Array[Node] = [explosion(Vector3.ZERO), explosion(Vector3.ZERO, true), splash(Vector3.ZERO), burning(Vector3.ZERO)]
+	var made: Array[Node] = [explosion(Vector3.ZERO), explosion(Vector3.ZERO, true), splash(Vector3.ZERO), burning(Vector3.ZERO), shell_trail()]
 	for length in range(1, 5):
 		made.append(bubbles(Vector3.ZERO, length))
 		made.append(wreck_site(Vector3.ZERO, length, true, 0.0))
@@ -102,6 +104,87 @@ static func _puff() -> Texture2D:
 			img.set_pixel(x, y, Color(shade, shade, shade, a * a))
 	_puff_cache = ImageTexture.create_from_image(img)
 	return _puff_cache
+
+
+static var _ring_cache: Texture2D
+static var _ring_mesh: QuadMesh
+
+
+## Pierścień (fala uderzeniowa, piana po pluśnięciu): jasny brzeg, przezroczysty środek.
+static func _ring() -> Texture2D:
+	if _ring_cache:
+		return _ring_cache
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.62, 0.8, 0.9, 1.0])
+	g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.05), Color(1, 1, 1, 0.9), Color(1, 1, 1, 0.35), Color(1, 1, 1, 0)])
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.0)
+	tex.width = 128
+	tex.height = 128
+	_ring_cache = tex
+	return tex
+
+
+## Płaski pierścień na wodzie, który rośnie i gaśnie. Siatka i materiał są wspólne
+## (na kolor), a gaśnięcie idzie przez przezroczystość instancji: bez nowych zasobów na efekt.
+static var _ring_mats: Dictionary = {}
+
+
+static func water_ring(color: Color, from_size: float, to_size: float, seconds: float, additive := false) -> MeshInstance3D:
+	if _ring_mesh == null:
+		_ring_mesh = QuadMesh.new()
+		_ring_mesh.size = Vector2.ONE
+		_ring_mesh.orientation = PlaneMesh.FACE_Y
+	var key := [color, additive]
+	var mat: StandardMaterial3D = _ring_mats.get(key)
+	if mat == null:
+		mat = StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		if additive:
+			mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.albedo_texture = _ring()
+		mat.albedo_color = color
+		mat.disable_receive_shadows = true
+		_ring_mats[key] = mat
+	var ring := MeshInstance3D.new()
+	ring.mesh = _ring_mesh
+	ring.material_override = mat
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.scale = Vector3.ONE * from_size
+	ring.ready.connect(func():
+		var tw := ring.create_tween().set_parallel(true)
+		tw.tween_property(ring, "scale", Vector3.ONE * to_size, seconds).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_property(ring, "transparency", 1.0, seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN))
+	return ring
+
+
+## Turbulencja: dym i iskry wiją się zamiast lecieć prosto.
+static func _swirl(pm: ParticleProcessMaterial, strength: float, scale := 2.5) -> void:
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = strength
+	pm.turbulence_noise_scale = scale
+	pm.turbulence_noise_speed_random = 0.4
+	pm.turbulence_influence_min = 0.05
+	pm.turbulence_influence_max = 0.18
+
+
+## Smuga za pociskiem: rozżarzone iskry i jasny dym zostające w powietrzu.
+static func shell_trail() -> GPUParticles3D:
+	var trail := _particles(60, 0.9, false, _ramp([Color(1.0, 0.8, 0.5, 0.7), Color(0.85, 0.82, 0.78, 0.45), Color(0.7, 0.7, 0.72, 0.0)]), 0.16, false, true, "trail")
+	var pm: ParticleProcessMaterial = trail.process_material
+	pm.direction = Vector3.UP
+	pm.spread = 180.0
+	pm.initial_velocity_min = 0.02
+	pm.initial_velocity_max = 0.15
+	pm.gravity = Vector3(0.1, 0.15, 0)
+	pm.scale_min = 0.6
+	pm.scale_max = 1.6
+	trail.emitting = true
+	return trail
 
 
 static func _ramp(colors: Array) -> Gradient:
@@ -155,6 +238,26 @@ static func splash(at: Vector3) -> Node3D:
 	mist.explosiveness = 0.5
 	mist.position.y = 0.3
 	root.add_child(mist)
+	# Korona: pierścień kropel wyrzucony skośnie na boki (3.4).
+	var crown := _particles(48, 0.9, true, _ramp([white, Color(0.88, 0.92, 0.95, 0.0)]), 0.09, false, false, "crown")
+	var cm: ParticleProcessMaterial = crown.process_material
+	cm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+	cm.emission_ring_axis = Vector3.UP
+	cm.emission_ring_radius = 0.25
+	cm.emission_ring_inner_radius = 0.2
+	cm.emission_ring_height = 0.02
+	cm.direction = Vector3.UP
+	cm.spread = 25.0
+	cm.initial_velocity_min = 1.6
+	cm.initial_velocity_max = 2.8
+	cm.radial_velocity_min = 0.8
+	cm.radial_velocity_max = 1.4
+	cm.gravity = Vector3(0, -9.8, 0)
+	root.add_child(crown)
+	# Piana rozchodząca się po wodzie.
+	var foam := water_ring(Color(0.95, 0.97, 1.0, 0.85), 0.3, 2.4, 2.2)
+	foam.position.y = 0.03
+	root.add_child(foam)
 	_auto_free(root, 2.6)
 	return root
 
@@ -189,7 +292,34 @@ static func explosion(at: Vector3, big := false) -> Node3D:
 	sm.scale_min = 0.8
 	sm.scale_max = 2.4
 	smoke.explosiveness = 0.6
+	_swirl(sm, 1.2)
 	root.add_child(smoke)
+	# Błysk: krótka, bardzo jasna kula w środku wybuchu (z poświatą).
+	var core := _particles(1, 0.18, true, _ramp([Color(1.0, 0.95, 0.85, 1.0), Color(1.0, 0.7, 0.35, 0.0)]), 1.6 * k, true, false, "core")
+	var cm: ParticleProcessMaterial = core.process_material
+	cm.gravity = Vector3.ZERO
+	cm.initial_velocity_min = 0.0
+	cm.initial_velocity_max = 0.0
+	cm.scale_min = 1.0
+	cm.scale_max = 1.0
+	root.add_child(core)
+	# Fala uderzeniowa: jasny pierścień przebiegający po wodzie.
+	var wave := water_ring(Color(1.0, 0.85, 0.6, 0.7), 0.4, 3.6 * k, 0.6, true)
+	wave.position.y = -0.2
+	root.add_child(wave)
+	# Iskry unoszone gorącym powietrzem.
+	var embers := _particles(int(26 * k), 2.2, true, _ramp([Color(1, 0.8, 0.4, 1), Color(1, 0.45, 0.1, 0.8), Color(0.6, 0.15, 0.05, 0)]), 0.04, true, false, "embers")
+	var em: ParticleProcessMaterial = embers.process_material
+	em.direction = Vector3.UP
+	em.spread = 50.0
+	em.initial_velocity_min = 1.2
+	em.initial_velocity_max = 3.2 * k
+	em.gravity = Vector3(0.2, 0.9, 0)
+	em.damping_min = 1.0
+	em.damping_max = 2.0
+	_swirl(em, 2.4, 1.5)
+	embers.explosiveness = 0.7
+	root.add_child(embers)
 
 	var debris := _particles(int(30 * k), 1.2, true, _ramp([Color(1, 0.85, 0.5, 1), Color(1, 0.4, 0.1, 0.8), Color(0.2, 0.1, 0.05, 0)]), 0.05, true)
 	var dm: ParticleProcessMaterial = debris.process_material
@@ -236,6 +366,7 @@ static func burning(at: Vector3) -> Node3D:
 	sm.gravity = Vector3(0.25, 0.3, 0)
 	sm.scale_min = 0.8
 	sm.scale_max = 2.2
+	_swirl(sm, 0.9)
 	smoke.position.y = 0.25
 	smoke.emitting = true
 	root.add_child(smoke)

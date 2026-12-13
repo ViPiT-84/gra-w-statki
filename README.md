@@ -9,6 +9,7 @@
 ## Co jest w grze
 
 - **Dwa widoki planszy:** izometria z okrętami na falującym morzu albo czytelna mapa 2D. Przełączasz je klawiszami 1 i 2.
+- **Efekty:** wybuchy z błyskiem i falą uderzeniową na wodzie, plusk z koroną kropel i pierścieniem piany, smuga za pociskiem.
 - **Kamera dowódcy:** każdy strzał to krótka scena. Kamera namierza cel, pocisk leci, potem widzisz plusk, wybuch, pożar albo zatopienie.
 - **Ocean 2.0:** okręty i ogień odbijają się w wodzie, grzbiety fal prześwitują pod słońce, a w ciszy morze jest gładkie jak lustro.
 - **Światło i niebo:** chmury prześwietlone słońcem, mgła wolumetryczna w deszczu i płonące okręty, które oświetlają pokład i wodę.
@@ -48,6 +49,7 @@
 | | |
 |---|---|
 | ![Ocean 2.0 i niebo o zachodzie słońca](docs/zrzuty/niebo_zachod.jpg) | ![Pożar oświetla pokład](docs/zrzuty/pozar_swiatlo.jpg) |
+| ![Wybuch z falą uderzeniową](docs/zrzuty/efekty_wybuch.jpg) | ![Plusk z koroną i pierścieniem piany](docs/zrzuty/efekty_plusk.jpg) |
 
 ![Bitwa o zachodzie słońca](docs/zrzuty/zachod.jpg)
 

@@ -2,7 +2,7 @@ extends SceneTree
 ## Zrzuty porównawcze grafiki (droga do 4.0, decyzja 023): te same ujęcia przed i po każdej zmianie.
 ##   xvfb-run -a godot --resolution 1600x900 --script res://tools/capture_gfx.gd -- <katalog> [ujęcie]
 ## Najlepiej z rendererem Forward+ (Vulkan, np. lavapipe: VK_ICD_FILENAMES=.../lvp_icd.json).
-## Ujęcia: bitwa, zblizenie, horyzont, zachod, sztorm, mapa. Partia ma stałe ziarno.
+## Ujęcia: bitwa, zblizenie, horyzont, zachod, sztorm, mapa, efekty. Partia ma stałe ziarno.
 
 var out_dir := "user://shots_gfx"
 var only := ""
@@ -24,6 +24,21 @@ func _shot(name: String, frames := 20) -> void:
 	var img := root.get_viewport().get_texture().get_image()
 	img.save_png(out_dir.path_join(name + ".png"))
 	print("zapisano ", name)
+
+
+var _clock := 0.0
+
+
+func _process(delta: float) -> bool:
+	_clock += delta
+	return false
+
+
+## Czeka zadany czas gry (pod xvfb klatki są wolne, więc liczymy sumę delt).
+func _wait(seconds: float) -> void:
+	var until := _clock + seconds
+	while _clock < until:
+		await process_frame
 
 
 func _wants(group: String) -> bool:
@@ -101,6 +116,24 @@ func _run() -> void:
 		await _shot("g5_sztorm", 60)
 		game.weather_fx.set_weather(Weather.Kind.BREEZE, 0.2)
 		game.weather_fx.snap()
+	if _wants("efekty"):
+		# Wybuch i plusk z bliska, w chwili największego efektu (czas gry, nie klatki).
+		var water := own_center + Vector3(0, 0, 3.2)
+		water.y = 0.0
+		cam.position = water + Vector3(-3.5, 1.6, 4.5)
+		cam.look_at(water + Vector3(0, 0.8, 0))
+		cam.fov = 50
+		cam.make_current()
+		var grid: Node3D = game.player_grid
+		var boom := AttackEffects.explosion(grid.to_local(water + Vector3(-1.2, 0.25, 0)), true)
+		grid.add_child(boom)
+		await _wait(0.12)
+		await _shot("g7_wybuch_blysk", 1)
+		await _wait(0.35)
+		await _shot("g7_wybuch", 1)
+		grid.add_child(AttackEffects.splash(grid.to_local(water + Vector3(1.4, 0, 0.4))))
+		await _wait(0.45)
+		await _shot("g8_plusk", 1)
 	if _wants("mapa"):
 		game.hud.root.visible = true
 		game.rig.strategic.make_current()
