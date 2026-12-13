@@ -32,6 +32,11 @@ var news_seen := ""  # wersja, której okno „Co nowego” gracz już widział 
 var daily_day := ""
 var daily_streak := 0
 var puzzle_day := ""
+## Wyzwania tygodnia (wydanie 2.7): poniedziałek tygodnia, wylosowane id, postęp i odebrane.
+var weekly_key := ""
+var weekly_ids: Array[String] = []
+var weekly_progress: Dictionary = {}
+var weekly_claimed: Dictionary = {}
 var contract_stars: Dictionary = {}  # id kontraktu -> najlepszy wynik w gwiazdkach (wydanie 1.4)
 ## Nowo zdobyte osiągnięcia po ostatnim zakupie (nie jest zapisywane).
 var last_unlocked: Array[String] = []
@@ -72,6 +77,17 @@ func refresh_missions(today: String) -> void:
 	missions_day = today
 	mission_progress = {}
 	missions_claimed = {}
+
+
+## Wyzwania bieżącego tygodnia (losuje je, gdy zaczął się nowy tydzień).
+func weekly_today(today: String) -> Array[String]:
+	var week := Weekly.week_of(today)
+	if weekly_key != week:
+		weekly_key = week
+		weekly_ids = Weekly.for_week(week, rank())
+		weekly_progress = {}
+		weekly_claimed = {}
+	return weekly_ids
 
 
 func missions_today() -> Array[String]:
@@ -221,6 +237,10 @@ func to_dict() -> Dictionary:
 		"daily_day": daily_day,
 		"daily_streak": daily_streak,
 		"puzzle_day": puzzle_day,
+		"weekly_key": weekly_key,
+		"weekly_ids": weekly_ids.duplicate(),
+		"weekly_progress": weekly_progress.duplicate(),
+		"weekly_claimed": weekly_claimed.keys(),
 	}
 
 
@@ -275,6 +295,22 @@ static func from_dict(data: Variant) -> PlayerProfile:
 	profile.daily_day = str(d.get("daily_day", ""))
 	profile.daily_streak = clampi(int(d.get("daily_streak", 0)), 0, DailyReward.CYCLE.size())
 	profile.puzzle_day = str(d.get("puzzle_day", ""))
+	profile.weekly_key = str(d.get("weekly_key", ""))
+	var raw_wi: Variant = d.get("weekly_ids", [])
+	if typeof(raw_wi) == TYPE_ARRAY:
+		for key in raw_wi:
+			if not Weekly.find(str(key)).is_empty():
+				profile.weekly_ids.append(str(key))
+	var raw_wp: Variant = d.get("weekly_progress", {})
+	if typeof(raw_wp) == TYPE_DICTIONARY:
+		for key in raw_wp:
+			if not Weekly.find(str(key)).is_empty():
+				profile.weekly_progress[str(key)] = clampi(int(raw_wp[key]), 0, MAX_STAT)
+	var raw_wc: Variant = d.get("weekly_claimed", [])
+	if typeof(raw_wc) == TYPE_ARRAY:
+		for key in raw_wc:
+			if not Weekly.find(str(key)).is_empty():
+				profile.weekly_claimed[str(key)] = true
 	var raw_skins: Variant = d.get("skins", [])
 	if typeof(raw_skins) == TYPE_ARRAY:
 		for key in raw_skins:

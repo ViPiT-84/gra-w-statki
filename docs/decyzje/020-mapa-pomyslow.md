@@ -82,3 +82,13 @@ Każdy wybierał po 5 pomysłów.
 - **Powtórki** pamiętają akwen.
 - Wybór w zakładce GRAJ, sekcja „Akwen”; zablokowane akweny pokazują wymagany stopień.
 - Issue: #54.
+
+## 2.7 „Własna bitwa”: ustalenia
+
+- **Tryb „Własna bitwa”** w zakładce GRAJ (obok Klasycznej i Rejsu), na dowolnym odblokowanym akwenie, bez ulepszeń ze Stoczni:
+  - **Salwa**: strona strzela w turze tyle razy, ile jej okrętów pływa; trafienie nie daje dodatkowego strzału (`GameSession.salvo`, `salvo_shots`).
+  - **Rafy**: brak, kilka (pół boku planszy) albo dużo (bok planszy). Te same pola na obu planszach, nie przy brzegu i nie obok siebie. Zapisane jak woda, więc nikt w nie nie celuje (`BoardModel.add_reef`).
+  - **Miny**: 0, 3 albo 5 na wolnej wodzie każdej planszy, ukryte. Strzał w minę to pudło z wybuchem; strzelający traci kolejkę (w salwie: resztę salwy). Dwie stracone kolejki się znoszą.
+- **Wyzwania tygodnia** (`Weekly`): 3 zadania od poniedziałku, 150–200 monet i medal za każde. Część prowadzi do nowych zasad (salwa, rafy, miny, duże akweny). Wyzwanie dużych akwenów tylko dla graczy od Bosmana.
+- Powtórki pamiętają salwę, rafy i miny. Gra sieciowa zostaje klasyczna.
+- Issues: #56 (własna bitwa), #57 (wyzwania tygodnia).

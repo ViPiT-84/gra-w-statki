@@ -332,6 +332,47 @@ func _run() -> void:
 		await _shot("91_atlantyk_bitwa", 40)
 		game._set_view(CameraRig.View.MAP)
 		await _shot("92_atlantyk_mapa", 40)
+	if _wants("wlasna"):
+		# Wydanie 2.7: własna bitwa (salwa, rafy, miny) i wyzwania tygodnia.
+		game.hud.hide_end()
+		game._back_to_menu()
+		profile.xp = int(Career.RANKS[4]["xp"]) + 50
+		game.hud.refresh_wallet(profile)
+		game.hud.custom_button.button_pressed = true
+		game.hud.custom_button.emit_signal("pressed")
+		await _shot("93_menu_wlasna", 20)
+		game.hud.select_tab(1)
+		await _shot("94_wyzwania_tygodnia", 20)
+		game.hud.select_tab(0)
+		game.sea = Seas.NORTH
+		game._new_game()
+		game._randomize_fleet()
+		game._start_battle()
+		game._set_view(CameraRig.View.DIORAMA)
+		game.director.camera_mode = AttackDirector.CameraMode.OFF
+		await _shot("95_wlasna_start", 30)
+		var mine_cell: Vector2i = game.session.enemy_board.mines.keys()[0]
+		var water: Array[Vector2i] = []
+		for y in 12:
+			for x in 12:
+				var c := Vector2i(x, y)
+				if game.session.enemy_board.can_target(c) and game.session.enemy_board.ship_at(c) == null and not game.session.enemy_board.mines.has(c):
+					water.append(c)
+		var targets: Array[Vector2i] = [game.session.enemy_board.ships[0].cells()[0], water[5], water[30]]
+		for c in targets:
+			game._cursor = c
+			game._fire_at_cursor()
+			await _shot("_tmp", 2)
+			while game.state != game.State.PLAYER_TURN and game.state != game.State.OVER:
+				await process_frame
+		await _shot("96_wlasna_salwa", 30)
+		game._cursor = mine_cell
+		game._fire_at_cursor()
+		await _shot("97_mina", 50)
+		while game.state != game.State.PLAYER_TURN and game.state != game.State.OVER:
+			await process_frame
+		game._set_view(CameraRig.View.MAP)
+		await _shot("98_wlasna_mapa", 40)
 	if _wants("nowosci"):
 		game.hud.hide_end()
 		game._back_to_menu()

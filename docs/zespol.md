@@ -22,5 +22,5 @@
 9a. Poprawka 2.0.1: fale zasłaniały znaczniki (decyzja 016). **Gotowe.**
 9b. Wydanie 2.1: optymalizacja całej gry i nowe README (decyzja 017). **Gotowe.**
 9c. Wydanie 2.2: menu w zakładkach i pancerz kończący turę (decyzja 018). **Gotowe.**
-9d. Droga do 3.0 (decyzja 019): 2.3 łup na żywo, 2.4 seria i kulminacja; dalej według mapy pomysłów (decyzja 020): 2.5 port co dzień, 2.6 nowe akweny, 2.7 własna bitwa, 2.8 okręt flagowy, 3.0 karta kapitana, po 3.0 burza mózgów o silniku. **Gotowe: 2.3–2.5. W toku: 2.6.**
+9d. Droga do 3.0 (decyzja 019): 2.3 łup na żywo, 2.4 seria i kulminacja; dalej według mapy pomysłów (decyzja 020): 2.5 port co dzień, 2.6 nowe akweny, 2.7 własna bitwa, 2.8 okręt flagowy, 3.0 karta kapitana, po 3.0 burza mózgów o silniku. **Gotowe: 2.3–2.6. W toku: 2.7.**
 10. Kolejka po 1.0 (pierwotna): XP i rangi, misje dzienne, nalot i rozpoznanie, kontrakty, dowódcy, skórki; zapis i kinowa powtórka, ręczne notatki na planszy (wariant C z decyzji 004), testy scen (GdUnit4), podpisywanie paczek.

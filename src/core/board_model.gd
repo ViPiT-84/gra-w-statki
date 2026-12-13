@@ -14,6 +14,9 @@ enum CellState { UNKNOWN, MISS, HIT, SUNK, DAMAGED }
 var size: int
 var ships: Array[Ship] = []
 var _shots: Dictionary = {}  # Vector2i -> CellState
+## Własna bitwa (wydanie 2.7): rafy (pola wyłączone z gry, znane obu stronom) i ukryte miny.
+var reefs: Dictionary = {}  # Vector2i -> true
+var mines: Dictionary = {}  # Vector2i -> true
 
 
 func _init(p_size: int = FleetRules.BOARD_SIZE) -> void:
@@ -34,7 +37,7 @@ func ship_at(cell: Vector2i) -> Ship:
 func can_place(origin: Vector2i, length: int, horizontal: bool) -> bool:
 	var candidate := Ship.new(origin, length, horizontal)
 	for cell in candidate.cells():
-		if not in_bounds(cell):
+		if not in_bounds(cell) or reefs.has(cell) or mines.has(cell):
 			return false
 		for dx in range(-1, 2):
 			for dy in range(-1, 2):
@@ -51,6 +54,23 @@ func place_ship(origin: Vector2i, length: int, horizontal: bool) -> Ship:
 	var ship := Ship.new(origin, length, horizontal)
 	ships.append(ship)
 	return ship
+
+
+## Rafa: pole bez okrętu i bez strzału. Zapisana jak woda, więc nikt w nią nie celuje.
+func add_reef(cell: Vector2i) -> bool:
+	if not in_bounds(cell) or ship_at(cell) != null or reefs.has(cell):
+		return false
+	reefs[cell] = true
+	_shots[cell] = CellState.MISS
+	return true
+
+
+## Mina: tylko na wolnej wodzie. Strzał w nią to pudło, ale strzelający traci kolejkę.
+func add_mine(cell: Vector2i) -> bool:
+	if not in_bounds(cell) or ship_at(cell) != null or reefs.has(cell) or mines.has(cell) or cell_state(cell) != CellState.UNKNOWN:
+		return false
+	mines[cell] = true
+	return true
 
 
 func cell_state(cell: Vector2i) -> CellState:

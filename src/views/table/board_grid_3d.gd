@@ -52,6 +52,8 @@ func setup(p_board: BoardModel, p_reveal: bool, title: String) -> void:
 	add_child(_markers_root)
 	_build_labels(title)
 	rebuild_ships()
+	for c in board.reefs:
+		show_reef(c)
 
 
 func _process(_delta: float) -> void:
@@ -269,6 +271,65 @@ func make_target_lock(cell: Vector2i) -> Node3D:
 
 ## Pole wykluczone (sąsiaduje z zatopionym okrętem, więc nie może tam stać inny):
 ## mała, przygaszona kropka, wyraźnie słabsza od znacznika pudła.
+static var _rock_mesh: SphereMesh
+static var _rock_mat: StandardMaterial3D
+static var _mine_mesh: SphereMesh
+
+
+## Rafa (wydanie 2.7): trzy omszałe skały wystające z wody. Pole jest wyłączone z gry.
+func show_reef(cell: Vector2i) -> void:
+	if _rock_mesh == null:
+		_rock_mesh = SphereMesh.new()
+		_rock_mesh.radius = 0.22
+		_rock_mesh.height = 0.3
+		_rock_mesh.radial_segments = 10
+		_rock_mesh.rings = 5
+		_rock_mat = StandardMaterial3D.new()
+		_rock_mat.albedo_color = Color("#4b4f47")
+		_rock_mat.roughness = 0.95
+	var marker := Node3D.new()
+	marker.position = cell_local(cell)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(cell)
+	for k in 3:
+		var rock := MeshInstance3D.new()
+		rock.mesh = _rock_mesh
+		rock.material_override = _rock_mat
+		var a := TAU * k / 3.0 + rng.randf() * 0.8
+		rock.position = Vector3(cos(a) * 0.18, 0.04 + rng.randf() * 0.05, sin(a) * 0.18)
+		var sc := rng.randf_range(0.7, 1.25)
+		rock.scale = Vector3(sc, sc * rng.randf_range(0.8, 1.4), sc)
+		marker.add_child(rock)
+	var frame := MeshInstance3D.new()
+	if _preview_quad == null:
+		_preview_quad = PlaneMesh.new()
+		_preview_quad.size = Vector2(0.9, 0.9)
+	frame.mesh = _preview_quad
+	frame.material_override = _glow_mat(Color("#7a6a4a"), 0.5)
+	frame.position.y = 0.12
+	frame.transparency = 0.55
+	marker.add_child(frame)
+	_markers_root.add_child(marker)
+	_markers[cell] = marker
+	_set_mask(cell, 2, 1.0)
+
+
+## Mina, w którą ktoś strzelił: czarna kula z kolcami na polu pudła.
+func show_mine(cell: Vector2i) -> void:
+	if _mine_mesh == null:
+		_mine_mesh = SphereMesh.new()
+		_mine_mesh.radius = 0.16
+		_mine_mesh.height = 0.32
+	var marker := show_marker(cell, BoardModel.CellState.MISS)
+	var ball := MeshInstance3D.new()
+	ball.mesh = _mine_mesh
+	ball.material_override = _glow_mat(Palette.HIT, 0.9)
+	ball.position.y = 0.16
+	ball.scale = Vector3(1, 0.6, 1)
+	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	marker.add_child(ball)
+
+
 func show_excluded(cell: Vector2i) -> void:
 	if _markers.has(cell):
 		return
