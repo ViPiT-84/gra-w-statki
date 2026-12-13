@@ -8,6 +8,8 @@ const HIT_COINS := 1
 const SUNK_COINS := 3  # premia za zatopienie, ponad monetę za samo pole
 ## Seria trafień (wydanie 2.4): od 3. trafienia z rzędu każde pole daje 1 monetę więcej,
 ## od 6. dwie. Pudło i pancerz przerywają serię.
+## Zatopienie okrętu flagowego (wydanie 2.8) to wielki łup.
+const FLAGSHIP_COINS := 30
 const STREAK_STEP := 3
 const STREAK_MAX_BONUS := 2
 

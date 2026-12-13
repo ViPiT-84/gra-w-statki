@@ -373,6 +373,38 @@ func _run() -> void:
 			await process_frame
 		game._set_view(CameraRig.View.MAP)
 		await _shot("98_wlasna_mapa", 40)
+	if _wants("flagowiec"):
+		# Wydanie 2.8: okręt flagowy, pasek życia i zatopienie.
+		game.hud.hide_end()
+		game._back_to_menu()
+		profile.xp = int(Career.RANKS[4]["xp"]) + 50
+		game.hud.refresh_wallet(profile)
+		await _shot("99_menu_flagowiec", 20)
+		game._start_flagship()
+		game._randomize_fleet()
+		game._start_battle()
+		game._set_view(CameraRig.View.DIORAMA)
+		game.director.camera_mode = AttackDirector.CameraMode.OFF
+		var flag: Ship = game.session.flagship()
+		game.enemy_grid.reveal_ship(flag, Color.WHITE)
+		await _shot("a0_flagowiec_start", 30)
+		var cells := flag.cells()
+		for k in 5:
+			game._cursor = cells[k % 5]
+			game._fire_at_cursor()
+			await _shot("_tmp", 2)
+			while game.state != game.State.PLAYER_TURN and game.state != game.State.OVER:
+				await process_frame
+		await _shot("a1_flagowiec_trafiony", 20)
+		game.director.camera_mode = AttackDirector.CameraMode.ALWAYS
+		for k in 5:
+			if game.session.enemy_board.can_target(cells[k]) and game.state == game.State.PLAYER_TURN:
+				game._cursor = cells[k]
+				game._fire_at_cursor()
+				await _shot("_tmp", 2)
+				while game.state != game.State.PLAYER_TURN and game.state != game.State.OVER:
+					await process_frame
+		await _shot("a2_flagowiec_zatopiony", 4)
 	if _wants("nowosci"):
 		game.hud.hide_end()
 		game._back_to_menu()

@@ -92,3 +92,13 @@ Każdy wybierał po 5 pomysłów.
 - **Wyzwania tygodnia** (`Weekly`): 3 zadania od poniedziałku, 150–200 monet i medal za każde. Część prowadzi do nowych zasad (salwa, rafy, miny, duże akweny). Wyzwanie dużych akwenów tylko dla graczy od Bosmana.
 - Powtórki pamiętają salwę, rafy i miny. Gra sieciowa zostaje klasyczna.
 - Issues: #56 (własna bitwa), #57 (wyzwania tygodnia).
+
+## 2.8 „Okręt flagowy”: ustalenia
+
+- **Wydarzenie** w zakładce GRAJ od stopnia Mat: Rejs z ulepszeniami gracza na Bałtyku. Flota wroga to pięciopolowy okręt flagowy z płytą pancerza na każdym polu (10 punktów życia) i klasyczna eskorta bez pancernika. Wróg ma co najmniej dwie salwy.
+- **Pasek życia** flagowca nad paskiem broni: nazwa okrętu, punkty i czerwony pasek z podziałką; każde trafienie błyska i drga, zatopienie gasi pasek.
+- **Nagrody:** zatopienie flagowca to +30 monet łupu ponad zwykłe zatopienie; pierwsza wygrana dnia +120 monet i medal. Osiągnięcia „Pogromca flagowców” (1) i „Postrach admiralicji” (10).
+- **Model 3D** flagowca: szerszy kadłub, cztery wieże główne, sześć wież burtowych, dwa kominy.
+- `GameSession.enemy_fleet` oddziela flotę wroga od naszej; wygrana liczy się po flocie wroga.
+- Przy okazji: opis trybu w pasku u góry ucina się wielokropkiem, żeby długie nazwy nie wypychały przycisku MENU.
+- Issue: #59.

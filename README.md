@@ -13,6 +13,7 @@
 - **Pogoda i klimat bitwy:** cisza, wiatr, deszcz i sztorm z piorunami. Pod koniec bitwy niebo robi się czerwone, a muzyka groźna.
 - **Trzy akweny:** Bałtyk 10×10, Morze Północne 12×12 z 13 okrętami i Atlantyk 14×14 z 16 okrętami. Większe akweny odblokowujesz awansami.
 - **Własna bitwa:** salwa (tyle strzałów, ile masz okrętów), rafy i ukryte miny, do wyboru na każdym akwenie. Do tego wyzwania tygodnia.
+- **Okręt flagowy:** wydarzenie z pancernym, pięciopolowym bossem, paskiem życia i wielkim łupem.
 - **Rejs:** tryb z ulepszeniami. Masz pancerz, salwę, torpedę, nalot i sonar. Kupujesz je w Stoczni za monety z bitew.
 - **Łup na żywo:** każde trafienie sypie monetami. Lecą z trafionego okrętu do paska u góry i liczą się z dźwiękiem. Pasek pokazuje stale Twój stopień, monety i medale. Seria trafień z rzędu dokłada monety za każde pole, a ostatni okręt wroga idzie na dno w zwolnionym tempie.
 - **Port co dzień:** nagroda za codzienne odwiedziny, skrzynia siódmego dnia i zagadka floty dnia, ta sama dla wszystkich graczy.
@@ -38,6 +39,7 @@
 | ![Port: nagroda dnia i skrzynia](docs/zrzuty/port.jpg) | ![Zagadka floty dnia](docs/zrzuty/zagadka.jpg) |
 | ![Atlantyk 14×14](docs/zrzuty/atlantyk.jpg) | ![Atlantyk na mapie 2D](docs/zrzuty/atlantyk_mapa.jpg) |
 | ![Własna bitwa: salwa, rafy i miny](docs/zrzuty/wlasna_bitwa.jpg) | ![Wyzwania tygodnia](docs/zrzuty/wyzwania.jpg) |
+| ![Okręt flagowy i pasek życia](docs/zrzuty/flagowiec.jpg) | ![Zatopienie okrętu flagowego](docs/zrzuty/flagowiec_zatopiony.jpg) |
 
 ![Bitwa o zachodzie słońca](docs/zrzuty/zachod.jpg)
 

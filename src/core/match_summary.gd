@@ -27,3 +27,4 @@ var sea := "baltyk"  # akwen (wydanie 2.6)
 var salvo := false  # własna bitwa (wydanie 2.7): salwa, rafy, miny
 var reefs := 0
 var mines := 0
+var boss := false  # bitwa z okrętem flagowym (wydanie 2.8)

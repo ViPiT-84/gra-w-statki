@@ -600,6 +600,41 @@ func test_weekly_challenges() -> void:
 	check(p.weekly_key == "2026-12-14" and p.weekly_claimed.is_empty() or p.weekly_claimed.size() <= 1, "nowy tydzień losuje nowe wyzwania")
 
 
+func test_flagship_event() -> void:
+	var s := GameSession.new(31, AiOpponent.Difficulty.NORMAL)
+	s.start_flagship(Loadout.classic())
+	var flag := s.flagship()
+	check(flag != null and flag.length == 5, "wróg ma pięciopolowy okręt flagowy")
+	check(s.enemy_board.ships.size() == 10 and s.fleet.size() == 10, "flota wroga 10 okrętów, nasza klasyczna")
+	for c in flag.cells():
+		check(flag.max_hp_at(c) >= 2, "każde pole okrętu flagowego ma pancerz")
+	check(int(s.enemy_charges.get(Weapons.SALVO, 0)) >= 2, "wróg ma co najmniej dwie salwy")
+	s.randomize_player_fleet()
+	var loot_before := s.loot
+	var sunk_event: ShotEvent = null
+	for c in flag.cells():
+		while s.enemy_board.can_target(c) and not s.is_over():
+			for e in s.player_shoot(c):
+				if e.shooter == ShotEvent.Shooter.PLAYER and e.result == BoardModel.ShotResult.SUNK:
+					sunk_event = e
+	check(sunk_event != null and sunk_event.loot >= BattleLoot.FLAGSHIP_COINS, "zatopienie okrętu flagowego daje wielki łup")
+	check(int(s.stats["flagships_sunk"]) == 1, "licznik zatopionych flagowców")
+	check(not s.player_won(), "jeszcze nie wygrana: eskorta pływa")
+	for ship in s.enemy_board.ships:
+		for c in ship.cells():
+			while s.enemy_board.can_target(c) and not s.is_over():
+				s.player_shoot(c)
+	check(s.player_won() or s.is_over(), "zatopienie całej floty z flagowcem kończy bitwę")
+	var summary := s.make_summary()
+	check(summary.boss, "podsumowanie wie o okręcie flagowym")
+	var p := PlayerProfile.new()
+	summary.won = true
+	var r := Progression.finish_match(p, summary, "2026-12-13")
+	check(r.flagship_coins == Progression.FLAGSHIP_WIN_COINS and r.flagship_medals == 1, "pierwsza wygrana z flagowcem dnia")
+	check("flagship_1" in r.achievements, "osiągnięcie Pogromca flagowców")
+	check(Progression.finish_match(p, summary, "2026-12-13").flagship_coins == 0, "premia za flagowca raz dziennie")
+
+
 func test_ai_finishes_games_against_armored_fleets() -> void:
 	var rng := RandomNumberGenerator.new()
 	for difficulty in [AiOpponent.Difficulty.EASY, AiOpponent.Difficulty.NORMAL, AiOpponent.Difficulty.HARD]:
@@ -1182,7 +1217,7 @@ func test_loadout_from_profile() -> void:
 func test_catalogs_are_consistent() -> void:
 	var ids := {}
 	var hidden := 0
-	var stat_keys := ["wins", "games", "sunk", "hard_wins", "sniper_wins", "quick_wins", "upgrades_bought", "armor_absorbed", "salvo_big_hits", "torpedo_sinks", "comebacks", "airstrike_sinks", "sonar_scans", "contract_stars", "skins_bought", "best_streak", "daily_claims", "puzzles_solved"]
+	var stat_keys := ["wins", "games", "sunk", "hard_wins", "sniper_wins", "quick_wins", "upgrades_bought", "armor_absorbed", "salvo_big_hits", "torpedo_sinks", "comebacks", "airstrike_sinks", "sonar_scans", "contract_stars", "skins_bought", "best_streak", "daily_claims", "puzzles_solved", "flagships_sunk"]
 	for a in Achievements.CATALOG:
 		check(not ids.has(a["id"]), "id osiągnięcia jest unikalne: %s" % a["id"])
 		ids[a["id"]] = true

@@ -3,6 +3,11 @@ extends RefCounted
 ## Zamyka partię: nalicza nagrodę, aktualizuje statystyki i przyznaje osiągnięcia.
 
 
+## Pierwsza wygrana z okrętem flagowym w danym dniu (wydanie 2.8).
+const FLAGSHIP_WIN_COINS := 120
+const FLAGSHIP_WIN_MEDALS := 1
+
+
 ## Stosuje wynik zakończonej partii do profilu. Wywołuj raz na partię.
 ## today to data w formacie RRRR-MM-DD (podawana z zewnątrz, żeby dało się testować).
 static func finish_match(profile: PlayerProfile, summary: MatchSummary, today: String) -> Reward:
@@ -30,7 +35,13 @@ static func finish_match(profile: PlayerProfile, summary: MatchSummary, today: S
 			profile.add_stat("sniper_wins")
 		if summary.own_lost >= 8:
 			profile.add_stat("comebacks")
-	for key in ["salvo_big_hits", "torpedo_sinks", "armor_absorbed", "airstrike_sinks", "sonar_scans"]:
+	if summary.boss and summary.won and profile.flagship_day != today:
+		profile.flagship_day = today
+		reward.flagship_coins = FLAGSHIP_WIN_COINS
+		reward.flagship_medals = FLAGSHIP_WIN_MEDALS
+		profile.add_coins(reward.flagship_coins)
+		profile.add_medals(reward.flagship_medals)
+	for key in ["salvo_big_hits", "torpedo_sinks", "armor_absorbed", "airstrike_sinks", "sonar_scans", "flagships_sunk"]:
 		profile.add_stat(key, int(summary.stats.get(key, 0)))
 	# Najdłuższa seria trafień (wydanie 2.4) to rekord, nie suma.
 	var streak := int(summary.stats.get("best_streak", 0))

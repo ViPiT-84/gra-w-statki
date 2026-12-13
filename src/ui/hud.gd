@@ -43,6 +43,7 @@ signal port_requested
 signal sea_selected(id: String)
 ## Własna bitwa (wydanie 2.7).
 signal custom_selected
+signal flagship_requested
 signal custom_rules_changed(salvo: bool, reefs: int, mines: int)
 
 const FEED_SHADER := preload("res://assets/shaders/feed_overlay.gdshader")
@@ -129,6 +130,14 @@ var custom_button: Button
 var custom_box: VBoxContainer
 var _custom := {"salvo": true, "reefs": 1, "mines": 3}
 var weekly_title: Label
+## Okręt flagowy (wydanie 2.8): przycisk wydarzenia i pasek życia flagowca.
+var flagship_button: Button
+var boss_bar: PanelContainer
+var _boss_name: Label
+var _boss_hp: Label
+var _boss_fill: ColorRect
+var _boss_track: Control
+var _boss_max := 1
 var weekly_box: VBoxContainer
 var _sea := Seas.BALTIC
 var tip_card: PanelContainer
@@ -248,6 +257,7 @@ func _ready() -> void:
 	root.add_child(whats_new)
 	port = DailyPort.new()
 	root.add_child(port)
+	_build_boss_bar()
 	puzzle = PuzzlePanel.new()
 	root.add_child(puzzle)
 	_build_tip_card()
@@ -309,6 +319,11 @@ func _build_top_bar() -> void:
 	row.add_child(_vsep())
 	mode_label = Label.new()
 	mode_label.theme_type_variation = "Caption"
+	# Długie opisy trybu (akwen, własna bitwa, flagowiec) skracamy, żeby nie wypychały przycisków.
+	mode_label.clip_text = true
+	mode_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	mode_label.custom_minimum_size.x = 250
+	mode_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	row.add_child(mode_label)
 	turn_number = Label.new()
 	turn_number.theme_type_variation = "Mono"
@@ -384,6 +399,91 @@ func _build_status_cluster() -> Control:
 	status_streak.visible = false
 	box.add_child(status_streak)
 	return box
+
+
+const FLAGSHIP_RANK := 2
+
+
+## Pasek życia okrętu flagowego: nazwa, liczba punktów i czerwony pasek, który drga po trafieniu.
+func _build_boss_bar() -> void:
+	boss_bar = PanelContainer.new()
+	var st := UiTheme.panel_box(Color(0.08, 0.04, 0.04, 0.88), Color("#8a2b22"), 6)
+	st.set_content_margin_all(8)
+	boss_bar.add_theme_stylebox_override("panel", st)
+	# Nad paskiem broni na dole: u góry zasłaniałyby go porady i komunikaty.
+	boss_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	boss_bar.offset_top = -168
+	boss_bar.offset_bottom = -118
+	boss_bar.offset_left = -260
+	boss_bar.offset_right = 260
+	boss_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_bar.visible = false
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	boss_bar.add_child(col)
+	var head := HBoxContainer.new()
+	col.add_child(head)
+	_boss_name = Label.new()
+	_boss_name.add_theme_font_override("font", UiTheme.display(true, 3))
+	_boss_name.add_theme_font_size_override("font_size", 17)
+	_boss_name.add_theme_color_override("font_color", Color("#ffd6cc"))
+	_boss_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(_boss_name)
+	_boss_hp = Label.new()
+	_boss_hp.theme_type_variation = "Mono"
+	_boss_hp.add_theme_font_size_override("font_size", 14)
+	_boss_hp.add_theme_color_override("font_color", Color("#ffb3a6"))
+	head.add_child(_boss_hp)
+	_boss_track = Control.new()
+	_boss_track.custom_minimum_size = Vector2(500, 12)
+	_boss_track.draw.connect(func():
+		_boss_track.draw_rect(Rect2(Vector2.ZERO, _boss_track.size), Color("#2a1210"))
+		for i in range(1, _boss_max):
+			var x := _boss_track.size.x * i / float(_boss_max)
+			_boss_track.draw_line(Vector2(x, 0), Vector2(x, _boss_track.size.y), Color(0, 0, 0, 0.6), 2.0))
+	col.add_child(_boss_track)
+	_boss_fill = ColorRect.new()
+	_boss_fill.color = Color("#e0442f")
+	_boss_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_track.add_child(_boss_fill)
+	root.add_child(boss_bar)
+
+
+func show_boss(p_name: String, hp: int, max_hp: int) -> void:
+	_boss_max = maxi(1, max_hp)
+	_boss_name.text = "OKRĘT FLAGOWY  ·  %s" % p_name.to_upper()
+	boss_bar.visible = true
+	_set_boss_hp(hp)
+	_boss_track.queue_redraw()
+
+
+func _set_boss_hp(hp: int) -> void:
+	_boss_hp.text = "%d / %d" % [hp, _boss_max] if hp > 0 else "ZATOPIONY"
+	_boss_fill.size = Vector2(_boss_track.custom_minimum_size.x * hp / float(_boss_max), _boss_track.custom_minimum_size.y)
+
+
+## Trafienie flagowca: pasek maleje, błyska i drga; zatopienie gasi pasek po chwili.
+func update_boss(hp: int, sunk: bool) -> void:
+	if not boss_bar.visible:
+		return
+	_set_boss_hp(hp)
+	boss_bar.pivot_offset = boss_bar.size / 2.0
+	boss_bar.modulate = Color(1.8, 1.5, 1.5)
+	var t := boss_bar.create_tween()
+	if not UiTheme.calm:
+		boss_bar.scale = Vector2(1.06, 1.06)
+		t.tween_property(boss_bar, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(boss_bar, "modulate", Color.WHITE, 0.4)
+	if sunk:
+		t.tween_interval(2.0)
+		t.tween_property(boss_bar, "modulate:a", 0.0, 0.6)
+		t.tween_callback(func(): boss_bar.visible = false)
+
+
+func hide_boss() -> void:
+	if boss_bar:
+		boss_bar.visible = false
 
 
 const STREAK_COLORS := [Color("#ffb347"), Color("#ffd23f"), Color("#ff5e3a")]
@@ -1165,6 +1265,12 @@ func _build_play_tab(page: VBoxContainer) -> void:
 	campaign_button.tooltip_text = "Dziesięć bitew z warunkami, gwiazdki i nagrody."
 	campaign_button.pressed.connect(func(): campaign_requested.emit())
 	page.add_child(campaign_button)
+	flagship_button = _plain("OKRĘT FLAGOWY  ·  WYDARZENIE")
+	flagship_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	UiTheme.with_icon(flagship_button, GameIcon.Kind.SHIP, 20)
+	flagship_button.tooltip_text = "Bitwa z pięciopolowym okrętem flagowym w pełnym pancerzu i jego eskortą.\nGrasz z ulepszeniami Rejsu. Pierwsza wygrana dnia: +%d monet i medal." % Progression.FLAGSHIP_WIN_COINS
+	flagship_button.pressed.connect(func(): flagship_requested.emit())
+	page.add_child(flagship_button)
 
 
 ## Zakładka KARIERA: misje dnia, dziennik kapitana z powtórkami i nowości.
@@ -2028,6 +2134,11 @@ func refresh_wallet(profile: PlayerProfile) -> void:
 	status_rank.tooltip_text = Career.rank_name(rank)
 	_refresh_port_button(profile)
 	_describe_sea(rank)
+	var flag_open := rank >= FLAGSHIP_RANK
+	flagship_button.disabled = not flag_open
+	var flag_today := profile.flagship_day == Time.get_date_string_from_system()
+	flagship_button.text = "OKRĘT FLAGOWY  ·  " + ("od stopnia %s" % Career.rank_name(FLAGSHIP_RANK) if not flag_open else ("POKONANY DZIŚ" if flag_today else "+%d MONET I MEDAL" % Progression.FLAGSHIP_WIN_COINS))
+	flagship_button.add_theme_color_override("font_color", GameIcon.GOLD if flag_open and not flag_today else Palette.TEXT)
 	show_streak(0, 0)
 	rank_badge.rank = rank
 	rank_label.text = Career.rank_name(rank).to_upper()
