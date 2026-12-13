@@ -426,6 +426,48 @@ func test_hit_streak() -> void:
 	check(profile.stat("best_streak") == 4, "rekord serii w profilu to maksimum, nie suma")
 
 
+func test_daily_reward_streak() -> void:
+	check(DailyReward.days_between("2026-12-31", "2027-01-01") == 1, "dni między datami przez nowy rok")
+	var p := PlayerProfile.new()
+	var r1 := DailyReward.claim(p, "2026-12-13")
+	check(int(r1["day"]) == 1 and p.coins == 30, "pierwszy dzień: 30 monet")
+	check(DailyReward.claim(p, "2026-12-13").is_empty(), "drugi raz tego samego dnia nic")
+	for d in range(14, 20):
+		DailyReward.claim(p, "2026-12-%d" % d)
+	check(p.daily_streak == 7, "siedem dni z rzędu (jest %d)" % p.daily_streak)
+	check(p.medals == 1, "siódmy dzień to skrzynia z medalem")
+	var chest := DailyReward.reward_for(7, "2026-12-19")
+	check(chest == DailyReward.reward_for(7, "2026-12-19"), "skrzynia stała dla danego dnia")
+	check(int(chest["extra"]) >= 0 and int(chest["extra"]) <= DailyReward.CHEST_EXTRA_MAX, "dodatek w skrzyni w granicach")
+	check(DailyReward.streak_today(p, "2026-12-20") == 1, "po skrzyni seria zaczyna się od nowa")
+	check(DailyReward.streak_today(p, "2026-12-25") == 1, "przerwa zaczyna serię od 1")
+	var back := PlayerProfile.from_dict(p.to_dict())
+	check(back.daily_day == "2026-12-19" and back.daily_streak == 7, "seria dni zapisuje się w profilu")
+
+
+func test_fleet_puzzle() -> void:
+	var a := FleetPuzzle.for_day("2026-12-13")
+	var b := FleetPuzzle.for_day("2026-12-13")
+	check(a.rows == b.rows and a.cols == b.cols and a.hints == b.hints, "zagadka dnia jest taka sama dla wszystkich")
+	var total := 0
+	for n in a.rows:
+		total += n
+	check(total == 20, "liczby w wierszach sumują się do 20 pól floty")
+	check(a.hints.size() == FleetPuzzle.HINT_SHIPS + FleetPuzzle.HINT_WATER, "6 podpowiedzi")
+	check(a.is_solved(a.solution.duplicate()), "rozwiązanie wzorcowe jest poprawne")
+	var wrong := a.solution.duplicate()
+	wrong.erase(wrong.keys()[0])
+	check(not a.is_solved(wrong), "brak jednego pola to nie rozwiązanie")
+	check(not a.is_solved({}), "pusta plansza to nie rozwiązanie")
+	# Inne ziarna: wzorzec zawsze poprawny.
+	for s in 20:
+		var p := FleetPuzzle.from_seed(1000 + s)
+		check(p.is_solved(p.solution.duplicate()), "wzorzec ziarna %d poprawny" % s)
+	var prof := PlayerProfile.new()
+	check(int(FleetPuzzle.reward(prof, "2026-12-13").get("coins", 0)) == FleetPuzzle.COINS, "nagroda za zagadkę")
+	check(FleetPuzzle.reward(prof, "2026-12-13").is_empty(), "nagroda za zagadkę raz dziennie")
+
+
 func test_ai_finishes_games_against_armored_fleets() -> void:
 	var rng := RandomNumberGenerator.new()
 	for difficulty in [AiOpponent.Difficulty.EASY, AiOpponent.Difficulty.NORMAL, AiOpponent.Difficulty.HARD]:
@@ -1008,7 +1050,7 @@ func test_loadout_from_profile() -> void:
 func test_catalogs_are_consistent() -> void:
 	var ids := {}
 	var hidden := 0
-	var stat_keys := ["wins", "games", "sunk", "hard_wins", "sniper_wins", "quick_wins", "upgrades_bought", "armor_absorbed", "salvo_big_hits", "torpedo_sinks", "comebacks", "airstrike_sinks", "sonar_scans", "contract_stars", "skins_bought", "best_streak"]
+	var stat_keys := ["wins", "games", "sunk", "hard_wins", "sniper_wins", "quick_wins", "upgrades_bought", "armor_absorbed", "salvo_big_hits", "torpedo_sinks", "comebacks", "airstrike_sinks", "sonar_scans", "contract_stars", "skins_bought", "best_streak", "daily_claims", "puzzles_solved"]
 	for a in Achievements.CATALOG:
 		check(not ids.has(a["id"]), "id osiągnięcia jest unikalne: %s" % a["id"])
 		ids[a["id"]] = true

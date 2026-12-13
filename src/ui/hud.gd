@@ -39,6 +39,7 @@ signal calm_toggled(on: bool)
 signal tips_toggled(on: bool)
 ## Moneta łupu wpadła do paska u góry (index: która z kolei w tym strzale, do wysokości dźwięku).
 signal coin_landed(index: int)
+signal port_requested
 
 const FEED_SHADER := preload("res://assets/shaders/feed_overlay.gdshader")
 const SIDE_WIDTH := 280
@@ -85,6 +86,7 @@ var _status_coin_icon: GameIcon
 var _status_base := 0  # monety z profilu na początku bitwy
 var _status_loot := 0.0  # łup, który już doleciał do paska
 var _status_pulse: Tween
+var _fly_to_menu := false
 ## Seria trafień (wydanie 2.4): plakietka „SERIA ×N” obok monet.
 var status_streak: Label
 var _streak_tween: Tween
@@ -112,6 +114,10 @@ var shipyard: Shipyard
 var campaign: Campaign
 var captains_log: CaptainsLog
 var whats_new: WhatsNewPanel
+## Port co dzień i zagadka floty (wydanie 2.5).
+var port: DailyPort
+var puzzle: PuzzlePanel
+var port_button: Button
 var tip_card: PanelContainer
 var _tip_title: Label
 var _tip_text: Label
@@ -227,6 +233,10 @@ func _ready() -> void:
 	root.add_child(captains_log)
 	whats_new = WhatsNewPanel.new()
 	root.add_child(whats_new)
+	port = DailyPort.new()
+	root.add_child(port)
+	puzzle = PuzzlePanel.new()
+	root.add_child(puzzle)
 	_build_tip_card()
 	_build_cell_tools()
 	_wipe = ScreenWipe.new()
@@ -395,11 +405,12 @@ func show_streak(streak: int, bonus: int, broken := 0) -> void:
 
 ## Monety łupu lecą z trafionego pola do paska u góry i liczą się przy każdym „dzyń” (wydanie 2.3).
 ## from to punkt na ekranie, amount to monety łupu, value to ich wartość po mnożniku dziennym.
-func fly_coins(from: Vector2, amount: int, value: float) -> void:
+func fly_coins(from: Vector2, amount: int, value: float, to_menu := false) -> void:
 	if amount <= 0 or status_coins == null:
 		return
 	var n := clampi(amount * 2, 3, 10)
-	var target := _status_coin_icon.get_global_rect().get_center()
+	_fly_to_menu = to_menu
+	var target := (wallet_label if to_menu else _status_coin_icon as Control).get_global_rect().get_center()
 	# Napis „+N” nad trafionym polem: widać od razu, ile dał strzał.
 	var plus := Label.new()
 	plus.text = "+%d" % amount
@@ -442,6 +453,12 @@ func _coin_arrived(index: int, value: float) -> void:
 	_status_loot += value
 	status_coins.text = str(_status_base + roundi(_status_loot))
 	coin_landed.emit(index)
+	if _fly_to_menu:
+		wallet_label.text = status_coins.text
+		wallet_label.pivot_offset = wallet_label.size / 2.0
+		wallet_label.scale = Vector2(1.3, 1.3)
+		wallet_label.create_tween().tween_property(wallet_label, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		return
 	status_coins.pivot_offset = status_coins.size / 2.0
 	_status_coin_icon.pivot_offset = _status_coin_icon.size / 2.0
 	if _status_pulse and _status_pulse.is_valid():
@@ -1055,6 +1072,14 @@ func _on_exit_pressed() -> void:
 
 ## Zakładka GRAJ: przeciwnik, tryb gry, kampania i Stocznia. Wszystko, co trzeba wybrać przed bitwą.
 func _build_play_tab(page: VBoxContainer) -> void:
+	# Port na samej górze: nagroda dnia ma być pierwszą rzeczą, którą widać (wydanie 2.5).
+	port_button = _plain("PORT")
+	port_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	port_button.custom_minimum_size.y = 44
+	UiTheme.with_icon(port_button, GameIcon.Kind.CHEST, 26)
+	port_button.tooltip_text = "Nagroda za codzienne odwiedziny i zagadka floty dnia."
+	port_button.pressed.connect(func(): port_requested.emit())
+	page.add_child(port_button)
 	page.add_child(_menu_section("Przeciwnik"))
 	var diff_row := HBoxContainer.new()
 	diff_row.add_theme_constant_override("separation", 4)
@@ -1686,7 +1711,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 ## Okno nad menu (Stocznia, Kampania, Dziennik, Nowości) przejmuje klawisze.
 func menu_overlay_open() -> bool:
-	for o in [shipyard, campaign, captains_log, whats_new]:
+	for o in [shipyard, campaign, captains_log, whats_new, port, puzzle]:
 		if o and (o as CanvasItem).visible:
 			return true
 	return false
@@ -1904,6 +1929,7 @@ func refresh_wallet(profile: PlayerProfile) -> void:
 	status_medals.text = str(profile.medals)
 	status_rank.rank = rank
 	status_rank.tooltip_text = Career.rank_name(rank)
+	_refresh_port_button(profile)
 	show_streak(0, 0)
 	rank_badge.rank = rank
 	rank_label.text = Career.rank_name(rank).to_upper()
@@ -1913,6 +1939,19 @@ func refresh_wallet(profile: PlayerProfile) -> void:
 	_refresh_missions(profile)
 	campaign_button.text = "KAMPANIA  ·  KONTRAKTY   %d/%d ★" % [Contracts.total_stars(profile.contract_stars), Contracts.CAMPAIGN.size() * 3]
 	rank_xp_label.text = "%d XP · najwyższy stopień" % profile.xp if Career.is_max(rank) else "%d / %d XP do awansu" % [prog.x, prog.y]
+
+
+func _refresh_port_button(profile: PlayerProfile) -> void:
+	var today := Time.get_date_string_from_system()
+	var gift := DailyReward.can_claim(profile, today)
+	var riddle := profile.puzzle_day != today
+	if gift:
+		port_button.text = "PORT  ·  NAGRODA DNIA %d CZEKA" % DailyReward.streak_today(profile, today)
+	elif riddle:
+		port_button.text = "PORT  ·  ZAGADKA FLOTY DNIA"
+	else:
+		port_button.text = "PORT  ·  WSZYSTKO ODEBRANE, WRÓĆ JUTRO"
+	port_button.add_theme_color_override("font_color", GameIcon.GOLD if gift else (Palette.TEXT if riddle else Palette.TEXT_MUTED))
 
 
 ## Ustawia przełącznik trybu bez wysyłania sygnału (np. po wczytaniu ustawień).

@@ -261,6 +261,42 @@ func _run() -> void:
 			await _shot("80_seria_%d" % k, 25)
 			k += 1
 			await _shot("80_seria_%d_b" % k, 60)
+	if _wants("port"):
+		# Wydanie 2.5: port co dzień (skrzynia siódmego dnia) i zagadka floty.
+		game.hud.hide_end()
+		game._back_to_menu()
+		var today := Time.get_date_string_from_system()
+		var yesterday := Time.get_date_string_from_unix_time(Time.get_unix_time_from_datetime_string(today + "T12:00:00") - 86400)
+		profile.daily_day = yesterday
+		profile.daily_streak = 6
+		profile.coins = 940
+		game.hud.refresh_wallet(profile)
+		await _shot("81_menu_port", 20)
+		game._open_port()
+		await _shot("82_port_skrzynia", 30)
+		game._claim_daily()
+		await _shot("83_port_otwarcie", 32)
+		await _shot("84_port_monety", 14)
+		await _shot("85_port_odebrane", 60)
+		game.hud.puzzle.open(today, false)
+		var pz: FleetPuzzle = game.hud.puzzle.puzzle
+		var k := 0
+		for c in pz.solution:
+			if k < 11:
+				game.hud.puzzle.marks[c] = true
+			k += 1
+		for y in 3:
+			for x in 10:
+				var w := Vector2i(x, y)
+				if not pz.solution.has(w) and not pz.hints.has(w):
+					game.hud.puzzle.marks[w] = false
+		game.hud.puzzle._changed(false)
+		await _shot("86_zagadka", 20)
+		game.hud.puzzle.marks = pz.solution.duplicate()
+		game.hud.puzzle._changed()
+		await _shot("87_zagadka_rozwiazana", 30)
+		game.hud.puzzle.close()
+		game.hud.port.close()
 	if _wants("nowosci"):
 		game.hud.hide_end()
 		game._back_to_menu()

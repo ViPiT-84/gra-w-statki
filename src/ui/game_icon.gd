@@ -4,7 +4,7 @@ extends Control
 ## płaski kolor, ciemny kontur i przesunięty cień jak w druku z lekkim przesunięciem.
 ## Siatka rysunku to 24×24 jednostki, skalowana do rozmiaru kontrolki.
 
-enum Kind { COIN, MEDAL, CANNON, SALVO, TORPEDO, ARMOR, STAR, LOCK, ANCHOR, SHIP, AIRSTRIKE, SONAR, EXIT }
+enum Kind { COIN, MEDAL, CANNON, SALVO, TORPEDO, ARMOR, STAR, LOCK, ANCHOR, SHIP, AIRSTRIKE, SONAR, EXIT, CHEST }
 
 const INK := Color("#0b1014")
 const SHADOW := Color(0.0, 0.0, 0.0, 0.45)
@@ -112,6 +112,8 @@ func _paint() -> void:
 			_sonar()
 		Kind.EXIT:
 			_exit()
+		Kind.CHEST:
+			_chest()
 
 
 ## Wyjście z gry (wydanie 2.3): znak zasilania, pierścień z przerwą u góry i kreska.
@@ -120,6 +122,22 @@ func _exit() -> void:
 	draw_line(Vector2(12, 2.6), Vector2(12, 12.4), _c(INK), 4.6, true)
 	draw_arc(Vector2(12, 13), 8.2, deg_to_rad(-55), deg_to_rad(235), 28, _c(EXIT_COLOR), 2.6, true)
 	draw_line(Vector2(12, 3.4), Vector2(12, 11.6), _c(EXIT_COLOR), 2.6, true)
+
+
+## Skrzynia (wydanie 2.5): drewniana skrzynia z okuciami i złotym zamkiem.
+func _chest() -> void:
+	var wood := Color("#8a5a2b")
+	var wood_dark := Color("#5e3a1a")
+	draw_rect(Rect2(2.5, 9.5, 19, 12), _c(INK))
+	draw_colored_polygon(PackedVector2Array([Vector2(2.5, 10), Vector2(4, 4.5), Vector2(20, 4.5), Vector2(21.5, 10)]), _c(INK))
+	draw_rect(Rect2(3.6, 10.6, 16.8, 9.8), _c(wood))
+	draw_colored_polygon(PackedVector2Array([Vector2(3.8, 9.6), Vector2(5, 5.6), Vector2(19, 5.6), Vector2(20.2, 9.6)]), _c(wood_dark))
+	for x in [6.0, 16.0]:
+		draw_rect(Rect2(x, 5.6, 2.0, 14.8), _c(GOLD_DARK))
+	draw_rect(Rect2(3.6, 9.6, 16.8, 1.6), _c(GOLD))
+	draw_rect(Rect2(10.2, 8.6, 3.6, 4.6), _c(GOLD))
+	if not _shadow_pass:
+		draw_circle(Vector2(12, 10.8), 0.8, INK)
 
 
 func _coin() -> void:

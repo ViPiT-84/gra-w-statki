@@ -13,6 +13,7 @@
 - **Pogoda i klimat bitwy:** cisza, wiatr, deszcz i sztorm z piorunami. Pod koniec bitwy niebo robi się czerwone, a muzyka groźna.
 - **Rejs:** tryb z ulepszeniami. Masz pancerz, salwę, torpedę, nalot i sonar. Kupujesz je w Stoczni za monety z bitew.
 - **Łup na żywo:** każde trafienie sypie monetami. Lecą z trafionego okrętu do paska u góry i liczą się z dźwiękiem. Pasek pokazuje stale Twój stopień, monety i medale. Seria trafień z rzędu dokłada monety za każde pole, a ostatni okręt wroga idzie na dno w zwolnionym tempie.
+- **Port co dzień:** nagroda za codzienne odwiedziny, skrzynia siódmego dnia i zagadka floty dnia, ta sama dla wszystkich graczy.
 - **Kariera:** 15 stopni, od marynarza do admirała floty, oraz trzy misje dnia.
 - **Kampania:** 10 kontraktów z warunkami i gwiazdkami.
 - **Dowódcy i malowania:** pięciu oficerów z umiejętnościami i sześć malowań floty, w tym kamuflaże z 1918 roku.
@@ -29,6 +30,10 @@
 | ![Stocznia: malowania](docs/zrzuty/malowania.jpg) | ![Dziennik kapitana](docs/zrzuty/dziennik.jpg) |
 
 ![Monety łupu lecą z zatopionego okrętu do paska u góry](docs/zrzuty/lup.jpg)
+
+| | |
+|---|---|
+| ![Port: nagroda dnia i skrzynia](docs/zrzuty/port.jpg) | ![Zagadka floty dnia](docs/zrzuty/zagadka.jpg) |
 
 ![Bitwa o zachodzie słońca](docs/zrzuty/zachod.jpg)
 
