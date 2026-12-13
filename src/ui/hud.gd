@@ -37,6 +37,8 @@ signal campaign_requested
 signal log_requested
 signal calm_toggled(on: bool)
 signal tips_toggled(on: bool)
+## Moneta łupu wpadła do paska u góry (index: która z kolei w tym strzale, do wysokości dźwięku).
+signal coin_landed(index: int)
 
 const FEED_SHADER := preload("res://assets/shaders/feed_overlay.gdshader")
 const SIDE_WIDTH := 280
@@ -74,6 +76,16 @@ var menu_in_game := false
 var resume_button: Button
 var resume_note: Label
 var new_game_button: Button
+var exit_button: Button
+## Pasek statusu w bitwie (wydanie 2.3): stopień, monety i medale, zawsze u góry.
+var status_rank: RankBadge
+var status_coins: Label
+var status_medals: Label
+var _status_coin_icon: GameIcon
+var _status_base := 0  # monety z profilu na początku bitwy
+var _status_loot := 0.0  # łup, który już doleciał do paska
+var _status_pulse: Tween
+var _exit_armed := false
 var leave_button: Button
 var camera_note: Label
 var _main_page: VBoxContainer
@@ -281,6 +293,8 @@ func _build_top_bar() -> void:
 	weather_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	weather_label.tooltip_text = "Pogoda zmienia się co %d tury. Nie wpływa na celność,\ntylko na morze, niebo i nastrój. Wyłączysz ją w ustawieniach." % Weather.TURNS_PER_CHANGE
 	row.add_child(weather_label)
+	row.add_child(_vsep())
+	row.add_child(_build_status_cluster())
 
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -317,6 +331,87 @@ func _build_top_bar() -> void:
 	var menu_btn := _plain("MENU")
 	menu_btn.pressed.connect(func(): menu_requested.emit())
 	row.add_child(menu_btn)
+
+
+func _build_status_cluster() -> Control:
+	var box := HBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	box.mouse_filter = Control.MOUSE_FILTER_STOP
+	box.tooltip_text = "Twój stopień, monety i medale. Każde trafienie dokłada monety łupu od razu."
+	status_rank = RankBadge.new(0, 26)
+	box.add_child(status_rank)
+	box.add_child(_gap_w(4))
+	_status_coin_icon = GameIcon.new(GameIcon.Kind.COIN, 22)
+	box.add_child(_status_coin_icon)
+	status_coins = _wallet_num(GameIcon.GOLD)
+	status_coins.custom_minimum_size.x = 52
+	box.add_child(status_coins)
+	box.add_child(GameIcon.new(GameIcon.Kind.MEDAL, 22))
+	status_medals = _wallet_num(Color("#9cc9f0"))
+	box.add_child(status_medals)
+	return box
+
+
+## Monety łupu lecą z trafionego pola do paska u góry i liczą się przy każdym „dzyń” (wydanie 2.3).
+## from to punkt na ekranie, amount to monety łupu, value to ich wartość po mnożniku dziennym.
+func fly_coins(from: Vector2, amount: int, value: float) -> void:
+	if amount <= 0 or status_coins == null:
+		return
+	var n := clampi(amount * 2, 3, 10)
+	var target := _status_coin_icon.get_global_rect().get_center()
+	# Napis „+N” nad trafionym polem: widać od razu, ile dał strzał.
+	var plus := Label.new()
+	plus.text = "+%d" % amount
+	plus.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plus.add_theme_font_override("font", UiTheme.display(true, 2))
+	plus.add_theme_font_size_override("font_size", 34 if amount > 1 else 28)
+	plus.add_theme_color_override("font_color", GameIcon.GOLD)
+	plus.add_theme_color_override("font_outline_color", Color("#1a0d05"))
+	plus.add_theme_constant_override("outline_size", 8)
+	root.add_child(plus)
+	plus.position = from + Vector2(-24, -64)
+	var pt := plus.create_tween().set_parallel(true)
+	pt.tween_property(plus, "position:y", plus.position.y - 46, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	pt.tween_property(plus, "modulate:a", 0.0, 0.45).set_delay(0.55)
+	pt.chain().tween_callback(plus.queue_free)
+	for i in n:
+		var coin := GameIcon.new(GameIcon.Kind.COIN, 30)
+		coin.size = Vector2(30, 30)
+		coin.pivot_offset = Vector2(15, 15)
+		coin.position = from - Vector2(15, 15)
+		coin.scale = Vector2(0.3, 0.3)
+		root.add_child(coin)
+		var burst := from + Vector2(randf_range(-70, 70), randf_range(-80, -20)) - Vector2(15, 15)
+		var t := coin.create_tween()
+		t.tween_interval(i * 0.06)
+		t.set_parallel(true)
+		t.tween_property(coin, "position", burst, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		t.tween_property(coin, "scale", Vector2(1.15, 1.15), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t.set_parallel(false)
+		t.tween_interval(0.05)
+		t.set_parallel(true)
+		t.tween_property(coin, "position", target - Vector2(15, 15), 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		t.tween_property(coin, "scale", Vector2(0.7, 0.7), 0.55)
+		t.set_parallel(false)
+		t.tween_callback(_coin_arrived.bind(i, value / n))
+		t.tween_callback(coin.queue_free)
+
+
+func _coin_arrived(index: int, value: float) -> void:
+	_status_loot += value
+	status_coins.text = str(_status_base + roundi(_status_loot))
+	coin_landed.emit(index)
+	status_coins.pivot_offset = status_coins.size / 2.0
+	_status_coin_icon.pivot_offset = _status_coin_icon.size / 2.0
+	if _status_pulse and _status_pulse.is_valid():
+		_status_pulse.kill()
+	_status_pulse = create_tween().set_parallel(true)
+	status_coins.scale = Vector2(1.28, 1.28)
+	_status_coin_icon.scale = Vector2(1.3, 1.3)
+	status_coins.modulate = Color(1.5, 1.35, 1.0)
+	_status_pulse.tween_property(status_coins, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_status_pulse.tween_property(_status_coin_icon, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_status_pulse.tween_property(status_coins, "modulate", Color.WHITE, 0.35)
 
 
 func _vsep() -> Control:
@@ -881,12 +976,40 @@ func _build_menu_actions() -> Control:
 	new_game_button.theme_type_variation = "ActionButton"
 	new_game_button.focus_mode = Control.FOCUS_NONE
 	new_game_button.pressed.connect(func(): _wipe.cover(func(): new_game_requested.emit()))
-	col.add_child(new_game_button)
+	# Wyjście z gry obok nowej bitwy (wydanie 2.3): duże i widoczne, a nie schowane w opcjach.
+	var main_row := HBoxContainer.new()
+	main_row.add_theme_constant_override("separation", 8)
+	new_game_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	main_row.add_child(new_game_button)
+	exit_button = Button.new()
+	exit_button.text = "WYJŚCIE"
+	exit_button.theme_type_variation = "ExitButton"
+	exit_button.focus_mode = Control.FOCUS_NONE
+	exit_button.tooltip_text = "Zamyka grę. Postęp kariery jest zapisany."
+	var power := GameIcon.new(GameIcon.Kind.EXIT, 30)
+	power.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	power.position = Vector2(16, -15)
+	exit_button.add_child(power)
+	exit_button.pressed.connect(_on_exit_pressed)
+	main_row.add_child(exit_button)
+	col.add_child(main_row)
 	# Główny przycisk delikatnie „oddycha”, żeby menu nie było martwe.
 	var breathe := new_game_button.create_tween().set_loops()
 	breathe.tween_property(new_game_button, "self_modulate", Color(1.16, 1.12, 1.08), 1.1).set_trans(Tween.TRANS_SINE)
 	breathe.tween_property(new_game_button, "self_modulate", Color.WHITE, 1.1).set_trans(Tween.TRANS_SINE)
 	return col
+
+
+## W trakcie bitwy wyjście wymaga drugiego kliknięcia, żeby nie przerwać partii przypadkiem.
+func _on_exit_pressed() -> void:
+	if not resume_button.visible or _exit_armed:
+		quit_requested.emit()
+		return
+	_exit_armed = true
+	exit_button.text = "NA PEWNO?"
+	get_tree().create_timer(2.5).timeout.connect(func():
+		_exit_armed = false
+		exit_button.text = "WYJŚCIE")
 
 
 ## Zakładka GRAJ: przeciwnik, tryb gry, kampania i Stocznia. Wszystko, co trzeba wybrać przed bitwą.
@@ -1734,6 +1857,12 @@ func refresh_wallet(profile: PlayerProfile) -> void:
 	wallet_label.text = str(profile.coins)
 	medals_label.text = str(profile.medals)
 	var rank := profile.rank()
+	_status_base = profile.coins
+	_status_loot = 0.0
+	status_coins.text = str(profile.coins)
+	status_medals.text = str(profile.medals)
+	status_rank.rank = rank
+	status_rank.tooltip_text = Career.rank_name(rank)
 	rank_badge.rank = rank
 	rank_label.text = Career.rank_name(rank).to_upper()
 	var prog := Career.progress(profile.xp)

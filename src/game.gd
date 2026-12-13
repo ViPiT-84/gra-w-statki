@@ -190,6 +190,8 @@ func _ready() -> void:
 			hud.hide_tip()
 		ProfileStore.save_profile(profile))
 	hud.ui_clicked.connect(func(): sound.play("click", -6.0))
+	# Kolejne monety łupu brzmią coraz wyżej, jak licznik w automacie (wydanie 2.3).
+	hud.coin_landed.connect(func(i: int): sound.play("coin", -9.0, 0.02, 1.0 + 0.05 * mini(i, 9)))
 	UiTheme.hover_callback = func(): sound.play("hover", -14.0, 0.08)
 	hud.difficulty_selected.connect(func(d: AiOpponent.Difficulty): _difficulty = d)
 	hud.rejs_selected.connect(func(on: bool): rejs = on)
@@ -684,7 +686,10 @@ func _reward_lines() -> Array:
 	if _reward == null:
 		return lines
 	var taper := "  (limit dzienny: 25%%)" if _reward.factor < 1.0 else ""
-	lines.append({"icon": GameIcon.Kind.COIN, "text": "Nagroda  +%d monet" + taper, "value": _reward.coins, "color": GameIcon.GOLD})
+	var loot_paid := mini(roundi(_reward.loot * _reward.factor), _reward.coins)
+	if loot_paid > 0:
+		lines.append({"icon": GameIcon.Kind.COIN, "text": "Łup z bitwy  +%d monet", "value": loot_paid, "color": GameIcon.GOLD})
+	lines.append({"icon": GameIcon.Kind.COIN, "text": "Nagroda za bitwę  +%d monet" + taper, "value": _reward.coins - loot_paid, "color": GameIcon.GOLD})
 	if _reward.commander_coins > 0:
 		lines.append({"icon": GameIcon.Kind.ANCHOR, "text": "Kwatermistrz  +%d monet", "value": _reward.commander_coins, "color": GameIcon.GOLD})
 	if _reward.first_win_bonus > 0:
@@ -966,6 +971,8 @@ func _on_event_presented(event: ShotEvent) -> void:
 		notes.set_note(event.cell, BoardNotes.Kind.NONE)
 		enemy_grid.show_note(event.cell, 0)
 	_update_contract_label()
+	if event.loot > 0 and not _is_replay:
+		_fly_loot(event)
 	var mine := event.shooter == ShotEvent.Shooter.PLAYER
 	var cell := BoardGrid3D.cell_name(event.cell)
 	hud.add_log(maxi(_turn, 1), mine, cell, event.result)
@@ -996,6 +1003,23 @@ func _on_event_presented(event: ShotEvent) -> void:
 			var total := FleetRules.CLASSIC_FLEET.size()
 			var lost := _enemy_sunk.size() if mine else _own_sunk  # stan pokazany, nie logiki
 			hud.show_sunk_banner(cls, mine, total - lost)
+
+
+## Łup z trafienia leci z pola na planszy wroga do paska u góry (wydanie 2.3).
+func _fly_loot(event: ShotEvent) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var world := enemy_grid.cell_center(event.cell)
+	var from := get_viewport().get_visible_rect().size / 2.0
+	if not cam.is_position_behind(world):
+		from = cam.unproject_position(world)
+	hud.fly_coins(from, event.loot, event.loot * RewardCalculator.daily_factor(_games_today()))
+
+
+## Partie rozegrane dziś (do mnożnika dziennego łupu na pasku).
+func _games_today() -> int:
+	return profile.games_today if profile.day == Time.get_date_string_from_system() else 0
 
 
 func _exclude_around(ship: Ship) -> void:

@@ -368,6 +368,30 @@ func test_armor_block_ends_turn() -> void:
 			check(e == events[-1], "seria wroga kończy się na naszym pancerzu")
 
 
+func test_battle_loot_live() -> void:
+	check(BattleLoot.coins_for(BoardModel.ShotResult.HIT) == 1, "trafienie: 1 moneta łupu")
+	check(BattleLoot.coins_for(BoardModel.ShotResult.SUNK) == 4, "zatopienie: 1 + 3 monety łupu")
+	check(BattleLoot.coins_for(BoardModel.ShotResult.MISS) == 0 and BattleLoot.coins_for(BoardModel.ShotResult.DAMAGED) == 0, "pudło i pancerz nie płacą")
+	# Gracz trafia każde pole floty wroga: łup to 20 pól i 10 premii za zatopienie.
+	var session := GameSession.new(91)
+	session.randomize_player_fleet()
+	var shown := 0
+	for ship in session.enemy_board.ships.duplicate():
+		for cell in ship.cells():
+			for e in session.player_shoot(cell):
+				if e.shooter == ShotEvent.Shooter.PLAYER:
+					shown += e.loot
+				else:
+					check(e.loot == 0, "strzały wroga nie dają łupu")
+	check(session.player_won(), "cała flota wroga zatopiona")
+	check(session.loot == 50 and shown == 50, "łup z pełnej floty: 50 (jest %d, pokazany %d)" % [session.loot, shown])
+	var summary := session.make_summary()
+	check(summary.loot == 50, "podsumowanie niesie łup")
+	check(RewardCalculator.compute(summary, 0).loot == 50, "nagroda wypłaca łup")
+	check(BattleLoot.estimate(20, 10) == 50, "łup odtworzony z liczników zgadza się z pełną flotą")
+	check(is_equal_approx(RewardCalculator.daily_factor(0), 1.0) and is_equal_approx(RewardCalculator.daily_factor(10), 0.25), "mnożnik dzienny")
+
+
 func test_ai_finishes_games_against_armored_fleets() -> void:
 	var rng := RandomNumberGenerator.new()
 	for difficulty in [AiOpponent.Difficulty.EASY, AiOpponent.Difficulty.NORMAL, AiOpponent.Difficulty.HARD]:
@@ -824,17 +848,22 @@ func _summary(won: bool, shots: int, hits: int, sunk: int, difficulty: AiOpponen
 
 
 func test_reward_values_and_loss_ratio() -> void:
-	var win := RewardCalculator.compute(_summary(true, 74, 30, 10, AiOpponent.Difficulty.NORMAL), 0)
-	check(win.coins == 103, "wygrana na normalnym w 74 strzałach: 60 + 30 + 13 (jest %d)" % win.coins)
-	var loss := RewardCalculator.compute(_summary(false, 60, 20, 6, AiOpponent.Difficulty.NORMAL), 0)
-	check(loss.coins == 39, "porażka z 6 zatopionymi: 50%% z 78 (jest %d)" % loss.coins)
+	var win_summary := _summary(true, 74, 30, 10, AiOpponent.Difficulty.NORMAL)
+	win_summary.loot = 50
+	var win := RewardCalculator.compute(win_summary, 0)
+	check(win.coins == 103, "wygrana na normalnym w 74 strzałach: 40 + łup 50 + 13 (jest %d)" % win.coins)
+	var loss_summary := _summary(false, 60, 20, 6, AiOpponent.Difficulty.NORMAL)
+	loss_summary.loot = 30
+	var loss := RewardCalculator.compute(loss_summary, 0)
+	check(loss.coins == 40, "porażka: 25%% podstawy + cały łup 30 (jest %d)" % loss.coins)
+	check(loss.loot == 30, "łup zostaje w całości po porażce")
 	var ratio := float(loss.coins) / float(win.coins)
 	check(ratio >= 0.35 and ratio <= 0.45, "porażka płaci 35-45%% nagrody za wygraną (jest %.2f)" % ratio)
 	var hard := RewardCalculator.compute(_summary(true, 55, 30, 10, AiOpponent.Difficulty.HARD), 0)
 	check(hard.coins > win.coins, "trudny poziom płaci więcej niż normalny")
 	var easy := RewardCalculator.compute(_summary(true, 88, 30, 10, AiOpponent.Difficulty.EASY), 0)
 	check(easy.coins < win.coins, "łatwy poziom płaci mniej niż normalny")
-	var taper := RewardCalculator.compute(_summary(true, 74, 30, 10, AiOpponent.Difficulty.NORMAL), 10)
+	var taper := RewardCalculator.compute(win_summary, 10)
 	check(taper.coins == roundi(103 * 0.25), "po 10 partiach dziennie nagroda spada do 25%")
 	check(RewardCalculator.compute(_summary(false, 0, 0, 0, AiOpponent.Difficulty.EASY), 0).coins > 0, "nawet szybka porażka coś płaci")
 

@@ -12,6 +12,7 @@
 - **Kamera dowódcy:** każdy strzał to krótka scena. Kamera namierza cel, pocisk leci, potem widzisz plusk, wybuch, pożar albo zatopienie.
 - **Pogoda i klimat bitwy:** cisza, wiatr, deszcz i sztorm z piorunami. Pod koniec bitwy niebo robi się czerwone, a muzyka groźna.
 - **Rejs:** tryb z ulepszeniami. Masz pancerz, salwę, torpedę, nalot i sonar. Kupujesz je w Stoczni za monety z bitew.
+- **Łup na żywo:** każde trafienie sypie monetami. Lecą z trafionego okrętu do paska u góry i liczą się z dźwiękiem. Pasek pokazuje stale Twój stopień, monety i medale.
 - **Kariera:** 15 stopni, od marynarza do admirała floty, oraz trzy misje dnia.
 - **Kampania:** 10 kontraktów z warunkami i gwiazdkami.
 - **Dowódcy i malowania:** pięciu oficerów z umiejętnościami i sześć malowań floty, w tym kamuflaże z 1918 roku.
@@ -26,6 +27,8 @@
 | ![Mapa 2D](docs/zrzuty/bitwa_mapa.jpg) | ![Zatopienie](docs/zrzuty/zatopienie.jpg) |
 | ![Kampania](docs/zrzuty/kampania.jpg) | ![Stocznia: dowódcy](docs/zrzuty/dowodcy.jpg) |
 | ![Stocznia: malowania](docs/zrzuty/malowania.jpg) | ![Dziennik kapitana](docs/zrzuty/dziennik.jpg) |
+
+![Monety łupu lecą z zatopionego okrętu do paska u góry](docs/zrzuty/lup.jpg)
 
 ![Bitwa o zachodzie słońca](docs/zrzuty/zachod.jpg)
 

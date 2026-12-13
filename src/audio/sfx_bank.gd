@@ -107,6 +107,21 @@ static func ping() -> AudioStreamWAV:
 	return _to_stream(out)
 
 
+## Moneta łupu (wydanie 2.3): jasne, metaliczne „dzyń” z drugim, wyższym uderzeniem.
+static func coin() -> AudioStreamWAV:
+	var n := int(RATE * 0.32)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var s := (sin(TAU * 1975.0 * t) + 0.5 * sin(TAU * 2960.0 * t)) * _env(t, 0.001, 0.05)
+		if t > 0.06:
+			var u := t - 0.06
+			s += (sin(TAU * 2637.0 * u) + 0.4 * sin(TAU * 3950.0 * u)) * _env(u, 0.001, 0.09)
+		out[i] = s * 0.22
+	return _to_stream(out)
+
+
 ## Klik interfejsu.
 static func click() -> AudioStreamWAV:
 	var n := int(RATE * 0.06)
