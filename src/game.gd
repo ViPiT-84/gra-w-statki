@@ -237,6 +237,7 @@ func _ready() -> void:
 	profile.refresh_missions(Time.get_date_string_from_system())
 	history = MatchHistory.load_records()
 	hud.log_requested.connect(func(): hud.captains_log.open(profile, history))
+	hud.captain_card_requested.connect(func(): hud.captain_card.open(profile))
 	hud.captains_log.replay_chosen.connect(func(i: int):
 		if i >= 0 and i < history.size():
 			hud._wipe.cover(func(): _start_replay(history[i])))

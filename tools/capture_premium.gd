@@ -405,6 +405,25 @@ func _run() -> void:
 				while game.state != game.State.PLAYER_TURN and game.state != game.State.OVER:
 					await process_frame
 		await _shot("a2_flagowiec_zatopiony", 4)
+	if _wants("kapitan"):
+		# Wydanie 3.0: karta kapitana z rekordami, celami i galerią osiągnięć.
+		game.hud.hide_end()
+		game._back_to_menu()
+		profile.xp = int(Career.RANKS[7]["xp"]) + 120
+		var veteran := {"games": 64, "wins": 41, "sunk": 388, "best_streak": 9, "flagships_sunk": 6, "puzzles_solved": 4, "daily_claims": 12, "contract_stars": 17}
+		for k in veteran:
+			profile.stats[k] = veteran[k]
+		Progression.award(profile)
+		game.hud.refresh_wallet(profile)
+		game.hud.select_tab(1)
+		await _shot("a3_menu_kariera_3_0", 20)
+		game.hud.captain_card.open(profile)
+		await _shot("a4_karta_kapitana", 30)
+		game.hud.captain_card.close()
+		game.hud.select_tab(0)
+		game.hud.whats_new.open()
+		await _shot("a5_co_nowego_3_0", 30)
+		game.hud.whats_new.close()
 	if _wants("nowosci"):
 		game.hud.hide_end()
 		game._back_to_menu()

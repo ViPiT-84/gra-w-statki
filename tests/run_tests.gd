@@ -578,6 +578,7 @@ func test_custom_battle_rules() -> void:
 func test_weekly_challenges() -> void:
 	check(Weekly.week_of("2026-12-13") == "2026-12-07", "niedziela należy do tygodnia od poniedziałku 7.12")
 	check(Weekly.week_of("2026-12-14") == "2026-12-14", "poniedziałek zaczyna tydzień")
+	check(Weekly.week_of("dzien-3") == "dzien-3", "nieprawidłowa data nie wywraca wyzwań tygodnia")
 	var ids := Weekly.for_week("2026-12-07", 0)
 	check(ids.size() == 3 and ids == Weekly.for_week("2026-12-07", 0), "trzy wyzwania, te same dla tygodnia")
 	check(not ("w_big" in ids), "wyzwanie dużych akwenów nie trafia do marynarza")
@@ -598,6 +599,25 @@ func test_weekly_challenges() -> void:
 	check(back.weekly_key == "2026-12-07" and back.weekly_ids.size() == 3 and back.weekly_claimed.has("w_streak"), "wyzwania zapisują się w profilu")
 	Progression.finish_match(p, s, "2026-12-14")
 	check(p.weekly_key == "2026-12-14" and p.weekly_claimed.is_empty() or p.weekly_claimed.size() <= 1, "nowy tydzień losuje nowe wyzwania")
+
+
+func test_captain_card_goals() -> void:
+	var p := PlayerProfile.new()
+	check(Achievements.earned(p) == 0, "nowy gracz bez osiągnięć")
+	p.stats["sunk"] = 8
+	p.stats["games"] = 1
+	var goals := Achievements.closest(p, 3)
+	check(goals.size() == 3, "trzy najbliższe cele")
+	check(goals[0]["id"] == "sunk_10", "najbliżej: Zatapiacz (8/10)")
+	for g in goals:
+		check(not bool(g["hidden"]), "ukryte osiągnięcia nie są podpowiadane")
+	check(is_equal_approx(Achievements.progress(Achievements.find("sunk_10"), p), 0.8), "postęp 80%")
+	p.stats["sunk"] = 10
+	Progression.award(p)
+	check(Achievements.earned(p) == 1 and Achievements.progress(Achievements.find("sunk_10"), p) == 1.0, "zdobyte liczy się jako 100%")
+	for g in Achievements.closest(p, 5):
+		check(g["id"] != "sunk_10", "zdobyte znika z celów")
+	check(WhatsNew.VERSION == "3.0" and WhatsNew.ITEMS.size() >= 10, "„Co nowego” opisuje drogę do 3.0")
 
 
 func test_flagship_event() -> void:

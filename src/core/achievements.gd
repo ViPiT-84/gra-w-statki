@@ -44,3 +44,34 @@ static func total_medals() -> int:
 	for a in CATALOG:
 		total += int(a["medals"])
 	return total
+
+
+## Postęp osiągnięcia od 0 do 1 (wydanie 3.0, karta kapitana).
+static func progress(a: Dictionary, profile: PlayerProfile) -> float:
+	if profile.achievements.has(a["id"]):
+		return 1.0
+	return clampf(float(profile.stat(a["stat"])) / maxf(1.0, float(a["target"])), 0.0, 1.0)
+
+
+## Ile osiągnięć gracz już zdobył.
+static func earned(profile: PlayerProfile) -> int:
+	var n := 0
+	for a in CATALOG:
+		if profile.achievements.has(a["id"]):
+			n += 1
+	return n
+
+
+## Najbliższe cele: niezdobyte, jawne osiągnięcia z największym postępem (remis: kolejność katalogu).
+static func closest(profile: PlayerProfile, count: int = 3) -> Array:
+	var open: Array = []
+	for i in CATALOG.size():
+		var a: Dictionary = CATALOG[i]
+		if profile.achievements.has(a["id"]) or bool(a["hidden"]):
+			continue
+		open.append({"a": a, "p": progress(a, profile), "i": i})
+	open.sort_custom(func(x, y): return x["p"] > y["p"] or (x["p"] == y["p"] and x["i"] < y["i"]))
+	var out: Array = []
+	for e in open.slice(0, count):
+		out.append(e["a"])
+	return out

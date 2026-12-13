@@ -67,6 +67,8 @@ static func win_rate(games: int, first_seed: int, enemy: AiOpponent.Difficulty, 
 ## Ekonomia: profil od zera, po każdej partii bot kupuje w Stoczni najtańsze dostępne ulepszenie.
 ## Zwraca numer partii z pierwszym zakupem, partię z kompletem ulepszeń (-1 = nie zdążył)
 ## i średnią liczbę monet za partię (bez osiągnięć).
+const SIM_START := 1767614400  # 2026-01-05 12:00 UTC
+
 static func economy(games: int, first_seed: int, enemy: AiOpponent.Difficulty, skill: AiOpponent.Difficulty, games_per_day: int) -> Dictionary:
 	var profile := PlayerProfile.new()
 	var first_upgrade := -1
@@ -74,7 +76,8 @@ static func economy(games: int, first_seed: int, enemy: AiOpponent.Difficulty, s
 	var match_coins := 0
 	for i in games:
 		var summary := play(first_seed + i, enemy, skill, profile.make_loadout())
-		var day := "dzien-%d" % (i / maxi(1, games_per_day))
+		# Prawdziwe daty od poniedziałku 5 stycznia 2026, żeby liczyły się też wyzwania tygodnia.
+		var day := Time.get_date_string_from_unix_time(SIM_START + 86400 * (i / maxi(1, games_per_day)))
 		var reward := Progression.finish_match(profile, summary, day)
 		match_coins += reward.coins + reward.first_win_bonus
 		var bought := buy_cheapest(profile)
