@@ -133,6 +133,13 @@ func _ready() -> void:
 		else:
 			_start_contract(_next_contract_id()))
 	hud.campaign_requested.connect(func(): hud.campaign.open(profile))
+	hud.port_requested.connect(_open_port)
+	hud.port.claim_requested.connect(_claim_daily)
+	hud.port.puzzle_requested.connect(func(): hud.puzzle.open(_today(), profile.puzzle_day == _today()))
+	hud.puzzle.solved.connect(_on_puzzle_solved)
+	hud.puzzle.closed.connect(func():
+		if hud.port.visible:
+			hud.port.refresh())
 	hud.campaign.contract_chosen.connect(func(id: String): hud._wipe.cover(func(): _start_contract(id)))
 	hud.host_requested.connect(_host_game)
 	hud.join_requested.connect(_join_game)
@@ -549,6 +556,9 @@ func _enter(new_state: State) -> void:
 				profile.news_seen = WhatsNew.VERSION
 				ProfileStore.save_profile(profile)
 				hud.whats_new.open()
+			elif _should_open_port():
+				_port_shown = true
+				_open_port()
 			hud.set_turn("Oczekiwanie na rozkazy", false)
 			hud.set_hint("")
 			hud.set_cursor("")
@@ -1032,6 +1042,55 @@ func _show_streak(event: ShotEvent) -> void:
 	hud.show_streak(event.streak, BattleLoot.streak_bonus(event.streak), broken)
 	if event.streak >= BattleLoot.STREAK_STEP and event.streak % BattleLoot.STREAK_STEP == 0:
 		sound.play("coin", -4.0, 0.0, 0.75 + 0.25 * (event.streak / BattleLoot.STREAK_STEP))
+
+
+## Port co dzień (wydanie 2.5): przy pierwszym wejściu do menu w danej sesji, gdy czeka nagroda.
+## Tylko w prawdziwej grze (narzędzia zrzutów i testy dodają grę jako zwykły węzeł).
+var _port_shown := false
+
+
+func _should_open_port() -> bool:
+	return not _port_shown and not _is_replay and get_tree().current_scene == self \
+		and profile.stat("games") > 0 and DailyReward.can_claim(profile, _today())
+
+
+func _today() -> String:
+	return Time.get_date_string_from_system()
+
+
+func _open_port() -> void:
+	hud.port.open(profile, _today())
+
+
+func _claim_daily() -> void:
+	var before := profile.coins
+	var r := DailyReward.claim(profile, _today())
+	if r.is_empty():
+		return
+	Progression.award(profile)
+	ProfileStore.save_profile(profile)
+	var gained := profile.coins - before
+	var day := int(r["day"])
+	var delay := hud.port.play_claim(day, bool(r.get("chest", false)))
+	var from := hud.port.tile_center(day)
+	get_tree().create_timer(delay).timeout.connect(func():
+		sound.play("coin", -4.0, 0.0, 0.8)
+		hud.fly_coins(from, clampi(gained / 10, 3, 10), float(gained), true))
+	get_tree().create_timer(delay + 1.6).timeout.connect(func():
+		hud.refresh_wallet(profile)
+		if hud.port.visible:
+			hud.port.refresh())
+
+
+func _on_puzzle_solved() -> void:
+	var before := profile.coins
+	if FleetPuzzle.reward(profile, _today()).is_empty():
+		return
+	Progression.award(profile)
+	ProfileStore.save_profile(profile)
+	sound.play("coin", -4.0, 0.0, 1.2)
+	hud.fly_coins(hud.puzzle.board_center(), 8, float(profile.coins - before), true)
+	get_tree().create_timer(1.6).timeout.connect(func(): hud.refresh_wallet(profile))
 
 
 ## Partie rozegrane dziś (do mnożnika dziennego łupu na pasku).

@@ -24,6 +24,8 @@ const CATALOG := [
 	{"id": "skin_1", "name": "Świeża farba", "desc": "Kup pierwsze malowanie floty.", "stat": "skins_bought", "target": 1, "coins": 50, "medals": 0, "hidden": false},
 	{"id": "streak_6", "name": "Na fali", "desc": "Traf 6 razy z rzędu w jednej bitwie.", "stat": "best_streak", "target": 6, "coins": 100, "medals": 1, "hidden": false},
 	{"id": "streak_10", "name": "Burza ogniowa", "desc": "Traf 10 razy z rzędu w jednej bitwie.", "stat": "best_streak", "target": 10, "coins": 250, "medals": 2, "hidden": false},
+	{"id": "port_7", "name": "Stały bywalec", "desc": "Odbierz nagrodę dnia 7 razy.", "stat": "daily_claims", "target": 7, "coins": 100, "medals": 1, "hidden": false},
+	{"id": "puzzle_5", "name": "Szyfrant", "desc": "Rozwiąż 5 zagadek floty.", "stat": "puzzles_solved", "target": 5, "coins": 150, "medals": 1, "hidden": false},
 	{"id": "comeback", "name": "Cudem", "desc": "Wygraj, tracąc co najmniej 8 własnych okrętów.", "stat": "comebacks", "target": 1, "coins": 150, "medals": 1, "hidden": true},
 ]
 

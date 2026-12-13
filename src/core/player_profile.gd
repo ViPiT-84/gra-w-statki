@@ -27,6 +27,11 @@ var skins_owned: Dictionary = {}  # id malowania -> true
 var tips_seen: Dictionary = {}  # porady samouczka już pokazane (wydanie 1.9)
 var tips_on := true
 var news_seen := ""  # wersja, której okno „Co nowego” gracz już widział (wydanie 2.0)
+## Port co dzień (wydanie 2.5): dzień ostatniej odebranej nagrody, dzień serii (1..7)
+## i dzień ostatniej rozwiązanej zagadki floty.
+var daily_day := ""
+var daily_streak := 0
+var puzzle_day := ""
 var contract_stars: Dictionary = {}  # id kontraktu -> najlepszy wynik w gwiazdkach (wydanie 1.4)
 ## Nowo zdobyte osiągnięcia po ostatnim zakupie (nie jest zapisywane).
 var last_unlocked: Array[String] = []
@@ -213,6 +218,9 @@ func to_dict() -> Dictionary:
 		"tips_seen": tips_seen.keys(),
 		"tips_on": tips_on,
 		"news_seen": news_seen,
+		"daily_day": daily_day,
+		"daily_streak": daily_streak,
+		"puzzle_day": puzzle_day,
 	}
 
 
@@ -264,6 +272,9 @@ static func from_dict(data: Variant) -> PlayerProfile:
 				profile.tips_seen[str(key)] = true
 	profile.tips_on = bool(d.get("tips_on", true))
 	profile.news_seen = str(d.get("news_seen", ""))
+	profile.daily_day = str(d.get("daily_day", ""))
+	profile.daily_streak = clampi(int(d.get("daily_streak", 0)), 0, DailyReward.CYCLE.size())
+	profile.puzzle_day = str(d.get("puzzle_day", ""))
 	var raw_skins: Variant = d.get("skins", [])
 	if typeof(raw_skins) == TYPE_ARRAY:
 		for key in raw_skins:
