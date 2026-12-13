@@ -1,0 +1,40 @@
+# Decyzja 023: droga „Grafika 4.0” (wydania 3.2–4.0)
+
+**Zgłoszenie kierownika (Piotr, 13.12):** „Ok, dalej. Skoro ulepszacie grafikę, to zróbcie wersję 4.0.”
+
+Kierownik przyjął rekomendację z decyzji 021: zostajemy w Godocie i podnosimy grafikę w kilku wydaniach, każde sprawdzone zrzutami przed i po.
+
+## Narzędzie
+
+- `tools/capture_gfx.gd` robi sześć stałych ujęć (bitwa, zbliżenie, horyzont, zachód, sztorm, mapa) z partii o stałym ziarnie (`Game.fixed_seed`).
+- Zrzuty robimy w rendererze Forward+ (Vulkan). W kontenerze bez karty graficznej działa lavapipe: `apt-get install mesa-vulkan-drivers`, potem `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json xvfb-run -a godot --resolution 1600x900 --script res://tools/capture_gfx.gd -- /tmp/gfx`. Bez Vulkana Godot przełącza się na OpenGL i część efektów (odbicia, mgła wolumetryczna) nie jest widoczna.
+
+## Plan
+
+| Wydanie | Zakres |
+|---|---|
+| 3.2 Ocean 2.0 | Więcej fal, prześwit grzbietów, Fresnel, odbicia okrętów (SSR), iskry słońca |
+| 3.3 Światło i niebo | Mgła wolumetryczna, lepsze cienie i światło otoczenia, HDR |
+| 3.4 Efekty | Dym, ogień, rozbryzgi, błysk wystrzału oświetlający wodę |
+| 3.5 Okręty | Bogatsze modele i materiały (blachy, rdza, zużycie) |
+| 4.0 Grafika 4.0 | Presety jakości z jakością „Ultra”, szlif, porównania przed i po, README |
+
+## 3.2 „Ocean 2.0”: ustalenia
+
+- **Fale:** sześć fal Gerstnera zamiast czterech, te same w `sea.gdshaderinc` (piana, ropa) i w `ocean.gdshader`.
+- **Prześwit:** cienkie grzbiety patrzone pod słońce świecą turkusem. Nowy parametr globalny `sea_sun_dir` ustawia pora dnia.
+- **Fresnel i plamy koloru:** pod niskim kątem woda jest ciemniejsza w sobie, a duże plamy koloru i trzecia skala zmarszczek łamią powtarzalność daleko od kamery.
+- **Odbicia (SSR):** okręty, ogień i niebo odbijają się w wodzie na jakości wysokiej. SSR w Godocie nie działa razem z MSAA, więc jakość wysoka wygładza krawędzie przez SMAA. Średnia i niska bez zmian.
+- **Gładkość zależna od pogody:** w ciszy woda jest prawie lustrem, w sztormie mocno pomarszczona. Iskry słońca liczymy osobno z najdrobniejszych zmarszczek, żeby gładka woda dalej błyszczała.
+- Wydajność: `perf_probe` OK; testy, playtest, fuzz, sieć i `menu_fit` zielone.
+- Issue: #65.
+
+## Głosy
+
+| Rola | Głos |
+|---|---|
+| Kierownik projektu | Za (zgłoszenie) |
+| Grafik | Za: odbicia okrętów w wodzie to największa zmiana „na pierwszy rzut oka” |
+| Programista | Za, SMAA zamiast MSAA na wysokiej |
+| Tester | Za, porównania przed i po w sześciu ujęciach |
+| Recenzent | Za |
