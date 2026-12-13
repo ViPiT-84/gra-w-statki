@@ -6,7 +6,7 @@ extends RefCounted
 ## z czarnymi czapami, maszty trójnożne i piana przy burtach (decyzja 006).
 ## Klasy wg długości: 4 = pancernik, 3 = krążownik, 2 = niszczyciel, 1 = okręt podwodny.
 
-const CLASS_NAMES := {4: "Pancernik", 3: "Krążownik", 2: "Niszczyciel", 1: "Okręt podwodny"}
+const CLASS_NAMES := {5: "Okręt flagowy", 4: "Pancernik", 3: "Krążownik", 2: "Niszczyciel", 1: "Okręt podwodny"}
 
 const HULL_GREY := Color("#6d7782")
 const DECK_GREY := Color("#4f5862")
@@ -557,6 +557,34 @@ static func _build_fresh(length: int, tint: Color, foam: bool, livery: Dictionar
 	var hull := MeshInstance3D.new()
 	var dims := Vector3.ZERO  # beam, freeboard, draft
 	match length:
+		5:
+			# Okręt flagowy (wydanie 2.8): szerszy kadłub, cztery wieże, dwa kominy i wysoki mostek.
+			dims = Vector3(0.64, 0.14, 0.13)
+			hull.mesh = _hull(L, dims.x, dims.y, dims.z)
+			root.add_child(hull)
+			_turret(root, Vector3(L * 0.33, 0.155, 0), 1.4, 3, 0.0, grey, dark)
+			_turret(root, Vector3(L * 0.22, 0.2, 0), 1.4, 3, 0.0, grey, dark)
+			_prism(root, Vector3(-0.12, 0.12, 0.1), Vector3(-0.11, 0.11, 0.095), 0.05, Vector3(L * 0.22, 0.145, 0), deck_grey)
+			_turret(root, Vector3(-L * 0.22, 0.2, 0), 1.4, 3, 180.0, grey, dark)
+			_prism(root, Vector3(-0.12, 0.12, 0.1), Vector3(-0.11, 0.11, 0.095), 0.05, Vector3(-L * 0.22, 0.145, 0), deck_grey)
+			_turret(root, Vector3(-L * 0.33, 0.155, 0), 1.4, 3, 180.0, grey, dark)
+			_breakwater(root, L * 0.41, 0.15, 0.14, 0.19, grey)
+			var y := _level(root, L * 0.02, 0.14, L * 0.24, 0.34, 0.12, deck_grey, dark)
+			var y2 := _level(root, L * 0.08, y, L * 0.11, 0.24, 0.1, grey, dark)
+			var y3 := _level(root, L * 0.09, y2, L * 0.07, 0.19, 0.07, grey, dark, glass, 0.34)
+			var y4 := _level(root, L * 0.09, y3, 0.11, 0.12, 0.045, deck_grey, dark)
+			_box(root, Vector3(0.03, 0.022, 0.24), Vector3(L * 0.09, y3 + 0.06, 0), dark)
+			bridge_x = L * 0.09
+			_tripod(root, L * 0.05, y4, 0.32, 1.3, deck_grey, dark)
+			_funnel(root, -L * 0.04, y, 0.07, 0.28, 8.0, deck_grey, black)
+			_funnel(root, -L * 0.11, y, 0.065, 0.25, 8.0, deck_grey, black)
+			_pole_mast(root, -L * 0.16, y, 0.34, 0.2, dark)
+			for side in [-1.0, 1.0]:
+				for k in 3:
+					_turret(root, Vector3(L * (0.1 - k * 0.09), 0.145, side * 0.245), 0.42, 2, -90.0 * side, grey, dark)
+				for i in 3:
+					_aa(root, Vector3(-L * (0.0 + i * 0.07), y, side * 0.13), grey, dark)
+				_lifeboat(root, Vector3(-L * 0.13, 0.27, side * 0.1), boat)
 		4:
 			dims = Vector3(0.56, 0.12, 0.12)
 			hull.mesh = _hull(L, dims.x, dims.y, dims.z)

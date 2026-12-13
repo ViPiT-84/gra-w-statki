@@ -44,6 +44,10 @@ var profile: PlayerProfile
 var rejs := false  # tryb Rejs: gra z komputerem z ulepszeniami (decyzja 010)
 ## Własna bitwa (wydanie 2.7): salwa, liczba raf (0, kilka, dużo) i min.
 var custom := false
+## Okręt flagowy (wydanie 2.8): bitwa wydarzenia i pokazane punkty życia flagowca.
+var _boss := false
+var _boss_hp := 0
+const FLAGSHIP_NAMES := ["Żelazny Kruk", "Grom Północy", "Stalowy Lewiatan", "Czarna Bryza", "Wilk Głębin"]
 var custom_salvo := true
 var custom_reefs := 1  # 0 brak, 1 kilka, 2 dużo
 var custom_mines := 3
@@ -136,10 +140,13 @@ func _ready() -> void:
 	hud.again_requested.connect(func():
 		if _is_replay:
 			_start_replay(_replay_record)
+		elif _boss:
+			_start_flagship()
 		elif _contract.is_empty():
 			_new_game()
 		else:
 			_start_contract(_next_contract_id()))
+	hud.flagship_requested.connect(func(): hud._wipe.cover(_start_flagship))
 	hud.campaign_requested.connect(func(): hud.campaign.open(profile))
 	hud.port_requested.connect(_open_port)
 	hud.port.claim_requested.connect(_claim_daily)
@@ -360,10 +367,16 @@ func _build_world() -> void:
 func _prepare_session(force_sea := "") -> void:
 	if online:
 		_contract = {}
-	var use_sea := force_sea if force_sea != "" else (sea if _contract.is_empty() and not online else Seas.BALTIC)
+	var use_sea := force_sea if force_sea != "" else (sea if _contract.is_empty() and not online and not _boss else Seas.BALTIC)
 	session = GameSession.new(-1, int(_contract["difficulty"]) if not _contract.is_empty() else _difficulty, online, use_sea)
+	if _boss and not online and _contract.is_empty():
+		session.start_flagship(profile.make_loadout())
 	_apply_sea(session.sea)
-	if not _contract.is_empty():
+	if not session.boss:
+		hud.hide_boss()
+	if session.boss:
+		pass
+	elif not _contract.is_empty():
 		session.start_contract(_contract, profile.make_loadout())
 	elif custom and not online:
 		var size := session.enemy_board.size
@@ -413,7 +426,7 @@ func _apply_sea(id: String) -> void:
 		rig.board_scale = scale
 		rig.set_view(rig.view, false)
 	hud.player_card.set_fleet(session.fleet)
-	hud.enemy_card.set_fleet(session.fleet)
+	hud.enemy_card.set_fleet(session.enemy_fleet)
 
 
 ## Menu w trakcie bitwy: gra z komputerem jest wstrzymana, sieciowa toczy się dalej.
@@ -443,13 +456,43 @@ func _abandon() -> void:
 func _new_game() -> void:
 	_contract = {}
 	_is_replay = false
+	_boss = false
 	_abandon()
 	net.leave()
 	online = false
 	hud.hide_end()
-	hud.set_mode("%s · poziom %s" % ["Rejs" if rejs else "Szybka gra", DIFFICULTY_NAMES[_difficulty]])
+	var kind := "Własna bitwa" if custom else ("Rejs" if rejs else "Szybka gra")
+	var where := "" if sea == Seas.BALTIC else " · " + str(Seas.find(sea)["name"])
+	hud.set_mode("%s%s · poziom %s" % [kind, where, DIFFICULTY_NAMES[_difficulty]])
 	_prepare_session()
 	_enter(State.PLACEMENT)
+
+
+## Okręt flagowy (wydanie 2.8): bitwa wydarzenia w Rejsie z ulepszeniami gracza.
+func _start_flagship() -> void:
+	_contract = {}
+	_is_replay = false
+	_abandon()
+	net.leave()
+	online = false
+	_boss = true
+	hud.hide_end()
+	_prepare_session()
+	var flag_name: String = FLAGSHIP_NAMES[session.seed_value % FLAGSHIP_NAMES.size()]
+	hud.set_mode("Okręt flagowy · %s" % flag_name)
+	_boss_hp = _flagship_hp()
+	hud.show_boss(flag_name, _boss_hp, _boss_hp)
+	_enter(State.PLACEMENT)
+
+
+func _flagship_hp() -> int:
+	var ship := session.flagship() if session else null
+	if ship == null:
+		return 0
+	var hp := 0
+	for c in ship.cells():
+		hp += ship.max_hp_at(c)
+	return hp
 
 
 ## Bitwa kontraktu kampanii (wydanie 1.4).
@@ -462,6 +505,7 @@ func _start_contract(id: String) -> void:
 	online = false
 	hud.hide_end()
 	_is_replay = false
+	_boss = false
 	_contract = c
 	_prepare_session()
 	_update_contract_label()
@@ -595,6 +639,7 @@ func _enter(new_state: State) -> void:
 	match state:
 		State.MENU:
 			hud.hide_tip()
+			hud.hide_boss()
 			if not _is_replay and WhatsNew.should_show(profile.news_seen, profile.stat("games")):
 				profile.news_seen = WhatsNew.VERSION
 				ProfileStore.save_profile(profile)
@@ -639,6 +684,7 @@ func _enter(new_state: State) -> void:
 			hud.set_action("SALWA W TOKU", false)
 			hud.set_cursor("")
 		State.OVER:
+			hud.hide_boss()
 			if not online:
 				enemy_grid.reveal_all(Palette.HOLO)
 			hud.set_action("KONIEC BITWY", false)
@@ -764,6 +810,8 @@ func _reward_lines() -> Array:
 	for id in _reward.missions_done:
 		var m := Missions.find(id)
 		lines.append({"icon": GameIcon.Kind.ANCHOR, "text": "Misja dnia: %s  +%d monet" % [Missions.describe(m), int(m["coins"])], "color": Palette.VALID})
+	if _reward.flagship_coins > 0:
+		lines.append({"icon": GameIcon.Kind.SHIP, "text": "Okręt flagowy pokonany  +%d monet, +1 medal" % _reward.flagship_coins, "color": GameIcon.GOLD, "badge": true})
 	for id in _reward.weekly_done:
 		var w := Weekly.find(id)
 		lines.append({"icon": GameIcon.Kind.MEDAL, "text": "Wyzwanie tygodnia: %s  +%d monet, +1 medal" % [Weekly.describe(w), int(w["coins"])], "color": GameIcon.GOLD, "badge": true})
@@ -1037,6 +1085,9 @@ func _on_event_presented(event: ShotEvent) -> void:
 	_update_contract_label()
 	if event.loot > 0 and not _is_replay:
 		_fly_loot(event)
+	if session.boss and event.shooter == ShotEvent.Shooter.PLAYER and event.ship and event.ship == session.flagship() and event.result != BoardModel.ShotResult.MISS:
+		_boss_hp = maxi(0, _boss_hp - 1)
+		hud.update_boss(_boss_hp, event.result == BoardModel.ShotResult.SUNK)
 	if event.shooter == ShotEvent.Shooter.PLAYER and not _is_replay:
 		_show_streak(event)
 	var mine := event.shooter == ShotEvent.Shooter.PLAYER
@@ -1069,7 +1120,7 @@ func _on_event_presented(event: ShotEvent) -> void:
 			hud.flash_toast(("Pancerz wytrzymał · %s · ruch wroga" if mine else "Twój pancerz wytrzymał · %s · Twój ruch") % cell, Palette.ARMOR)
 		BoardModel.ShotResult.SUNK:
 			var cls: String = ShipMeshFactory.CLASS_NAMES.get(event.ship.length if event.ship else 1, "Okręt")
-			var total := session.fleet.size()
+			var total := session.enemy_fleet.size() if mine else session.fleet.size()
 			var lost := _enemy_sunk.size() if mine else _own_sunk  # stan pokazany, nie logiki
 			hud.show_sunk_banner(cls, mine, total - lost)
 
@@ -1172,8 +1223,8 @@ func _refresh_cards() -> void:
 	var enemy_state := {}
 	var used := {}
 	for length in _enemy_sunk:
-		for i in session.fleet.size():
-			if session.fleet[i] == length and not used.has(i):
+		for i in session.enemy_fleet.size():
+			if session.enemy_fleet[i] == length and not used.has(i):
 				used[i] = true
 				enemy_state[i] = length
 				break

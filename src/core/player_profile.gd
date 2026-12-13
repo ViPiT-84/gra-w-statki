@@ -33,6 +33,7 @@ var daily_day := ""
 var daily_streak := 0
 var puzzle_day := ""
 ## Wyzwania tygodnia (wydanie 2.7): poniedziałek tygodnia, wylosowane id, postęp i odebrane.
+var flagship_day := ""  # dzień ostatniej nagrody za okręt flagowy (wydanie 2.8)
 var weekly_key := ""
 var weekly_ids: Array[String] = []
 var weekly_progress: Dictionary = {}
@@ -237,6 +238,7 @@ func to_dict() -> Dictionary:
 		"daily_day": daily_day,
 		"daily_streak": daily_streak,
 		"puzzle_day": puzzle_day,
+		"flagship_day": flagship_day,
 		"weekly_key": weekly_key,
 		"weekly_ids": weekly_ids.duplicate(),
 		"weekly_progress": weekly_progress.duplicate(),
@@ -295,6 +297,7 @@ static func from_dict(data: Variant) -> PlayerProfile:
 	profile.daily_day = str(d.get("daily_day", ""))
 	profile.daily_streak = clampi(int(d.get("daily_streak", 0)), 0, DailyReward.CYCLE.size())
 	profile.puzzle_day = str(d.get("puzzle_day", ""))
+	profile.flagship_day = str(d.get("flagship_day", ""))
 	profile.weekly_key = str(d.get("weekly_key", ""))
 	var raw_wi: Variant = d.get("weekly_ids", [])
 	if typeof(raw_wi) == TYPE_ARRAY:

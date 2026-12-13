@@ -26,6 +26,8 @@ const CATALOG := [
 	{"id": "streak_10", "name": "Burza ogniowa", "desc": "Traf 10 razy z rzędu w jednej bitwie.", "stat": "best_streak", "target": 10, "coins": 250, "medals": 2, "hidden": false},
 	{"id": "port_7", "name": "Stały bywalec", "desc": "Odbierz nagrodę dnia 7 razy.", "stat": "daily_claims", "target": 7, "coins": 100, "medals": 1, "hidden": false},
 	{"id": "puzzle_5", "name": "Szyfrant", "desc": "Rozwiąż 5 zagadek floty.", "stat": "puzzles_solved", "target": 5, "coins": 150, "medals": 1, "hidden": false},
+	{"id": "flagship_1", "name": "Pogromca flagowców", "desc": "Zatop okręt flagowy.", "stat": "flagships_sunk", "target": 1, "coins": 150, "medals": 1, "hidden": false},
+	{"id": "flagship_10", "name": "Postrach admiralicji", "desc": "Zatop 10 okrętów flagowych.", "stat": "flagships_sunk", "target": 10, "coins": 400, "medals": 3, "hidden": false},
 	{"id": "comeback", "name": "Cudem", "desc": "Wygraj, tracąc co najmniej 8 własnych okrętów.", "stat": "comebacks", "target": 1, "coins": 150, "medals": 1, "hidden": true},
 ]
 

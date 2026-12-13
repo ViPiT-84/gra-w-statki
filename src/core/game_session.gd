@@ -30,7 +30,7 @@ var charges: Dictionary = {}
 ## Ładunki przeciwnika (tylko Rejs, zależne od poziomu trudności).
 var enemy_charges: Dictionary = {}
 ## Liczniki z partii do osiągnięć.
-var stats: Dictionary = {"salvo_big_hits": 0, "torpedo_sinks": 0, "armor_absorbed": 0, "airstrike_sinks": 0, "sonar_scans": 0, "best_streak": 0}
+var stats: Dictionary = {"salvo_big_hits": 0, "torpedo_sinks": 0, "armor_absorbed": 0, "airstrike_sinks": 0, "sonar_scans": 0, "best_streak": 0, "flagships_sunk": 0}
 ## Kontrakt (wydanie 1.4): id, limit strzałów gracza (0 = brak) i czy skończyła się amunicja.
 var contract_id := ""
 var shot_limit := 0
@@ -41,6 +41,9 @@ var loot := 0
 var streak := 0
 var best_streak := 0
 ## Własna bitwa (wydanie 2.7): salwa (tyle strzałów, ile pływa własnych okrętów), rafy i miny.
+## Okręt flagowy (wydanie 2.8): wydarzenie z „bossem”. Flota wroga ma inny skład niż nasza.
+var boss := false
+var enemy_fleet: Array[int] = FleetRules.CLASSIC_FLEET
 var salvo := false
 var reef_count := 0
 var mine_count := 0
@@ -60,6 +63,7 @@ func _init(p_seed: int = -1, difficulty: AiOpponent.Difficulty = AiOpponent.Diff
 		p_sea = Seas.BALTIC
 	sea = p_sea
 	fleet = Seas.fleet_of(sea)
+	enemy_fleet = fleet
 	player_board = BoardModel.new(Seas.size_of(sea))
 	enemy_board = BoardModel.new(Seas.size_of(sea))
 	if p_seed < 0:
@@ -85,6 +89,37 @@ func start_rejs(p_loadout: Loadout) -> void:
 	enemy_charges = Upgrades.enemy_weapons(ai.difficulty)
 	_apply_commander()
 	_apply_armor(enemy_board, Upgrades.enemy_armor(ai.difficulty))
+
+
+## Okręt flagowy (wydanie 2.8): Rejs z flotą wroga, w której zamiast pancernika płynie
+## pięciopolowy okręt flagowy z płytą pancerza na każdym polu. Wróg ma też dwie salwy.
+const FLAGSHIP_LENGTH := 5
+const FLAGSHIP_FLEET: Array[int] = [5, 3, 3, 2, 2, 2, 1, 1, 1, 1]
+const FLAGSHIP_SALVOS := 2
+
+
+func start_flagship(p_loadout: Loadout) -> void:
+	if remote:
+		return
+	boss = true
+	sea = Seas.BALTIC
+	enemy_fleet = FLAGSHIP_FLEET
+	enemy_board.ships.clear()
+	FleetPlacer.place_random(enemy_board, enemy_fleet, rng)
+	start_rejs(p_loadout)
+	enemy_charges[Weapons.SALVO] = maxi(int(enemy_charges.get(Weapons.SALVO, 0)), FLAGSHIP_SALVOS)
+	var ship := flagship()
+	for c in ship.cells():
+		if ship.max_hp_at(c) < 2:
+			ship.add_plate_at(c)
+
+
+## Okręt flagowy wroga (null poza wydarzeniem).
+func flagship() -> Ship:
+	for ship in enemy_board.ships:
+		if ship.length == FLAGSHIP_LENGTH:
+			return ship
+	return null
 
 
 ## Bitwa kontraktu (wydanie 1.4): warunki z katalogu Contracts. Ulepszenia gracza tylko wtedy,
@@ -204,7 +239,7 @@ func is_over() -> bool:
 
 
 func player_won() -> bool:
-	return enemy_board.sunk_count() == fleet.size()
+	return enemy_board.sunk_count() == enemy_fleet.size()
 
 
 ## Gra sieciowa: przeciwnik strzela w naszą planszę.
@@ -233,6 +268,9 @@ func apply_outgoing(cell: Vector2i, result: BoardModel.ShotResult, ship_cells: A
 
 func _add_loot(event: ShotEvent) -> void:
 	event.loot = BattleLoot.coins_for(event.result)
+	if event.result == BoardModel.ShotResult.SUNK and event.ship and event.ship.length >= FLAGSHIP_LENGTH:
+		event.loot += BattleLoot.FLAGSHIP_COINS
+		stats["flagships_sunk"] = int(stats.get("flagships_sunk", 0)) + 1
 	if keeps_turn(event.result):
 		streak += 1
 		best_streak = maxi(best_streak, streak)
@@ -381,6 +419,7 @@ func make_summary() -> MatchSummary:
 	summary.loot = loot
 	summary.sea = sea
 	summary.salvo = salvo
+	summary.boss = boss
 	summary.reefs = reef_count
 	summary.mines = mine_count
 	summary.own_lost = player_board.sunk_count()
@@ -394,7 +433,7 @@ func make_summary() -> MatchSummary:
 
 ## Przeciwnik strzela salwą, gdy ma ładunek, nikogo nie dobija i salwa obejmie co najmniej 4 nowe pola.
 func _enemy_wants_salvo(target: Vector2i) -> bool:
-	if mode != Mode.REJS or int(enemy_charges.get(Weapons.SALVO, 0)) <= 0:
+	if salvo or mode != Mode.REJS or int(enemy_charges.get(Weapons.SALVO, 0)) <= 0:
 		return false
 	if player_board.has_unfinished_hits():
 		return false
