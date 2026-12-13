@@ -19,6 +19,9 @@ var missions_done: Array[String] = []  # misje dnia wykonane tą partią (wydani
 var mission_coins := 0
 var mission_medals := 0  # premia za komplet misji dnia
 var commander_coins := 0  # premia kwatermistrza (wydanie 1.5)
+var weekly_done: Array[String] = []  # wyzwania tygodnia ukończone tą partią (wydanie 2.7)
+var weekly_coins := 0
+var weekly_medals := 0
 var contract_stars := 0  # gwiazdki tej partii kontraktu (wydanie 1.4)
 var contract_new_stars := 0  # o ile poprawiony rekord
 var contract_coins := 0
@@ -26,4 +29,4 @@ var contract_medals := 0
 
 
 func total_coins() -> int:
-	return coins + first_win_bonus + achievement_coins + promotion_coins + mission_coins + contract_coins + commander_coins
+	return coins + first_win_bonus + achievement_coins + promotion_coins + mission_coins + contract_coins + commander_coins + weekly_coins

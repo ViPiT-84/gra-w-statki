@@ -238,10 +238,19 @@ func _apply_result(event: ShotEvent, grid: BoardGrid3D, target: Vector3, with_ef
 			_sfx("explosion_big", quiet)
 	match event.result:
 		BoardModel.ShotResult.MISS:
-			grid.show_marker(event.cell, BoardModel.CellState.MISS)
-			grid.add_ripple(event.cell, 1.0)
-			if with_effects:
-				grid.add_child(AttackEffects.splash(grid.to_local(target)))
+			if event.mine:
+				# Mina (wydanie 2.7): wybuch na wodzie i znacznik miny zamiast zwykłego pudła.
+				grid.show_mine(event.cell)
+				grid.add_ripple(event.cell, 1.4)
+				_sfx("explosion", quiet - 2.0)
+				if with_effects:
+					grid.add_child(AttackEffects.explosion(grid.to_local(target) + Vector3(0, 0.1, 0)))
+					_shake(0.5)
+			else:
+				grid.show_marker(event.cell, BoardModel.CellState.MISS)
+				grid.add_ripple(event.cell, 1.0)
+				if with_effects:
+					grid.add_child(AttackEffects.splash(grid.to_local(target)))
 		BoardModel.ShotResult.HIT:
 			grid.show_marker(event.cell, BoardModel.CellState.HIT)
 			grid.add_ripple(event.cell, 0.7)

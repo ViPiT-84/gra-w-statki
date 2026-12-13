@@ -40,6 +40,14 @@ var loot := 0
 ## Seria trafień gracza z rzędu (wydanie 2.4) i najdłuższa seria w bitwie.
 var streak := 0
 var best_streak := 0
+## Własna bitwa (wydanie 2.7): salwa (tyle strzałów, ile pływa własnych okrętów), rafy i miny.
+var salvo := false
+var reef_count := 0
+var mine_count := 0
+var salvo_left := 0  # strzały gracza w tej turze salwy
+var _skip_player := false  # gracz wszedł na minę: traci najbliższą kolejkę
+var _skip_enemy := false
+var _mines_armed := false
 var _over := false
 var _player_armored := false
 var _volley_counter := 0
@@ -113,6 +121,59 @@ func _check_shot_limit(events: Array[ShotEvent]) -> bool:
 	out_of_shots = true
 	events[-1].ends_game = true
 	return true
+
+
+## Własna bitwa (wydanie 2.7): zasady wybrane przez gracza. Wywołać zaraz po utworzeniu sesji,
+## przed rozstawieniem floty gracza. Rafy są takie same na obu planszach (lustrzane odbicie
+## nie jest potrzebne, bo każda strona widzi tylko swoje i cudze rafy jako znane pola).
+func start_custom(p_salvo: bool, reefs: int, mines: int) -> void:
+	if remote:
+		return
+	mode = Mode.CLASSIC
+	salvo = p_salvo
+	reef_count = reefs
+	mine_count = mines
+	enemy_board.ships.clear()
+	var size := enemy_board.size
+	var placed := 0
+	var guard := 0
+	while placed < reefs and guard < 500:
+		guard += 1
+		var c := Vector2i(rng.randi_range(0, size - 1), rng.randi_range(0, size - 1))
+		# Rafa nie przy brzegu planszy i nie obok innej rafy, żeby flota zawsze się zmieściła.
+		if c.x == 0 or c.y == 0 or c.x == size - 1 or c.y == size - 1:
+			continue
+		var crowded := false
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
+			if enemy_board.reefs.has(c + d):
+				crowded = true
+		if crowded or not enemy_board.add_reef(c):
+			continue
+		player_board.add_reef(c)
+		placed += 1
+	FleetPlacer.place_random(enemy_board, fleet, rng)
+	salvo_left = 0
+
+
+## Start bitwy po rozstawieniu floty gracza: miny na wolnej wodzie obu plansz i pierwsza salwa.
+func begin_battle() -> void:
+	if not _mines_armed:
+		_mines_armed = true
+		for board in [player_board, enemy_board]:
+			var placed := 0
+			var guard := 0
+			while placed < mine_count and guard < 1000:
+				guard += 1
+				var c := Vector2i(rng.randi_range(0, board.size - 1), rng.randi_range(0, board.size - 1))
+				if (board as BoardModel).add_mine(c):
+					placed += 1
+	if salvo and salvo_left <= 0:
+		salvo_left = salvo_shots(player_board)
+
+
+## Ile strzałów ma strona w salwie: tyle, ile jej okrętów jeszcze pływa.
+static func salvo_shots(own: BoardModel) -> int:
+	return maxi(1, own.ships.size() - own.sunk_count())
 
 
 ## Nakłada pancerz na rozstawioną flotę gracza. Wywoływać raz, przy starcie bitwy.
@@ -199,6 +260,7 @@ func player_shoot(cell: Vector2i) -> Array[ShotEvent]:
 	var result := enemy_board.shoot(cell)
 	_count_shot(result != BoardModel.ShotResult.MISS)
 	var event := ShotEvent.new(ShotEvent.Shooter.PLAYER, cell, result, enemy_board.ship_at(cell))
+	event.mine = enemy_board.mines.has(cell)
 	_add_loot(event)
 	events.append(event)
 	if enemy_board.all_sunk():
@@ -207,9 +269,39 @@ func player_shoot(cell: Vector2i) -> Array[ShotEvent]:
 		return events
 	if _check_shot_limit(events):
 		return events
-	if not keeps_turn(result):
-		events.append_array(_enemy_turn())
+	if salvo:
+		salvo_left -= 1
+		if event.mine:
+			salvo_left = 0  # mina przerywa salwę
+		if salvo_left > 0:
+			return events
+		_end_player_turn(events)
+		if not _over:
+			salvo_left = salvo_shots(player_board)
+		return events
+	if event.mine:
+		_skip_player = true
+	if not keeps_turn(result) or event.mine:
+		_end_player_turn(events)
 	return events
+
+
+## Koniec tury gracza: odpowiada przeciwnik, a miny mogą odebrać komuś kolejkę.
+func _end_player_turn(events: Array[ShotEvent]) -> void:
+	if _skip_enemy and _skip_player:
+		# Obie strony straciły kolejkę: znoszą się i gra toczy się zwyczajnie.
+		_skip_enemy = false
+		_skip_player = false
+	if _skip_enemy:
+		_skip_enemy = false  # przeciwnik wszedł wcześniej na minę: gracz strzela dalej
+		return
+	events.append_array(_enemy_turn())
+	while _skip_player and not _over:
+		_skip_player = false
+		if _skip_enemy:
+			_skip_enemy = false
+			break
+		events.append_array(_enemy_turn())
 
 
 ## Strzał bronią specjalną (tylko Rejs). Każde pole salwy ma jawny wynik, a broń specjalna
@@ -288,6 +380,9 @@ func make_summary() -> MatchSummary:
 	summary.sunk = enemy_board.sunk_count()
 	summary.loot = loot
 	summary.sea = sea
+	summary.salvo = salvo
+	summary.reefs = reef_count
+	summary.mines = mine_count
 	summary.own_lost = player_board.sunk_count()
 	summary.difficulty = ai.difficulty
 	summary.mode = mode
@@ -343,20 +438,30 @@ func accuracy_percent() -> int:
 
 func _enemy_turn() -> Array[ShotEvent]:
 	var events: Array[ShotEvent] = []
+	var shots := salvo_shots(enemy_board) if salvo else 0
 	while true:
 		var target := ai.choose_target(player_board)
-		if _enemy_wants_salvo(target):
+		if not salvo and _enemy_wants_salvo(target):
 			return _enemy_salvo(target)
 		var result := player_board.shoot(target)
 		ai.report(player_board, target, result)
 		if result == BoardModel.ShotResult.DAMAGED:
 			stats["armor_absorbed"] = int(stats["armor_absorbed"]) + 1
 		var event := ShotEvent.new(ShotEvent.Shooter.ENEMY, target, result, player_board.ship_at(target))
+		event.mine = player_board.mines.has(target)
 		events.append(event)
 		if player_board.all_sunk():
 			_over = true
 			event.ends_game = true
 			break
-		if not keeps_turn(result):
+		if event.mine:
+			if not salvo:
+				_skip_enemy = true
+			break
+		if salvo:
+			shots -= 1
+			if shots <= 0:
+				break
+		elif not keeps_turn(result):
 			break
 	return events

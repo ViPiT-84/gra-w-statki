@@ -41,6 +41,9 @@ signal tips_toggled(on: bool)
 signal coin_landed(index: int)
 signal port_requested
 signal sea_selected(id: String)
+## Własna bitwa (wydanie 2.7).
+signal custom_selected
+signal custom_rules_changed(salvo: bool, reefs: int, mines: int)
 
 const FEED_SHADER := preload("res://assets/shaders/feed_overlay.gdshader")
 const SIDE_WIDTH := 280
@@ -122,6 +125,11 @@ var port_button: Button
 ## Akweny (wydanie 2.6): przyciski wyboru i opis.
 var sea_buttons: Dictionary = {}
 var sea_note: Label
+var custom_button: Button
+var custom_box: VBoxContainer
+var _custom := {"salvo": true, "reefs": 1, "mines": 3}
+var weekly_title: Label
+var weekly_box: VBoxContainer
 var _sea := Seas.BALTIC
 var tip_card: PanelContainer
 var _tip_title: Label
@@ -1123,18 +1131,26 @@ func _build_play_tab(page: VBoxContainer) -> void:
 	classic_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	classic_button.button_pressed = true
 	classic_button.pressed.connect(func():
-		_describe_mode(false)
+		_describe_mode(false, false)
 		rejs_selected.emit(false))
 	mode_row.add_child(classic_button)
-	rejs_button = _toggle("REJS (ULEPSZENIA)", mode_group)
+	rejs_button = _toggle("REJS", mode_group)
 	rejs_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rejs_button.pressed.connect(func():
-		_describe_mode(true)
+		_describe_mode(true, false)
 		rejs_selected.emit(true))
 	mode_row.add_child(rejs_button)
+	custom_button = _toggle("WŁASNA BITWA", mode_group)
+	custom_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	custom_button.pressed.connect(func():
+		_describe_mode(false, true)
+		custom_selected.emit()
+		_emit_custom())
+	mode_row.add_child(custom_button)
 	page.add_child(mode_row)
 	mode_note = _muted("")
 	page.add_child(mode_note)
+	page.add_child(_build_custom_box())
 	_describe_mode(false)
 	var yard := _plain("STOCZNIA  ·  ULEPSZENIA, DOWÓDCY, MALOWANIA")
 	yard.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -1154,6 +1170,7 @@ func _build_play_tab(page: VBoxContainer) -> void:
 ## Zakładka KARIERA: misje dnia, dziennik kapitana z powtórkami i nowości.
 func _build_career_tab(page: VBoxContainer) -> void:
 	page.add_child(_build_missions_box())
+	page.add_child(_build_weekly_box())
 	page.add_child(_menu_section("Historia"))
 	var log_button := _plain("DZIENNIK KAPITANA  ·  POWTÓRKI")
 	log_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -1247,6 +1264,63 @@ func _build_missions_box() -> Control:
 	col.add_child(missions_box)
 	panel.tooltip_text = "Nowe misje codziennie o północy. Za komplet misji dnia dostajesz medal."
 	return panel
+
+
+## Wyzwania tygodnia (wydanie 2.7): ramka jak misje dnia, z postępem i nagrodą.
+func _build_weekly_box() -> Control:
+	var panel := PanelContainer.new()
+	var st := UiTheme.panel_box(Color(0.06, 0.07, 0.1, 0.75), Color(GameIcon.GOLD, 0.45), 6)
+	st.set_content_margin_all(8)
+	st.content_margin_left = 10
+	panel.add_theme_stylebox_override("panel", st)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	panel.add_child(col)
+	weekly_title = Label.new()
+	weekly_title.theme_type_variation = "Caption"
+	weekly_title.add_theme_color_override("font_color", GameIcon.GOLD)
+	col.add_child(weekly_title)
+	weekly_box = VBoxContainer.new()
+	weekly_box.add_theme_constant_override("separation", 3)
+	col.add_child(weekly_box)
+	panel.tooltip_text = "Nowe wyzwania w każdy poniedziałek. Każde daje monety i medal."
+	return panel
+
+
+func _refresh_weekly(profile: PlayerProfile) -> void:
+	for child in weekly_box.get_children():
+		weekly_box.remove_child(child)
+		child.queue_free()
+	var ids := profile.weekly_today(Time.get_date_string_from_system())
+	var done := 0
+	for id in ids:
+		var w := Weekly.find(id)
+		var finished := profile.weekly_claimed.has(id)
+		if finished:
+			done += 1
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var mark := Label.new()
+		mark.text = "✔" if finished else "★"
+		mark.add_theme_color_override("font_color", Palette.VALID if finished else GameIcon.GOLD)
+		mark.custom_minimum_size.x = 14
+		row.add_child(mark)
+		var text := Label.new()
+		text.text = Weekly.describe(w)
+		text.theme_type_variation = "Mono"
+		text.add_theme_font_size_override("font_size", 12)
+		text.add_theme_color_override("font_color", Palette.TEXT_MUTED if finished else Palette.TEXT)
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.add_child(text)
+		var value := Label.new()
+		value.theme_type_variation = "Mono"
+		value.add_theme_font_size_override("font_size", 12)
+		value.add_theme_color_override("font_color", Palette.VALID if finished else GameIcon.GOLD)
+		value.text = "OK" if finished else "%d/%d  +%d" % [int(profile.weekly_progress.get(id, 0)), int(w["target"]), int(w["coins"])]
+		row.add_child(value)
+		weekly_box.add_child(row)
+	weekly_title.text = "WYZWANIA TYGODNIA  %d/%d  ·  MONETY I MEDAL ZA KAŻDE" % [done, ids.size()]
 
 
 func _refresh_missions(profile: PlayerProfile) -> void:
@@ -1961,6 +2035,7 @@ func refresh_wallet(profile: PlayerProfile) -> void:
 	rank_bar.max_value = prog.y
 	rank_bar.value = prog.x
 	_refresh_missions(profile)
+	_refresh_weekly(profile)
 	campaign_button.text = "KAMPANIA  ·  KONTRAKTY   %d/%d ★" % [Contracts.total_stars(profile.contract_stars), Contracts.CAMPAIGN.size() * 3]
 	rank_xp_label.text = "%d XP · najwyższy stopień" % profile.xp if Career.is_max(rank) else "%d / %d XP do awansu" % [prog.x, prog.y]
 
@@ -2013,8 +2088,59 @@ func set_rejs_mode(on: bool) -> void:
 	_describe_mode(on)
 
 
-func _describe_mode(rejs: bool) -> void:
-	mode_note.text = "Rejs: pancerz i bronie specjalne z Twojej Stoczni. Wróg ma pancerz, a na wyższych poziomach także salwy. Zakupy w Stoczni." if rejs else "Klasyczne zasady, bez ulepszeń. Monety dostajesz za każdą partię."
+func _describe_mode(rejs: bool, custom := false) -> void:
+	if custom:
+		mode_note.text = "Twoje zasady, bez ulepszeń ze Stoczni. Wybierz poniżej salwę, rafy i miny."
+	else:
+		mode_note.text = "Rejs: pancerz i bronie specjalne z Twojej Stoczni. Wróg ma pancerz, a na wyższych poziomach także salwy. Zakupy w Stoczni." if rejs else "Klasyczne zasady, bez ulepszeń. Monety dostajesz za każdą partię."
+	if custom_box:
+		custom_box.visible = custom
+
+
+## Opcje własnej bitwy (wydanie 2.7): salwa, rafy i miny. Widoczne tylko w trybie „Własna bitwa”.
+func _build_custom_box() -> Control:
+	custom_box = VBoxContainer.new()
+	custom_box.add_theme_constant_override("separation", 4)
+	custom_box.visible = false
+	var salvo := CheckButton.new()
+	salvo.text = "Salwa: tyle strzałów, ile masz okrętów"
+	salvo.focus_mode = Control.FOCUS_NONE
+	salvo.button_pressed = true
+	salvo.tooltip_text = "Każda strona strzela w turze tyle razy, ile jej okrętów jeszcze pływa.\nTrafienie nie daje dodatkowego strzału. Strata okrętu osłabia ogień."
+	salvo.toggled.connect(func(on: bool):
+		_custom["salvo"] = on
+		_emit_custom())
+	custom_box.add_child(salvo)
+	custom_box.add_child(_option_row("RAFY", ["BRAK", "KILKA", "DUŻO"], [0, 1, 2], "reefs", "Skały na tych samych polach obu plansz. Nie da się tam postawić okrętu ani strzelić."))
+	custom_box.add_child(_option_row("MINY", ["BRAK", "3", "5"], [0, 3, 5], "mines", "Ukryte na wolnej wodzie każdej planszy. Kto trafi minę, traci kolejkę (w salwie: resztę salwy)."))
+	return custom_box
+
+
+func _option_row(title: String, labels: Array, values: Array, key: String, tip: String) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	row.tooltip_text = tip
+	var cap := Label.new()
+	cap.text = title
+	cap.theme_type_variation = "Caption"
+	cap.custom_minimum_size.x = 64
+	row.add_child(cap)
+	var group := ButtonGroup.new()
+	for i in labels.size():
+		var b := _toggle(labels[i], group)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.tooltip_text = tip
+		b.button_pressed = int(values[i]) == int(_custom[key])
+		var v: int = values[i]
+		b.pressed.connect(func():
+			_custom[key] = v
+			_emit_custom())
+		row.add_child(b)
+	return row
+
+
+func _emit_custom() -> void:
+	custom_rules_changed.emit(bool(_custom["salvo"]), int(_custom["reefs"]), int(_custom["mines"]))
 
 
 func set_end_note(text: String, color: Color) -> void:

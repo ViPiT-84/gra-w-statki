@@ -39,6 +39,11 @@ static func finish_match(profile: PlayerProfile, summary: MatchSummary, today: S
 	reward.xp = Career.xp_for(summary)
 	_apply_missions(profile, summary, today, reward)
 	_apply_contract(profile, summary, reward)
+	var wc := profile.coins
+	var wm := profile.medals
+	reward.weekly_done = Weekly.apply(profile, summary, today)
+	reward.weekly_coins = profile.coins - wc
+	reward.weekly_medals = profile.medals - wm
 	var coins_before := profile.coins
 	var medals_before := profile.medals
 	reward.promotions = profile.add_xp(reward.xp)

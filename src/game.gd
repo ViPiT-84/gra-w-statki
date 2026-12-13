@@ -42,6 +42,11 @@ var auto_exclude := true  # ustawienie: automatyczne wykluczanie pól
 var settings: GameSettings
 var profile: PlayerProfile
 var rejs := false  # tryb Rejs: gra z komputerem z ulepszeniami (decyzja 010)
+## Własna bitwa (wydanie 2.7): salwa, liczba raf (0, kilka, dużo) i min.
+var custom := false
+var custom_salvo := true
+var custom_reefs := 1  # 0 brak, 1 kilka, 2 dużo
+var custom_mines := 3
 var _weapon: String = Weapons.BASIC
 var _torpedo_horizontal := true
 var _rewarded := false
@@ -205,7 +210,16 @@ func _ready() -> void:
 	UiTheme.hover_callback = func(): sound.play("hover", -14.0, 0.08)
 	hud.difficulty_selected.connect(func(d: AiOpponent.Difficulty): _difficulty = d)
 	hud.sea_selected.connect(func(id: String): sea = id)
-	hud.rejs_selected.connect(func(on: bool): rejs = on)
+	hud.rejs_selected.connect(func(on: bool):
+		rejs = on
+		custom = false)
+	hud.custom_selected.connect(func():
+		custom = true
+		rejs = false)
+	hud.custom_rules_changed.connect(func(p_salvo: bool, p_reefs: int, p_mines: int):
+		custom_salvo = p_salvo
+		custom_reefs = p_reefs
+		custom_mines = p_mines)
 	hud.shipyard_requested.connect(func(): hud.shipyard.open(profile))
 	hud.shipyard.changed.connect(_on_profile_changed)
 	hud.weapon_selected.connect(_select_weapon)
@@ -351,6 +365,9 @@ func _prepare_session(force_sea := "") -> void:
 	_apply_sea(session.sea)
 	if not _contract.is_empty():
 		session.start_contract(_contract, profile.make_loadout())
+	elif custom and not online:
+		var size := session.enemy_board.size
+		session.start_custom(custom_salvo, [0, size / 2, size][clampi(custom_reefs, 0, 2)], custom_mines)
 	elif rejs and not online:
 		session.start_rejs(profile.make_loadout())
 	net.session = session
@@ -606,7 +623,10 @@ func _enter(new_state: State) -> void:
 			_tip("aim")
 			if not online:
 				_count_turn(ShotEvent.Shooter.PLAYER)
-			hud.set_turn("Twoja salwa", true)
+			if session.salvo:
+				hud.set_turn("Salwa · %d %s" % [session.salvo_left, "strzał" if session.salvo_left == 1 else ("strzały" if session.salvo_left < 5 else "strzałów")], true)
+			else:
+				hud.set_turn("Twoja salwa", true)
 			sound.play("ping", -8.0, 0.0)
 			hud.set_hint("Q działo · E salwa · F torpeda (R obraca) · G nalot · V sonar · N notatka · wybierz cel na wodach wroga · Spacja pomija animację" if session.mode == GameSession.Mode.REJS else "Wybierz cel na wodach wroga · N notatka · 1/2 zmienia widok · Spacja pomija animację")
 			_refresh_cursor()
@@ -671,6 +691,7 @@ func _start_replay(record: Dictionary) -> void:
 	session.player_board = rep["player"]
 	session.enemy_board = rep["enemy"]
 	session.mode = int(record.get("mode", 0)) as GameSession.Mode
+	session.salvo = bool(record.get("salvo", false))
 	_rewarded = true
 	_recorded = true
 	player_grid.setup(session.player_board, true, "FLOTA WŁASNA")
@@ -743,6 +764,9 @@ func _reward_lines() -> Array:
 	for id in _reward.missions_done:
 		var m := Missions.find(id)
 		lines.append({"icon": GameIcon.Kind.ANCHOR, "text": "Misja dnia: %s  +%d monet" % [Missions.describe(m), int(m["coins"])], "color": Palette.VALID})
+	for id in _reward.weekly_done:
+		var w := Weekly.find(id)
+		lines.append({"icon": GameIcon.Kind.MEDAL, "text": "Wyzwanie tygodnia: %s  +%d monet, +1 medal" % [Weekly.describe(w), int(w["coins"])], "color": GameIcon.GOLD, "badge": true})
 	if _reward.mission_medals > 0:
 		lines.append({"icon": GameIcon.Kind.MEDAL, "text": "Komplet misji dnia  +%d medal" % _reward.mission_medals, "color": Color("#9cc9f0"), "badge": true})
 	lines.append({"icon": GameIcon.Kind.STAR, "text": "Doświadczenie  +%d XP", "value": _reward.xp, "color": Color("#9cc9f0")})
@@ -857,6 +881,7 @@ func _start_battle() -> void:
 		net.set_ready()
 	else:
 		session.apply_player_armor()
+		session.begin_battle()
 		_fleets = {"player": MatchRecord.snapshot_board(session.player_board), "enemy": MatchRecord.snapshot_board(session.enemy_board)}
 		_enter(State.PLAYER_TURN)
 
@@ -1032,6 +1057,9 @@ func _on_event_presented(event: ShotEvent) -> void:
 		_refresh_cards()
 		if event.result == BoardModel.ShotResult.SUNK:
 			_update_mood(false)
+	if event.mine:
+		hud.flash_toast(("Mina! · %s · tracisz kolejkę" if mine else "Wróg wszedł na minę · %s · traci kolejkę") % cell if not session.salvo else ("Mina! · %s · koniec salwy" if mine else "Wróg wszedł na minę · %s") % cell, Palette.HIT)
+		return
 	match event.result:
 		BoardModel.ShotResult.MISS:
 			hud.flash_toast(("Pudło · %s" if mine else "Wróg spudłował · %s") % cell, Palette.MISS)

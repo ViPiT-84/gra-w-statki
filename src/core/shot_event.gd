@@ -18,6 +18,8 @@ var volley_id := 0
 var loot := 0
 ## Seria trafień gracza po tym strzale (wydanie 2.4), 0 po pudle i pancerzu.
 var streak := 0
+## Strzał trafił w minę (wydanie 2.7): strzelający traci następną kolejkę.
+var mine := false
 
 
 func _init(p_shooter: Shooter, p_cell: Vector2i, p_result: BoardModel.ShotResult, p_ship: Ship) -> void:

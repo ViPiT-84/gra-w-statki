@@ -21,8 +21,29 @@ static func snapshot_board(board: BoardModel) -> Array:
 
 static func restore_board(data: Variant, size := FleetRules.BOARD_SIZE) -> BoardModel:
 	var board := BoardModel.new(size)
+	_restore_into(board, data)
+	return board
+
+
+static func _cells(d: Dictionary) -> Array:
+	var out: Array = []
+	for c in d:
+		out.append([c.x, c.y])
+	return out
+
+
+static func _read_cells(data: Variant) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if typeof(data) == TYPE_ARRAY:
+		for a in data:
+			if typeof(a) == TYPE_ARRAY and a.size() == 2:
+				out.append(Vector2i(int(a[0]), int(a[1])))
+	return out
+
+
+static func _restore_into(board: BoardModel, data: Variant) -> void:
 	if typeof(data) != TYPE_ARRAY:
-		return board
+		return
 	for entry in data:
 		if typeof(entry) != TYPE_DICTIONARY:
 			continue
@@ -34,7 +55,6 @@ static func restore_board(data: Variant, size := FleetRules.BOARD_SIZE) -> Board
 			for a in armor:
 				if typeof(a) == TYPE_ARRAY and a.size() == 2:
 					ship.add_plate_at(Vector2i(int(a[0]), int(a[1])))
-	return board
 
 
 ## Wpis strzału: [strzelec, x, y, broń, numer salwy].
@@ -52,6 +72,10 @@ static func make(session: GameSession, fleets: Dictionary, shots: Array, turns: 
 		"mode": int(session.mode),
 		"contract": session.contract_id,
 		"sea": session.sea,
+		"salvo": session.salvo,
+		"reefs": _cells(session.enemy_board.reefs),
+		"mines_player": _cells(session.player_board.mines),
+		"mines_enemy": _cells(session.enemy_board.mines),
 		"won": session.player_won(),
 		"turns": turns,
 		"shots": session.player_shots,
@@ -68,8 +92,17 @@ static func make(session: GameSession, fleets: Dictionary, shots: Array, turns: 
 ## Strzały, które na odbudowanej planszy są niedozwolone (uszkodzony zapis), są pomijane.
 static func replay(record: Dictionary) -> Dictionary:
 	var size := Seas.size_of(str(record.get("sea", Seas.BALTIC)))
-	var player := restore_board(record.get("player", []), size)
-	var enemy := restore_board(record.get("enemy", []), size)
+	var player := BoardModel.new(size)
+	var enemy := BoardModel.new(size)
+	for c in _read_cells(record.get("reefs", [])):
+		player.add_reef(c)
+		enemy.add_reef(c)
+	_restore_into(player, record.get("player", []))
+	_restore_into(enemy, record.get("enemy", []))
+	for c in _read_cells(record.get("mines_player", [])):
+		player.mines[c] = true
+	for c in _read_cells(record.get("mines_enemy", [])):
+		enemy.mines[c] = true
 	var events: Array[ShotEvent] = []
 	var raw_log: Variant = record.get("log", [])
 	if typeof(raw_log) == TYPE_ARRAY:
@@ -83,6 +116,7 @@ static func replay(record: Dictionary) -> Dictionary:
 			if result == BoardModel.ShotResult.INVALID:
 				continue
 			var event := ShotEvent.new(shooter, cell, result, board.ship_at(cell))
+			event.mine = board.mines.has(cell)
 			event.weapon = str(entry[3])
 			event.volley_id = int(entry[4])
 			events.append(event)

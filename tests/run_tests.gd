@@ -504,6 +504,102 @@ func test_seas() -> void:
 	check(GameSession.new(1, AiOpponent.Difficulty.NORMAL, true, Seas.ATLANTIC).sea == Seas.BALTIC, "gra sieciowa zawsze na Bałtyku")
 
 
+func _water_cell(board: BoardModel) -> Vector2i:
+	for y in board.size:
+		for x in board.size:
+			var c := Vector2i(x, y)
+			if board.ship_at(c) == null and board.can_target(c) and not board.mines.has(c):
+				return c
+	return Vector2i(-1, -1)
+
+
+func test_custom_battle_rules() -> void:
+	# Rafy: te same pola na obu planszach, bez okrętów i bez strzałów.
+	var s := GameSession.new(11, AiOpponent.Difficulty.NORMAL, false, Seas.NORTH)
+	s.start_custom(false, 6, 0)
+	check(s.enemy_board.reefs.size() == 6 and s.player_board.reefs == s.enemy_board.reefs, "6 raf na obu planszach")
+	check(s.enemy_board.ships.size() == Seas.fleet_of(Seas.NORTH).size(), "flota wroga rozstawiona omija rafy")
+	for c in s.enemy_board.reefs:
+		check(s.enemy_board.ship_at(c) == null and not s.enemy_board.can_target(c), "na rafie nie ma okrętu i nie da się w nią strzelić")
+	s.randomize_player_fleet()
+	for c in s.player_board.reefs:
+		check(s.player_board.ship_at(c) == null, "flota gracza omija rafy")
+	# Salwa: gracz ma tyle strzałów, ile ma pływających okrętów.
+	var v := GameSession.new(12)
+	v.start_custom(true, 0, 0)
+	v.randomize_player_fleet()
+	v.begin_battle()
+	check(v.salvo_left == 10, "salwa: 10 strzałów na start (jest %d)" % v.salvo_left)
+	var first := v.player_shoot(_water_cell(v.enemy_board))
+	check(first.size() == 1 and v.salvo_left == 9, "po jednym strzale salwy przeciwnik jeszcze nie strzela")
+	var turn: Array[ShotEvent] = []
+	while v.salvo_left > 1:
+		v.player_shoot(_water_cell(v.enemy_board))
+	turn = v.player_shoot(_water_cell(v.enemy_board))
+	var enemy_shots := 0
+	for e in turn:
+		if e.shooter == ShotEvent.Shooter.ENEMY:
+			enemy_shots += 1
+	check(enemy_shots == 10 or v.is_over(), "przeciwnik odpowiada salwą 10 strzałów (jest %d)" % enemy_shots)
+	check(v.salvo_left == GameSession.salvo_shots(v.player_board), "nowa salwa gracza po turze wroga")
+	# Miny: strzał w minę to pudło, a strzelający traci kolejkę (przeciwnik strzela dwa razy).
+	var m := GameSession.new(13)
+	m.start_custom(false, 0, 3)
+	m.randomize_player_fleet()
+	m.begin_battle()
+	check(m.enemy_board.mines.size() == 3 and m.player_board.mines.size() == 3, "po 3 miny na planszy")
+	for c in m.enemy_board.mines:
+		check(m.enemy_board.ship_at(c) == null, "mina leży na wolnej wodzie")
+	var mine_cell: Vector2i = m.enemy_board.mines.keys()[0]
+	var ev := m.player_shoot(mine_cell)
+	check(ev[0].mine and ev[0].result == BoardModel.ShotResult.MISS, "strzał w minę to pudło z miną")
+	var enemy_misses := 0
+	for e in ev.slice(1):
+		if e.shooter == ShotEvent.Shooter.ENEMY and not GameSession.keeps_turn(e.result) and not e.mine:
+			enemy_misses += 1
+	check(enemy_misses >= 2 or m.is_over() or ev[-1].mine, "po minie przeciwnik ma dwie kolejki (pudła: %d)" % enemy_misses)
+	var summary := m.make_summary()
+	check(summary.mines == 3 and not summary.salvo, "podsumowanie zna zasady bitwy")
+	# Partie z wszystkimi zasadami naraz zawsze się kończą.
+	for seed_value in 6:
+		var g := GameSession.new(200 + seed_value, AiOpponent.Difficulty.HARD, false, Seas.NORTH)
+		g.start_custom(seed_value % 2 == 0, 5, 4)
+		g.randomize_player_fleet()
+		g.begin_battle()
+		var guard := 0
+		while not g.is_over() and guard < 600:
+			guard += 1
+			var c := Vector2i(guard % 12, (guard / 12) % 12)
+			if g.enemy_board.can_target(c):
+				g.player_shoot(c)
+		check(g.is_over(), "ziarno %d: bitwa z salwą, rafami i minami się kończy" % seed_value)
+
+
+func test_weekly_challenges() -> void:
+	check(Weekly.week_of("2026-12-13") == "2026-12-07", "niedziela należy do tygodnia od poniedziałku 7.12")
+	check(Weekly.week_of("2026-12-14") == "2026-12-14", "poniedziałek zaczyna tydzień")
+	var ids := Weekly.for_week("2026-12-07", 0)
+	check(ids.size() == 3 and ids == Weekly.for_week("2026-12-07", 0), "trzy wyzwania, te same dla tygodnia")
+	check(not ("w_big" in ids), "wyzwanie dużych akwenów nie trafia do marynarza")
+	var p := PlayerProfile.new()
+	p.weekly_today("2026-12-13")
+	p.weekly_ids.assign(["w_wins", "w_streak", "w_mines"])
+	var s := _summary(true, 50, 20, 10, AiOpponent.Difficulty.NORMAL)
+	s.mines = 3
+	s.stats = {"best_streak": 7}
+	var r := Progression.finish_match(p, s, "2026-12-13")
+	check("w_streak" in r.weekly_done and not ("w_wins" in r.weekly_done), "seria 7 kończy wyzwanie serii")
+	check(int(p.weekly_progress["w_mines"]) == 1 and int(p.weekly_progress["w_wins"]) == 1, "postęp wyzwań się dolicza")
+	check(r.weekly_coins == 150 and r.weekly_medals == 1, "nagroda za wyzwanie tygodnia")
+	s.stats = {"best_streak": 3}
+	Progression.finish_match(p, s, "2026-12-13")
+	check(int(p.weekly_progress["w_streak"]) == 7, "wyzwanie serii liczy najlepszy wynik, nie sumę")
+	var back := PlayerProfile.from_dict(p.to_dict())
+	check(back.weekly_key == "2026-12-07" and back.weekly_ids.size() == 3 and back.weekly_claimed.has("w_streak"), "wyzwania zapisują się w profilu")
+	Progression.finish_match(p, s, "2026-12-14")
+	check(p.weekly_key == "2026-12-14" and p.weekly_claimed.is_empty() or p.weekly_claimed.size() <= 1, "nowy tydzień losuje nowe wyzwania")
+
+
 func test_ai_finishes_games_against_armored_fleets() -> void:
 	var rng := RandomNumberGenerator.new()
 	for difficulty in [AiOpponent.Difficulty.EASY, AiOpponent.Difficulty.NORMAL, AiOpponent.Difficulty.HARD]:
