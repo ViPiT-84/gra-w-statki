@@ -74,3 +74,12 @@ Każdy wybierał po 6 pomysłów.
 - Issues: #45 (wyjście), #46 (pasek statusu i łup).
 
 **Balans po zmianie** (`tools/balance_sim.gd`, 60 partii): BALANS OK. Odsetki wygranych bez zmian (łup nie wpływa na walkę). Ekonomia: pierwsze ulepszenie po 2 partiach, komplet po 33 (granice 25–100), średnio 108 monet za partię.
+
+## 2.4 „Seria i kulminacja”: ustalenia
+
+- **Seria trafień** (`BattleLoot.streak_bonus`, `GameSession.streak`): trafienie i zatopienie wydłużają serię, pudło i pancerz ją przerywają. Od 3. trafienia z rzędu +1 moneta za pole, od 6. +2. Pasek u góry pokazuje „SERIA ×N” z premią, a po przerwaniu „SERIA N · KONIEC”. Próg premii brzmi wyżej.
+- **Wstrząs kamery** przy każdym zatopieniu i **zwolnione tempo** (0,3 przez 0,9 s) przy ostatnim okręcie bitwy. Tryb spokojny wyłącza oba.
+- **Przekreślone nazwy** zatopionych okrętów na listach flot, kreska rysuje się od lewej (prośba kierownika z 13.12).
+- **Osiągnięcia** „Na fali” (6 z rzędu) i „Burza ogniowa” (10 z rzędu). Rekord serii w profilu to maksimum, nie suma.
+- **Balans:** BALANS OK, komplet ulepszeń po 33 partiach, średnio 110 monet za partię (2.3: 108).
+- Issues: #48 (seria i kulminacja), #49 (przekreślone nazwy).

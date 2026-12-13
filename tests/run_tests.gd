@@ -384,12 +384,46 @@ func test_battle_loot_live() -> void:
 				else:
 					check(e.loot == 0, "strzały wroga nie dają łupu")
 	check(session.player_won(), "cała flota wroga zatopiona")
-	check(session.loot == 50 and shown == 50, "łup z pełnej floty: 50 (jest %d, pokazany %d)" % [session.loot, shown])
+	# 20 pól i 10 zatopień to 50, a seria 20 trafień bez pudła dokłada 3×1 + 15×2 (wydanie 2.4).
+	check(session.loot == 83 and shown == 83, "łup z pełnej floty bez pudła: 83 (jest %d, pokazany %d)" % [session.loot, shown])
 	var summary := session.make_summary()
-	check(summary.loot == 50, "podsumowanie niesie łup")
-	check(RewardCalculator.compute(summary, 0).loot == 50, "nagroda wypłaca łup")
+	check(summary.loot == 83, "podsumowanie niesie łup")
+	check(RewardCalculator.compute(summary, 0).loot == 83, "nagroda wypłaca łup")
 	check(BattleLoot.estimate(20, 10) == 50, "łup odtworzony z liczników zgadza się z pełną flotą")
 	check(is_equal_approx(RewardCalculator.daily_factor(0), 1.0) and is_equal_approx(RewardCalculator.daily_factor(10), 0.25), "mnożnik dzienny")
+
+
+func test_hit_streak() -> void:
+	check(BattleLoot.streak_bonus(1) == 0 and BattleLoot.streak_bonus(2) == 0, "pierwsze dwa trafienia bez premii")
+	check(BattleLoot.streak_bonus(3) == 1 and BattleLoot.streak_bonus(5) == 1, "od 3. trafienia +1")
+	check(BattleLoot.streak_bonus(6) == 2 and BattleLoot.streak_bonus(20) == 2, "od 6. trafienia +2, nie więcej")
+	var session := GameSession.new(93)
+	session.randomize_player_fleet()
+	var big: Ship = null
+	for ship in session.enemy_board.ships:
+		if ship.length == 4:
+			big = ship
+	var loots: Array[int] = []
+	for cell in big.cells():
+		var e: ShotEvent = session.player_shoot(cell)[0]
+		loots.append(e.loot)
+	check(session.streak == 4, "cztery trafienia z rzędu (jest %d)" % session.streak)
+	check(loots == [1, 1, 2, 5], "łup w serii: 1, 1, 1+1, 4+1 (jest %s)" % str(loots))
+	# Pudło przerywa serię.
+	var water := Vector2i(-1, -1)
+	for y in 10:
+		for x in 10:
+			if water.x < 0 and session.enemy_board.ship_at(Vector2i(x, y)) == null and session.enemy_board.can_target(Vector2i(x, y)):
+				water = Vector2i(x, y)
+	var miss: ShotEvent = session.player_shoot(water)[0]
+	check(miss.streak == 0 and session.streak == 0 and session.best_streak == 4, "pudło zeruje serię, rekord zostaje")
+	check(int(session.make_summary().stats["best_streak"]) == 4, "rekord serii trafia do podsumowania")
+	var profile := PlayerProfile.new()
+	Progression.finish_match(profile, session.make_summary(), "2026-12-13")
+	var other := _summary(false, 10, 2, 0, AiOpponent.Difficulty.NORMAL)
+	other.stats = {"best_streak": 2}
+	Progression.finish_match(profile, other, "2026-12-13")
+	check(profile.stat("best_streak") == 4, "rekord serii w profilu to maksimum, nie suma")
 
 
 func test_ai_finishes_games_against_armored_fleets() -> void:
@@ -974,7 +1008,7 @@ func test_loadout_from_profile() -> void:
 func test_catalogs_are_consistent() -> void:
 	var ids := {}
 	var hidden := 0
-	var stat_keys := ["wins", "games", "sunk", "hard_wins", "sniper_wins", "quick_wins", "upgrades_bought", "armor_absorbed", "salvo_big_hits", "torpedo_sinks", "comebacks", "airstrike_sinks", "sonar_scans", "contract_stars", "skins_bought"]
+	var stat_keys := ["wins", "games", "sunk", "hard_wins", "sniper_wins", "quick_wins", "upgrades_bought", "armor_absorbed", "salvo_big_hits", "torpedo_sinks", "comebacks", "airstrike_sinks", "sonar_scans", "contract_stars", "skins_bought", "best_streak"]
 	for a in Achievements.CATALOG:
 		check(not ids.has(a["id"]), "id osiągnięcia jest unikalne: %s" % a["id"])
 		ids[a["id"]] = true

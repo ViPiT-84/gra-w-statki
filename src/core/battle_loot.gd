@@ -6,6 +6,10 @@ extends RefCounted
 
 const HIT_COINS := 1
 const SUNK_COINS := 3  # premia za zatopienie, ponad monetę za samo pole
+## Seria trafień (wydanie 2.4): od 3. trafienia z rzędu każde pole daje 1 monetę więcej,
+## od 6. dwie. Pudło i pancerz przerywają serię.
+const STREAK_STEP := 3
+const STREAK_MAX_BONUS := 2
 
 
 ## Monety za jeden rozstrzygnięty strzał gracza. Pudło i pancerz, który wytrzymał, nie płacą.
@@ -16,6 +20,11 @@ static func coins_for(result: BoardModel.ShotResult) -> int:
 		BoardModel.ShotResult.SUNK:
 			return HIT_COINS + SUNK_COINS
 	return 0
+
+
+## Dodatkowe monety za trafienie w serii (streak to długość serii razem z tym trafieniem).
+static func streak_bonus(streak: int) -> int:
+	return clampi(streak / STREAK_STEP, 0, STREAK_MAX_BONUS)
 
 
 ## Łup odtworzony z liczników, gdy podsumowanie go nie ma (starsze zapisy, testy).

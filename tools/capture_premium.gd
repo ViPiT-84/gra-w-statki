@@ -239,6 +239,28 @@ func _run() -> void:
 		game._fire_at_cursor()
 		for k in 30:
 			await _shot("79_lup_%02d" % k, 3)
+	if _wants("seria"):
+		# Wydanie 2.4: seria trafień w pasku u góry i premia za kolejne trafienia.
+		game.hud.hide_end()
+		game._back_to_menu()
+		game.rejs = false
+		game._new_game()
+		game._randomize_fleet()
+		game._start_battle()
+		game._set_view(CameraRig.View.DIORAMA)
+		game.director.camera_mode = AttackDirector.CameraMode.OFF
+		var big: Ship = null
+		for sh in game.session.enemy_board.ships:
+			if sh.length == 4:
+				big = sh
+		var k := 0
+		for c in big.cells():
+			game._cursor = c
+			game._refresh_cursor()
+			game._fire_at_cursor()
+			await _shot("80_seria_%d" % k, 25)
+			k += 1
+			await _shot("80_seria_%d_b" % k, 60)
 	if _wants("nowosci"):
 		game.hud.hide_end()
 		game._back_to_menu()

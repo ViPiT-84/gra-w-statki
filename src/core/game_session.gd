@@ -27,13 +27,16 @@ var charges: Dictionary = {}
 ## Ładunki przeciwnika (tylko Rejs, zależne od poziomu trudności).
 var enemy_charges: Dictionary = {}
 ## Liczniki z partii do osiągnięć.
-var stats: Dictionary = {"salvo_big_hits": 0, "torpedo_sinks": 0, "armor_absorbed": 0, "airstrike_sinks": 0, "sonar_scans": 0}
+var stats: Dictionary = {"salvo_big_hits": 0, "torpedo_sinks": 0, "armor_absorbed": 0, "airstrike_sinks": 0, "sonar_scans": 0, "best_streak": 0}
 ## Kontrakt (wydanie 1.4): id, limit strzałów gracza (0 = brak) i czy skończyła się amunicja.
 var contract_id := ""
 var shot_limit := 0
 var out_of_shots := false
 ## Łup z bitwy (wydanie 2.3): monety zebrane trafieniami, liczone od razu przy rozstrzygnięciu.
 var loot := 0
+## Seria trafień gracza z rzędu (wydanie 2.4) i najdłuższa seria w bitwie.
+var streak := 0
+var best_streak := 0
 var _over := false
 var _player_armored := false
 var _volley_counter := 0
@@ -160,6 +163,14 @@ func apply_outgoing(cell: Vector2i, result: BoardModel.ShotResult, ship_cells: A
 
 func _add_loot(event: ShotEvent) -> void:
 	event.loot = BattleLoot.coins_for(event.result)
+	if keeps_turn(event.result):
+		streak += 1
+		best_streak = maxi(best_streak, streak)
+		stats["best_streak"] = best_streak
+		event.loot += BattleLoot.streak_bonus(streak)
+	else:
+		streak = 0
+	event.streak = streak
 	loot += event.loot
 
 

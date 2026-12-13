@@ -16,6 +16,8 @@ var sound: Sound
 var player_grid: BoardGrid3D
 var enemy_grid: BoardGrid3D
 var speed := 1.0
+## Tryb spokojny: bez wstrząsu kamery i zwolnienia czasu (wydanie 2.4).
+var calm := false
 var cinematic := true
 var playing := false
 var skipping_all: bool:
@@ -65,6 +67,7 @@ func skip_current() -> void:
 
 func skip_all() -> void:
 	_skip_all = true
+	Engine.time_scale = 1.0
 	skip_current()
 
 
@@ -260,6 +263,9 @@ func _apply_result(event: ShotEvent, grid: BoardGrid3D, target: Vector3, with_ef
 					grid.show_marker(cell, BoardModel.CellState.SUNK)
 			if with_effects:
 				grid.add_child(AttackEffects.explosion(grid.to_local(target) + Vector3(0, 0.25, 0), true))
+				_shake(1.0 if event.ends_game else 0.6)
+				if event.ends_game:
+					_slow_motion()
 			else:
 				var node := grid.reveal_ship(event.ship, SUNK_TINT)
 				node.set_meta("sinking", true)
@@ -267,6 +273,37 @@ func _apply_result(event: ShotEvent, grid: BoardGrid3D, target: Vector3, with_ef
 				node.rotation.z = deg_to_rad(SUNK_TILT.y)
 				node.position.y = SUNK_DEPTH
 				grid.mark_wreck(event.ship, true)
+
+
+## Wstrząs kamery przy zatopieniu (wydanie 2.4): przesunięcie obrazu gasnące w pół sekundy.
+## Kamera ortogonalna potrzebuje większego przesunięcia niż bliska kamera dowódcy.
+func _shake(strength: float) -> void:
+	if calm or _skip_all:
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var amp := strength * (0.45 if cam.projection == Camera3D.PROJECTION_ORTHOGONAL else 0.07)
+	var t := create_tween()
+	t.tween_method(func(k: float):
+		if is_instance_valid(cam):
+			var a := amp * (1.0 - k)
+			cam.h_offset = sin(k * 71.0) * a
+			cam.v_offset = cos(k * 53.0) * a * 0.8,
+		0.0, 1.0, 0.5)
+	t.tween_callback(func():
+		if is_instance_valid(cam):
+			cam.h_offset = 0.0
+			cam.v_offset = 0.0)
+
+
+## Ostatni okręt bitwy idzie na dno w zwolnionym tempie (wydanie 2.4). Licznik czasu
+## ignoruje skalę czasu, więc zwolnienie trwa zawsze tyle samo.
+func _slow_motion() -> void:
+	if calm or _skip_all:
+		return
+	Engine.time_scale = 0.3
+	get_tree().create_timer(0.9, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
 
 
 static var _projectile_mesh: SphereMesh
