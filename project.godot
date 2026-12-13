@@ -7,7 +7,7 @@ config_version=5
 config/name="Gra w statki"
 config/description="Gra w statki: plansza 2D i izometryczna, sekwencje strzału w 3D."
 run/main_scene="res://scenes/main.tscn"
-config/version="3.1.0"
+config/version="3.2.0"
 config/icon="res://icon.svg"
 config/features=PackedStringArray("4.7", "Forward Plus")
 
@@ -54,4 +54,8 @@ sea_board_half={
 sea_board_calm={
 "type": "float",
 "value": 0.22
+}
+sea_sun_dir={
+"type": "vec3",
+"value": Vector3(0.3, 0.6, -0.7)
 }

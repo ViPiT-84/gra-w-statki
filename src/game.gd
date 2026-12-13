@@ -277,18 +277,25 @@ const TIMES_OF_DAY := [
 ## Jakość grafiki: niska (słabe komputery), średnia, wysoka. Zmienia wygładzanie krawędzi,
 ## SSAO, poświatę, jakość cieni i gęstość siatki fal.
 const QUALITY := [
-	{"msaa": Viewport.MSAA_DISABLED, "ssao": false, "glow": false, "shadows": 2048, "splits": DirectionalLight3D.SHADOW_ORTHOGONAL, "ocean": 100},
-	{"msaa": Viewport.MSAA_2X, "ssao": false, "glow": true, "shadows": 4096, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "ocean": 160},
-	{"msaa": Viewport.MSAA_2X, "ssao": true, "glow": true, "shadows": 4096, "splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "ocean": 260},
+	{"msaa": Viewport.MSAA_DISABLED, "smaa": false, "ssao": false, "glow": false, "ssr": false, "shadows": 2048, "splits": DirectionalLight3D.SHADOW_ORTHOGONAL, "ocean": 100},
+	{"msaa": Viewport.MSAA_2X, "smaa": false, "ssao": false, "glow": true, "ssr": false, "shadows": 4096, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "ocean": 160},
+	# Wysoka (od 3.2): odbicia w wodzie (SSR) nie działają z MSAA, więc krawędzie wygładza SMAA.
+	{"msaa": Viewport.MSAA_DISABLED, "smaa": true, "ssao": true, "glow": true, "ssr": true, "shadows": 4096, "splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "ocean": 260},
 ]
 
 
 func apply_quality(level: int) -> void:
 	var q: Dictionary = QUALITY[clampi(level, 0, QUALITY.size() - 1)]
 	get_viewport().msaa_3d = q.msaa
+	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if q.smaa else Viewport.SCREEN_SPACE_AA_DISABLED
 	var env := world_env.environment
 	env.ssao_enabled = q.ssao
 	env.glow_enabled = q.glow
+	# Odbicia okrętów i ognia w wodzie (wydanie 3.2); tylko w Forward+.
+	env.ssr_enabled = q.ssr
+	env.ssr_max_steps = 48
+	env.ssr_fade_in = 0.2
+	env.ssr_fade_out = 1.5
 	RenderingServer.directional_shadow_atlas_set_size(q.shadows, true)
 	sun.directional_shadow_mode = q.splits
 	ocean.set_detail(q.ocean)
@@ -297,6 +304,8 @@ func apply_quality(level: int) -> void:
 func apply_time_of_day(mode: int) -> void:
 	var t: Dictionary = TIMES_OF_DAY[clampi(mode, 0, TIMES_OF_DAY.size() - 1)]
 	sun.rotation_degrees = t.sun
+	# Kierunek do słońca dla wody (prześwit fal, wydanie 3.2).
+	RenderingServer.global_shader_parameter_set("sea_sun_dir", Basis.from_euler(sun.rotation).z.normalized())
 	sun.light_color = t.sun_color
 	sun.light_energy = t.energy
 	var env := world_env.environment
@@ -365,11 +374,15 @@ func _build_world() -> void:
 
 # ---------- przepływ gry ----------
 
+## Stałe ziarno partii (-1 = losowe). Używają go zrzuty porównawcze grafiki, żeby ujęcia były te same.
+var fixed_seed := -1
+
+
 func _prepare_session(force_sea := "") -> void:
 	if online:
 		_contract = {}
 	var use_sea := force_sea if force_sea != "" else (sea if _contract.is_empty() and not online and not _boss else Seas.BALTIC)
-	session = GameSession.new(-1, int(_contract["difficulty"]) if not _contract.is_empty() else _difficulty, online, use_sea)
+	session = GameSession.new(fixed_seed, int(_contract["difficulty"]) if not _contract.is_empty() else _difficulty, online, use_sea)
 	if _boss and not online and _contract.is_empty():
 		session.start_flagship(profile.make_loadout())
 	_apply_sea(session.sea)

@@ -10,6 +10,7 @@
 - Decyzje zespołu zapisujemy w `docs/decyzje/` (karta, głosy, wynik). Remis rozstrzyga kierownik projektu.
 - Menu nie może się przewijać: każdą zmianę menu sprawdza `godot --headless --script res://tools/menu_fit.gd` (również w CI).
 - Zmiany wyglądu sprawdzamy zrzutami: `xvfb-run -a godot --resolution 1600x900 --script res://tools/capture.gd -- /tmp/shots`.
+- Zmiany grafiki porównujemy ujęciami „przed i po”: `tools/capture_gfx.gd` w rendererze Forward+ (lavapipe, decyzja 023).
 - Gra sieciowa: węzeł `NetMatch` musi mieć ścieżkę `/root/Game/Net` u obu graczy (RPC). Każda strona rozstrzyga strzały w swoją flotę, przeciwnik dostaje tylko wynik. Zmiany protokołu sprawdzamy `tools/net_selftest.gd` (dwa procesy: `host` i `client`).
 - Plansze nie mają własnej geometrii: siatkę, podświetlenie i ślady rysuje shader `assets/shaders/ocean.gdshader` (klasa `Ocean`).
 - Wydania: tag `v*` uruchamia `.github/workflows/build.yml` (testy, test sieci, eksport trzech platform, publikacja). Notatki wydania muszą istnieć w `docs/wydania/<tag>.md`.
