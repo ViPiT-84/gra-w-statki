@@ -1,22 +1,20 @@
 class_name WhatsNew
 extends RefCounted
-## Okno „Co nowego” (decyzja 015, od wydania 3.0 także decyzja 020): podsumowanie drogi do 3.0.
+## Okno „Co nowego” (decyzja 015, od wydania 4.0 decyzja 023): podsumowanie drogi do 4.0.
 ## Pokazuje się raz po aktualizacji, potem jest dostępne z menu.
 
-const VERSION := "3.0"
+const VERSION := "4.0"
 
-## Każda pozycja: ikona (nazwa z GameIcon.Kind), tytuł, opis, wersja. Droga 2.3–3.0 (decyzje 019 i 020).
+## Każda pozycja: ikona (nazwa z GameIcon.Kind), tytuł, opis, wersja. Droga 3.1–4.0 (decyzje 022 i 023).
 const ITEMS := [
-	{"icon": "COIN", "title": "Łup na żywo", "text": "Monety wylatują z trafionego okrętu i wpadają na pasek statusu z brzękiem.", "since": "2.3"},
-	{"icon": "EXIT", "title": "Wyjście w menu", "text": "Duży przycisk wyjścia obok nowej gry, zawsze pod ręką.", "since": "2.3"},
-	{"icon": "STAR", "title": "Seria trafień", "text": "Trafienia z rzędu mnożą łup, zatopienie trzęsie kamerą, ostatni strzał w zwolnionym tempie.", "since": "2.4"},
-	{"icon": "CHEST", "title": "Port i zagadka floty", "text": "Nagroda dnia z kufrem co tydzień i codzienna zagadka logiczna.", "since": "2.5"},
-	{"icon": "ANCHOR", "title": "Nowe akweny", "text": "Morze Północne 12×12 i Atlantyk 14×14 z większą flotą i lepszą płacą.", "since": "2.6"},
-	{"icon": "SALVO", "title": "Własna bitwa", "text": "Salwy, rafy i miny: złóż własny mix zasad.", "since": "2.7"},
-	{"icon": "MEDAL", "title": "Wyzwania tygodnia", "text": "Trzy większe zadania na tydzień z medalami.", "since": "2.7"},
-	{"icon": "SHIP", "title": "Okręt flagowy", "text": "Pięciopolowy pancernik z paskiem życia i wielką premią raz dziennie.", "since": "2.8"},
-	{"icon": "SONAR", "title": "Karta kapitana", "text": "Twoje rekordy, galeria osiągnięć i trzy najbliższe cele.", "since": "3.0"},
-	{"icon": "CANNON", "title": "Wszystko z 2.0", "text": "Kariera, kampania, dowódcy, bronie, malowania, dziennik i powtórki.", "since": "1.1–2.0"},
+	{"icon": "ANCHOR", "title": "Ocean 2.0", "text": "Okręty i ogień odbijają się w wodzie, grzbiety fal prześwitują pod słońce, w ciszy morze jest jak lustro.", "since": "3.2"},
+	{"icon": "STAR", "title": "Światło i niebo", "text": "Chmury prześwietlone słońcem, mgła wolumetryczna w deszczu, pożary oświetlają pokład.", "since": "3.3"},
+	{"icon": "CANNON", "title": "Efekty", "text": "Wybuch z błyskiem i falą uderzeniową, plusk z koroną kropel, smuga za pociskiem.", "since": "3.4"},
+	{"icon": "SHIP", "title": "Okręty", "text": "Relingi, reflektory, mokry pas kadłuba, sól z bryzgów i inna rdza na każdym okręcie.", "since": "3.5"},
+	{"icon": "SONAR", "title": "Jakość Ultra", "text": "Nowy poziom jakości dla mocnych kart, a na start gra sama dobiera jakość do komputera.", "since": "4.0"},
+	{"icon": "EXIT", "title": "Porządek w menu", "text": "Pięć zakładek bez przewijania i „Zakończ bitwę” w menu podczas gry.", "since": "3.1"},
+	{"icon": "MEDAL", "title": "Karta kapitana", "text": "Rekordy, galeria osiągnięć i trzy najbliższe cele.", "since": "3.0"},
+	{"icon": "COIN", "title": "Wszystko z 3.0", "text": "Łup na żywo, serie, port, akweny, własna bitwa, wyzwania i okręt flagowy.", "since": "2.3–3.0"},
 ]
 
 

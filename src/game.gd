@@ -254,6 +254,11 @@ func _ready() -> void:
 	hud.tips_check.set_pressed_no_signal(profile.tips_on)
 	_apply_calm()
 	apply_time_of_day(settings.time_of_day)
+	# Pierwsze uruchomienie (4.0): jakość dobrana do karty graficznej i renderera.
+	if settings.quality < 0:
+		var forward_plus := RenderingServer.get_current_rendering_method() != "gl_compatibility"
+		settings.quality = QualityPick.for_device(int(RenderingServer.get_video_adapter_type()), forward_plus)
+		settings.save()
 	apply_quality(settings.quality)
 	_apply_display()
 	# Efekty i okręty przygotowane przy starcie, nie przy pierwszym kliknięciu czy wybuchu (2.0.1).
@@ -274,13 +279,16 @@ const TIMES_OF_DAY := [
 ]
 
 
-## Jakość grafiki: niska (słabe komputery), średnia, wysoka. Zmienia wygładzanie krawędzi,
-## SSAO, poświatę, jakość cieni i gęstość siatki fal.
+## Jakość grafiki: niska (słabe komputery), średnia, wysoka i Ultra (od 4.0). Zmienia wygładzanie
+## krawędzi, SSAO, poświatę, odbicia, mgłę wolumetryczną, jakość cieni i gęstość siatki fal.
 const QUALITY := [
 	{"msaa": Viewport.MSAA_DISABLED, "smaa": false, "ssao": false, "glow": false, "ssr": false, "volumetric": false, "soft": 0.0, "shadows": 2048, "splits": DirectionalLight3D.SHADOW_ORTHOGONAL, "ocean": 100},
 	{"msaa": Viewport.MSAA_2X, "smaa": false, "ssao": false, "glow": true, "ssr": false, "volumetric": false, "soft": 0.3, "shadows": 4096, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "ocean": 160},
 	# Wysoka (od 3.2): odbicia w wodzie (SSR) nie działają z MSAA, więc krawędzie wygładza SMAA.
 	{"msaa": Viewport.MSAA_DISABLED, "smaa": true, "ssao": true, "glow": true, "ssr": true, "volumetric": true, "soft": 0.6, "shadows": 4096, "splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "ocean": 260},
+	# Ultra (wydanie 4.0): pośrednie światło odbite (SSIL), dokładniejsze odbicia i cienie,
+	# gęstsza siatka fal. Dla mocnych kart; gra nigdy nie wybiera jej sama.
+	{"msaa": Viewport.MSAA_DISABLED, "smaa": true, "ssao": true, "glow": true, "ssr": true, "volumetric": true, "soft": 0.8, "shadows": 8192, "splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "ocean": 360, "ssil": true, "ssr_steps": 96, "fog_detail": true},
 ]
 
 
@@ -293,7 +301,9 @@ func apply_quality(level: int) -> void:
 	env.glow_enabled = q.glow
 	# Odbicia okrętów i ognia w wodzie (wydanie 3.2); tylko w Forward+.
 	env.ssr_enabled = q.ssr
-	env.ssr_max_steps = 48
+	env.ssr_max_steps = int(q.get("ssr_steps", 48))
+	env.ssil_enabled = bool(q.get("ssil", false))
+	RenderingServer.environment_set_volumetric_fog_volume_size(160 if q.get("fog_detail", false) else 64, 128 if q.get("fog_detail", false) else 64)
 	env.ssr_fade_in = 0.2
 	env.ssr_fade_out = 1.5
 	# Mgła wolumetryczna i miękkie cienie (wydanie 3.3): smugi światła w dymie i deszczu.

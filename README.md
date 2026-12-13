@@ -14,6 +14,7 @@
 - **Kamera dowódcy:** każdy strzał to krótka scena. Kamera namierza cel, pocisk leci, potem widzisz plusk, wybuch, pożar albo zatopienie.
 - **Ocean 2.0:** okręty i ogień odbijają się w wodzie, grzbiety fal prześwitują pod słońce, a w ciszy morze jest gładkie jak lustro.
 - **Światło i niebo:** chmury prześwietlone słońcem, mgła wolumetryczna w deszczu i płonące okręty, które oświetlają pokład i wodę.
+- **Grafika 4.0 i jakość Ultra:** cztery poziomy jakości (niska, średnia, wysoka, Ultra z globalnym oświetleniem SSIL i gęstszą mgłą). Przy pierwszym uruchomieniu gra sama dobiera jakość do karty graficznej.
 - **Pogoda i klimat bitwy:** cisza, wiatr, deszcz i sztorm z piorunami. Pod koniec bitwy niebo robi się czerwone, a muzyka groźna.
 - **Trzy akweny:** Bałtyk 10×10, Morze Północne 12×12 z 13 okrętami i Atlantyk 14×14 z 16 okrętami. Większe akweny odblokowujesz awansami.
 - **Własna bitwa:** salwa (tyle strzałów, ile masz okrętów), rafy i ukryte miny, do wyboru na każdym akwenie. Do tego wyzwania tygodnia.
@@ -53,6 +54,12 @@
 | ![Wybuch z falą uderzeniową](docs/zrzuty/efekty_wybuch.jpg) | ![Plusk z koroną i pierścieniem piany](docs/zrzuty/efekty_plusk.jpg) |
 
 ![Relingi, reflektory i mokry kadłub](docs/zrzuty/okrety_relingi.jpg)
+
+**Grafika 4.0, przed i po** (po lewej 3.1, po prawej 4.0 w jakości Ultra):
+
+![Zachód słońca: 3.1 i 4.0](docs/zrzuty/grafika_4_0_przed_po.jpg)
+
+![Zbliżenie: 3.1 i 4.0](docs/zrzuty/grafika_4_0_zblizenie.jpg)
 
 ![Bitwa o zachodzie słońca](docs/zrzuty/zachod.jpg)
 

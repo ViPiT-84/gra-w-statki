@@ -66,3 +66,12 @@ Kierownik przyjął rekomendację z decyzji 021: zostajemy w Godocie i podnosimy
 - **Kadłub:** mokry, błyszczący pas tuż nad wodą, mokra linia wodna, sól z bryzgów w plamach na dolnej części burty.
 - **Zużycie:** ilość rdzy i zacieków zależy od położenia okrętu, więc dwa takie same okręty nie wyglądają identycznie.
 - Issue: #71.
+
+## 4.0 „Szlif i presety”: ustalenia
+
+- **Jakość Ultra:** wszystko z wysokiej oraz globalne oświetlenie SSIL, odbicia SSR z 96 krokami, cienie 8192, gęstsza siatka oceanu (360) i dokładniejsza mgła wolumetryczna (160×128).
+- **Automatyczny dobór jakości** (`QualityPick`, logika w `src/core` z testem): przy pierwszym uruchomieniu karta dedykowana dostaje wysoką, zintegrowana średnią, a karta wirtualna lub programowa niską. Renderer zgodności nigdy nie dostaje więcej niż średnią. Ultra wybiera się tylko ręcznie.
+- **Menu:** cztery przyciski jakości (NISKA, ŚREDNIA, WYSOKA, ULTRA) z podpowiedzią, menu nadal mieści się bez przewijania (`menu_fit`).
+- **Co nowego 4.0:** podsumowanie całej drogi 3.2–4.0.
+- **Przed i po:** ujęcia `capture_gfx.gd` w 3.1 i 4.0 (Ultra), w README i `docs/zrzuty/grafika_4_0_*.jpg`.
+- Kolejna wersja wraca do rozgrywki według mapy pomysłów (decyzja 020).
