@@ -7,6 +7,8 @@ render_mode diffuse_burley, specular_schlick_ggx;
 // tryb 2: drewniany pokład (deski, uszczelnienia, słoje),
 // tryb 3: kadłub okrętu podwodnego (ciemna, matowa stal z pasami),
 // tryb 4: okna mostka (ciemne szkło w ramach, odbija niebo).
+// Wydanie 3.5 (decyzja 023): mokry, błyszczący pas kadłuba nad wodą, sól na burtach
+// i każdy okręt trochę inaczej zniszczony (ziarno z położenia okrętu).
 
 uniform int mode = 0;
 uniform vec4 base_color : source_color = vec4(0.43, 0.47, 0.51, 1.0);
@@ -21,6 +23,7 @@ uniform vec4 antifoul : source_color = vec4(0.47, 0.17, 0.13, 1.0);
 
 
 varying vec3 lp;
+varying float wear;
 
 float hash(vec2 p) {
 	p = fract(p * vec2(233.34, 851.73));
@@ -68,6 +71,9 @@ float camo(vec2 p) {
 
 void vertex() {
 	lp = VERTEX;
+	// Zużycie zależne od okrętu: ten sam szablon, inna rdza na każdym kadłubie.
+	vec3 origin = MODEL_MATRIX[3].xyz;
+	wear = 0.6 + 0.8 * fract(sin(dot(floor(origin.xz * 2.0), vec2(12.9898, 78.233))) * 43758.5453);
 }
 
 void fragment() {
@@ -98,13 +104,13 @@ void fragment() {
 			metal = 0.1;
 		} else if (lp.y < 0.02) {
 			col = vec3(0.09, 0.1, 0.11);
-			rough = 0.6;
+			rough = 0.25;
 		} else {
 			col = mix(base_color.rgb, pattern_color.rgb, camo(lp.xy)) * (1.0 + tone);
 			// Zacieki rdzy spływające z pokładu i otworów ściekowych.
 			float streak = fbm(vec2(lp.x * 70.0, lp.y * 2.5 + lp.z));
 			float from_top = smoothstep(0.02, 0.16, lp.y);
-			float rust_line = smoothstep(0.62, 0.8, streak) * from_top * rust;
+			float rust_line = smoothstep(0.62, 0.8, streak) * from_top * rust * wear;
 			col = mix(col, vec3(0.36, 0.2, 0.11), rust_line * 0.75);
 			// Rząd iluminatorów pod pokładem (tylko w przedniej i środkowej części).
 			vec2 ph = vec2(fract(lp.x / 0.055) - 0.5, (lp.y - 0.075) / 0.055);
@@ -114,6 +120,13 @@ void fragment() {
 			// Brud tuż nad linią wody.
 			col *= 1.0 - (1.0 - smoothstep(0.02, 0.06, lp.y)) * 0.25 * fbm(lp.xz * 25.0);
 			rough = 0.5 + rust_line * 0.3;
+			// Sól z bryzgów: jasny nalot w plamach na dolnej części burty.
+			float salt = smoothstep(0.55, 0.75, fbm(lp.xz * 18.0 + lp.y * 9.0)) * (1.0 - smoothstep(0.03, 0.11, lp.y));
+			col = mix(col, vec3(0.78, 0.8, 0.8), salt * 0.18);
+			// Mokry pas tuż nad wodą: ciemniejszy i błyszczący.
+			float wet = 1.0 - smoothstep(0.02, 0.07, lp.y);
+			col *= 1.0 - wet * 0.18;
+			rough = mix(rough, 0.18, wet);
 		}
 		col *= 1.0 - seams * 0.12;
 	} else if (mode == 2) {
@@ -156,7 +169,7 @@ void fragment() {
 		float tone = (hash(floor(uv / panel)) - 0.5) * 0.015;
 		float grime = fbm(uv * 30.0) * 0.12;
 		col = mix(base_color.rgb, pattern_color.rgb, camo(uv) * (1.0 - step(0.7, wn.y))) * (1.0 + tone - grime);
-		float streak = smoothstep(0.65, 0.85, fbm(vec2(uv.x * 80.0, uv.y * 3.0))) * rust * 0.5;
+		float streak = smoothstep(0.65, 0.85, fbm(vec2(uv.x * 80.0, uv.y * 3.0))) * rust * 0.5 * wear;
 		col = mix(col, vec3(0.32, 0.2, 0.12), streak * (1.0 - wn.y));
 		col *= 1.0 - seams * 0.08;
 		height -= seams * 0.5;

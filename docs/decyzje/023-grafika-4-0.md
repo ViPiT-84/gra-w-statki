@@ -58,3 +58,11 @@ Kierownik przyjął rekomendację z decyzji 021: zostajemy w Godocie i podnosimy
 - **Wydajność:** pierścienie na wodzie mają wspólną siatkę i materiał (na kolor), a gasną przez przezroczystość instancji. `perf_probe`: 30 efektów w ok. 2–3 ms (wcześniej ok. 10 ms).
 - Nowe ujęcia w `capture_gfx.gd`: `efekty` (błysk, wybuch, plusk).
 - Issue: #69.
+
+## 3.5 „Okręty”: ustalenia
+
+- **Relingi** wzdłuż obu burt: słupki co 7,5 cm i dwie linki po linii pokładu (z uniesieniem dziobu). Części łączą się z resztą okrętu w jedną siatkę, więc nie dokładają wywołań rysowania.
+- **Reflektory** po obu stronach mostka (okręty od niszczyciela w górę).
+- **Kadłub:** mokry, błyszczący pas tuż nad wodą, mokra linia wodna, sól z bryzgów w plamach na dolnej części burty.
+- **Zużycie:** ilość rdzy i zacieków zależy od położenia okrętu, więc dwa takie same okręty nie wyglądają identycznie.
+- Issue: #71.
