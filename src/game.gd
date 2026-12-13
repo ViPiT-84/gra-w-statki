@@ -277,10 +277,10 @@ const TIMES_OF_DAY := [
 ## Jakość grafiki: niska (słabe komputery), średnia, wysoka. Zmienia wygładzanie krawędzi,
 ## SSAO, poświatę, jakość cieni i gęstość siatki fal.
 const QUALITY := [
-	{"msaa": Viewport.MSAA_DISABLED, "smaa": false, "ssao": false, "glow": false, "ssr": false, "shadows": 2048, "splits": DirectionalLight3D.SHADOW_ORTHOGONAL, "ocean": 100},
-	{"msaa": Viewport.MSAA_2X, "smaa": false, "ssao": false, "glow": true, "ssr": false, "shadows": 4096, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "ocean": 160},
+	{"msaa": Viewport.MSAA_DISABLED, "smaa": false, "ssao": false, "glow": false, "ssr": false, "volumetric": false, "soft": 0.0, "shadows": 2048, "splits": DirectionalLight3D.SHADOW_ORTHOGONAL, "ocean": 100},
+	{"msaa": Viewport.MSAA_2X, "smaa": false, "ssao": false, "glow": true, "ssr": false, "volumetric": false, "soft": 0.3, "shadows": 4096, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "ocean": 160},
 	# Wysoka (od 3.2): odbicia w wodzie (SSR) nie działają z MSAA, więc krawędzie wygładza SMAA.
-	{"msaa": Viewport.MSAA_DISABLED, "smaa": true, "ssao": true, "glow": true, "ssr": true, "shadows": 4096, "splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "ocean": 260},
+	{"msaa": Viewport.MSAA_DISABLED, "smaa": true, "ssao": true, "glow": true, "ssr": true, "volumetric": true, "soft": 0.6, "shadows": 4096, "splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "ocean": 260},
 ]
 
 
@@ -296,6 +296,10 @@ func apply_quality(level: int) -> void:
 	env.ssr_max_steps = 48
 	env.ssr_fade_in = 0.2
 	env.ssr_fade_out = 1.5
+	# Mgła wolumetryczna i miękkie cienie (wydanie 3.3): smugi światła w dymie i deszczu.
+	env.volumetric_fog_enabled = q.volumetric
+	sun.light_angular_distance = q.soft
+	sun.shadow_blur = 1.0 + q.soft
 	RenderingServer.directional_shadow_atlas_set_size(q.shadows, true)
 	sun.directional_shadow_mode = q.splits
 	ocean.set_detail(q.ocean)
@@ -347,6 +351,18 @@ func _build_world() -> void:
 	env.fog_depth_curve = 1.6
 	env.fog_sky_affect = 0.0
 	env.ssao_enabled = true
+	# Mgła wolumetryczna (wydanie 3.3): bardzo rzadka przy ładnej pogodzie, gęstsza w deszczu.
+	# Gęstość ustawia WeatherFx; tu kształt: rozpraszanie w przód daje smugi pod słońce.
+	env.volumetric_fog_density = 0.003
+	env.volumetric_fog_anisotropy = 0.55
+	env.volumetric_fog_length = 90.0
+	env.volumetric_fog_detail_spread = 2.0
+	env.volumetric_fog_sky_affect = 0.0
+	env.volumetric_fog_ambient_inject = 0.4
+	# Delikatne podbicie nasycenia i kontrastu (zamiast płaskiego obrazu z AgX).
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.08
+	env.adjustment_contrast = 1.04
 	var world := WorldEnvironment.new()
 	world_env = world
 	world.environment = env

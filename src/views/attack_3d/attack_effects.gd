@@ -239,6 +239,9 @@ static func burning(at: Vector3) -> Node3D:
 	smoke.position.y = 0.25
 	smoke.emitting = true
 	root.add_child(smoke)
+	var glow := FireLight.new()
+	glow.position.y = 0.15
+	root.add_child(glow)
 	return root
 
 

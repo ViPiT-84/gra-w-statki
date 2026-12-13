@@ -202,7 +202,7 @@ void fragment() {
 	vec2 tilt = (n2.rg - 0.5) * 1.1 + (n1.rg - 0.5) * 0.5;
 	vec3 fine_n = normalize(vec3(tilt.x, 1.0, tilt.y));
 	vec3 refl = reflect(-view_dir, fine_n);
-	float glint = pow(clamp(dot(refl, sun), 0.0, 1.0), 400.0) * (1.0 - foam_amount) * (1.0 - board_tint * 0.6);
+	float glint = pow(clamp(dot(refl, sun), 0.0, 1.0), 400.0) * (1.0 - foam_amount) * (1.0 - board_tint * 0.6) * (1.0 - rough_sea);
 	EMISSION = overlay * 0.9 + vec3(1.0, 0.95, 0.85) * glint * 4.0 * clamp(sun.y * 3.0, 0.0, 1.0);
 	ROUGHNESS = mix(mix(0.04, 0.09, patch), 0.7, foam_amount);
 	METALLIC = 0.0;
