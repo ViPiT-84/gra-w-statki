@@ -340,4 +340,6 @@ func _make_projectile() -> Node3D:
 	light.light_energy = 2.0
 	light.omni_range = 2.5
 	root.add_child(light)
+	# Smuga dymu i iskier za pociskiem (wydanie 3.4); cząstki w układzie świata zostają w powietrzu.
+	root.add_child(AttackEffects.shell_trail())
 	return root
