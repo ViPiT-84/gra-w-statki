@@ -72,3 +72,13 @@ Każdy wybierał po 5 pomysłów.
 - **Osiągnięcia:** „Stały bywalec” (7 odbiorów) i „Szyfrant” (5 zagadek).
 - **Ekonomia:** port daje średnio ok. 73 monety dziennie plus zagadka 80. Przy 5 partiach dziennie to ok. 25% więcej monet z dnia; to celowa nagroda za powrót, a nie za granie. Bilans bitew bez zmian (port nie zmienia nagród za partię).
 - Issues: #51 (port i skrzynia), #52 (zagadka floty).
+
+## 2.6 „Nowe akweny”: ustalenia
+
+- **Akweny** (`Seas`): Bałtyk 10×10 i 10 okrętów (klasyka), Morze Północne 12×12 i 13 okrętów (od stopnia Bosman), Atlantyk 14×14 i 16 okrętów (od stopnia Podporucznik). Gęstość floty 16–20% pól.
+- `GameSession` dostaje akwen: rozmiar plansz, flotę gracza i wroga, flotę, której szuka AI (`AiOpponent.fleet`). Kampania i gra sieciowa zostają na Bałtyku.
+- **Widok:** plansze odsuwają się od środka, kadr kamery rośnie z rozmiarem (`CameraRig.board_scale`), shader dostaje `sea_board_half`, kolumny do litery N. Listy flot powyżej 10 okrętów mają ciaśniejsze wiersze.
+- **Nagroda:** podstawa ×1,3 na Morzu Północnym i ×1,6 na Atlantyku, łup rośnie sam z liczbą pól (25 i 31 pól zamiast 20).
+- **Powtórki** pamiętają akwen.
+- Wybór w zakładce GRAJ, sekcja „Akwen”; zablokowane akweny pokazują wymagany stopień.
+- Issue: #54.

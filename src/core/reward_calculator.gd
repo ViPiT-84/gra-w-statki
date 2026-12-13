@@ -17,7 +17,7 @@ const FIRST_WIN_BONUS := 75
 
 static func compute(summary: MatchSummary, games_today: int) -> Reward:
 	var reward := Reward.new()
-	reward.base = int(BASE.get(summary.difficulty, 60))
+	reward.base = roundi(int(BASE.get(summary.difficulty, 40)) * Seas.pay(summary.sea))
 	reward.loot = summary.loot if summary.loot >= 0 else BattleLoot.estimate(summary.cells_hit, summary.sunk)
 	var raw := reward.base + reward.loot
 	if summary.won:

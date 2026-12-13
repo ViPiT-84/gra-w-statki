@@ -11,6 +11,8 @@ const HIT_WEIGHT := 25
 const NORMAL_SLOPPINESS := 0.25
 
 var difficulty: Difficulty
+## Skład floty, której szuka przeciwnik (wydanie 2.6: zależy od akwenu).
+var fleet: Array[int] = FleetRules.CLASSIC_FLEET
 var _rng := RandomNumberGenerator.new()
 var _targets: Array[Vector2i] = []
 var _current_hits: Array[Vector2i] = []
@@ -118,7 +120,7 @@ func _choose_by_density(board: BoardModel) -> Vector2i:
 
 func _remaining_lengths(board: BoardModel) -> Array[int]:
 	var remaining: Array[int] = []
-	remaining.assign(FleetRules.CLASSIC_FLEET)
+	remaining.assign(fleet)
 	for ship in board.ships:
 		if ship.is_sunk():
 			remaining.erase(ship.length)

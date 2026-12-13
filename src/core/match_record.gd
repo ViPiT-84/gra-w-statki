@@ -19,8 +19,8 @@ static func snapshot_board(board: BoardModel) -> Array:
 	return out
 
 
-static func restore_board(data: Variant) -> BoardModel:
-	var board := BoardModel.new()
+static func restore_board(data: Variant, size := FleetRules.BOARD_SIZE) -> BoardModel:
+	var board := BoardModel.new(size)
 	if typeof(data) != TYPE_ARRAY:
 		return board
 	for entry in data:
@@ -51,6 +51,7 @@ static func make(session: GameSession, fleets: Dictionary, shots: Array, turns: 
 		"difficulty": int(session.ai.difficulty),
 		"mode": int(session.mode),
 		"contract": session.contract_id,
+		"sea": session.sea,
 		"won": session.player_won(),
 		"turns": turns,
 		"shots": session.player_shots,
@@ -66,8 +67,9 @@ static func make(session: GameSession, fleets: Dictionary, shots: Array, turns: 
 ## Odbudowa partii: {player: BoardModel, enemy: BoardModel, events: Array[ShotEvent]}.
 ## Strzały, które na odbudowanej planszy są niedozwolone (uszkodzony zapis), są pomijane.
 static func replay(record: Dictionary) -> Dictionary:
-	var player := restore_board(record.get("player", []))
-	var enemy := restore_board(record.get("enemy", []))
+	var size := Seas.size_of(str(record.get("sea", Seas.BALTIC)))
+	var player := restore_board(record.get("player", []), size)
+	var enemy := restore_board(record.get("enemy", []), size)
 	var events: Array[ShotEvent] = []
 	var raw_log: Variant = record.get("log", [])
 	if typeof(raw_log) == TYPE_ARRAY:
@@ -87,7 +89,7 @@ static func replay(record: Dictionary) -> Dictionary:
 			if board.all_sunk():
 				event.ends_game = true
 				break
-	return {"player": player, "enemy": enemy, "events": events}
+	return {"player": player, "enemy": enemy, "events": events, "sea": str(record.get("sea", Seas.BALTIC))}
 
 
 static func is_valid(record: Variant) -> bool:

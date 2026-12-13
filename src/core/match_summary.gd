@@ -23,3 +23,4 @@ func accuracy() -> float:
 var contract_id := ""  # kontrakt kampanii (wydanie 1.4), pusty poza kampanią
 var commander := ""  # dowódca w tej bitwie (wydanie 1.5)
 var loot := -1  # łup z bitwy (wydanie 2.3), -1 = nieznany, liczony z trafień
+var sea := "baltyk"  # akwen (wydanie 2.6)

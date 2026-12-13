@@ -297,6 +297,41 @@ func _run() -> void:
 		await _shot("87_zagadka_rozwiazana", 30)
 		game.hud.puzzle.close()
 		game.hud.port.close()
+	if _wants("akweny"):
+		# Wydanie 2.6: wybór akwenu w menu, Morze Północne 12×12 i Atlantyk 14×14.
+		game.hud.hide_end()
+		game._back_to_menu()
+		profile.xp = int(Career.RANKS[4]["xp"]) + 50
+		game.hud.refresh_wallet(profile)
+		(game.hud.sea_buttons[Seas.NORTH] as Button).emit_signal("pressed")
+		await _shot("88_menu_akwen", 20)
+		game.rejs = false
+		game._new_game()
+		await _shot("89_polnocne_rozstawienie", 40)
+		game._randomize_fleet()
+		game._start_battle()
+		game._set_view(CameraRig.View.DIORAMA)
+		await _shot("90_polnocne_bitwa", 40)
+		game._back_to_menu()
+		profile.xp = int(Career.RANKS[7]["xp"])
+		game.hud.refresh_wallet(profile)
+		(game.hud.sea_buttons[Seas.ATLANTIC] as Button).button_pressed = true
+		(game.hud.sea_buttons[Seas.ATLANTIC] as Button).emit_signal("pressed")
+		game._new_game()
+		game._randomize_fleet()
+		game._start_battle()
+		game.director.camera_mode = AttackDirector.CameraMode.OFF
+		for i in 30:
+			var cell := Vector2i((i * 7) % 14, (i * 5) % 14)
+			if game.session.enemy_board.can_target(cell) and game.state == game.State.PLAYER_TURN:
+				game._cursor = cell
+				game._fire_at_cursor()
+				await _shot("_tmp", 2)
+				while game.state != game.State.PLAYER_TURN and game.state != game.State.OVER:
+					await process_frame
+		await _shot("91_atlantyk_bitwa", 40)
+		game._set_view(CameraRig.View.MAP)
+		await _shot("92_atlantyk_mapa", 40)
 	if _wants("nowosci"):
 		game.hud.hide_end()
 		game._back_to_menu()

@@ -40,6 +40,7 @@ signal tips_toggled(on: bool)
 ## Moneta łupu wpadła do paska u góry (index: która z kolei w tym strzale, do wysokości dźwięku).
 signal coin_landed(index: int)
 signal port_requested
+signal sea_selected(id: String)
 
 const FEED_SHADER := preload("res://assets/shaders/feed_overlay.gdshader")
 const SIDE_WIDTH := 280
@@ -118,6 +119,10 @@ var whats_new: WhatsNewPanel
 var port: DailyPort
 var puzzle: PuzzlePanel
 var port_button: Button
+## Akweny (wydanie 2.6): przyciski wyboru i opis.
+var sea_buttons: Dictionary = {}
+var sea_note: Label
+var _sea := Seas.BALTIC
 var tip_card: PanelContainer
 var _tip_title: Label
 var _tip_text: Label
@@ -1092,6 +1097,24 @@ func _build_play_tab(page: VBoxContainer) -> void:
 		b.pressed.connect(func(): difficulty_selected.emit(d))
 		diff_row.add_child(b)
 	page.add_child(diff_row)
+	page.add_child(_menu_section("Akwen"))
+	var sea_row := HBoxContainer.new()
+	sea_row.add_theme_constant_override("separation", 4)
+	var sea_group := ButtonGroup.new()
+	for entry in Seas.LIST:
+		var id: String = entry["id"]
+		var b := _toggle(str(entry["name"]).to_upper(), sea_group)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.button_pressed = id == Seas.BALTIC
+		b.pressed.connect(func():
+			_sea = id
+			_describe_sea(-1)
+			sea_selected.emit(id))
+		sea_row.add_child(b)
+		sea_buttons[id] = b
+	page.add_child(sea_row)
+	sea_note = _muted("")
+	page.add_child(sea_note)
 	page.add_child(_menu_section("Tryb gry"))
 	var mode_row := HBoxContainer.new()
 	mode_row.add_theme_constant_override("separation", 4)
@@ -1930,6 +1953,7 @@ func refresh_wallet(profile: PlayerProfile) -> void:
 	status_rank.rank = rank
 	status_rank.tooltip_text = Career.rank_name(rank)
 	_refresh_port_button(profile)
+	_describe_sea(rank)
 	show_streak(0, 0)
 	rank_badge.rank = rank
 	rank_label.text = Career.rank_name(rank).to_upper()
@@ -1939,6 +1963,34 @@ func refresh_wallet(profile: PlayerProfile) -> void:
 	_refresh_missions(profile)
 	campaign_button.text = "KAMPANIA  ·  KONTRAKTY   %d/%d ★" % [Contracts.total_stars(profile.contract_stars), Contracts.CAMPAIGN.size() * 3]
 	rank_xp_label.text = "%d XP · najwyższy stopień" % profile.xp if Career.is_max(rank) else "%d / %d XP do awansu" % [prog.x, prog.y]
+
+
+## Opis akwenu i blokady według stopnia (rank -1 = bez zmiany blokad).
+var _sea_rank := 0
+
+
+func _describe_sea(rank: int) -> void:
+	if rank >= 0:
+		_sea_rank = rank
+		for id in sea_buttons:
+			var b: Button = sea_buttons[id]
+			var open := Seas.is_unlocked(id, rank)
+			b.disabled = not open
+			b.tooltip_text = str(Seas.find(id)["desc"]) if open else "Odblokujesz w stopniu: %s" % Career.rank_name(Seas.required_rank(id))
+			if not open and _sea == id:
+				_sea = Seas.BALTIC
+				(sea_buttons[Seas.BALTIC] as Button).button_pressed = true
+				sea_selected.emit(Seas.BALTIC)
+	var text := str(Seas.find(_sea)["desc"])
+	if _sea != Seas.BALTIC:
+		text += " Nagroda za bitwę ×%.1f." % Seas.pay(_sea)
+	var locked: Array[String] = []
+	for entry in Seas.LIST:
+		if not Seas.is_unlocked(entry["id"], _sea_rank):
+			locked.append("%s od stopnia %s" % [entry["name"], Career.rank_name(int(entry["rank"]))])
+	if not locked.is_empty():
+		text += "\n" + ", ".join(locked) + "."
+	sea_note.text = text
 
 
 func _refresh_port_button(profile: PlayerProfile) -> void:

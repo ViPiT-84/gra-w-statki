@@ -468,6 +468,42 @@ func test_fleet_puzzle() -> void:
 	check(FleetPuzzle.reward(prof, "2026-12-13").is_empty(), "nagroda za zagadkę raz dziennie")
 
 
+func test_seas() -> void:
+	check(Seas.size_of(Seas.BALTIC) == 10 and Seas.fleet_of(Seas.BALTIC) == FleetRules.CLASSIC_FLEET, "Bałtyk to klasyczne zasady")
+	check(Seas.is_unlocked(Seas.BALTIC, 0) and not Seas.is_unlocked(Seas.ATLANTIC, 0), "Atlantyk zablokowany na starcie")
+	check(Seas.is_unlocked(Seas.ATLANTIC, Seas.required_rank(Seas.ATLANTIC)), "stopień odblokowuje Atlantyk")
+	check(Seas.find("nieznany")["id"] == Seas.BALTIC, "nieznany akwen to Bałtyk")
+	for id in [Seas.NORTH, Seas.ATLANTIC]:
+		var density := float(Seas.cells_of(id)) / float(Seas.size_of(id) * Seas.size_of(id))
+		check(density > 0.14 and density < 0.22, "%s: gęstość floty %.2f" % [id, density])
+		for difficulty in [AiOpponent.Difficulty.EASY, AiOpponent.Difficulty.HARD]:
+			var session := GameSession.new(40 + difficulty, difficulty, false, id)
+			session.randomize_player_fleet()
+			check(session.player_board.size == Seas.size_of(id) and session.enemy_board.ships.size() == Seas.fleet_of(id).size(), "%s: plansze i flota" % id)
+			# Gracz strzela po kolei, przeciwnik odpowiada; partia musi się skończyć.
+			var guard := 0
+			while not session.is_over() and guard < 400:
+				guard += 1
+				var cell := Vector2i(guard % session.enemy_board.size, (guard / session.enemy_board.size) % session.enemy_board.size)
+				if session.enemy_board.can_target(cell):
+					session.player_shoot(cell)
+			check(session.is_over(), "%s, poziom %d: partia się kończy" % [id, difficulty])
+	var s1 := _summary(true, 100, 30, 16, AiOpponent.Difficulty.NORMAL)
+	s1.sea = Seas.ATLANTIC
+	s1.loot = 0
+	check(RewardCalculator.compute(s1, 0).base == roundi(40 * Seas.pay(Seas.ATLANTIC)), "Atlantyk płaci więcej")
+	# Powtórka pamięta akwen.
+	var session := GameSession.new(5, AiOpponent.Difficulty.NORMAL, false, Seas.NORTH)
+	session.randomize_player_fleet()
+	var fleets := {"player": MatchRecord.snapshot_board(session.player_board), "enemy": MatchRecord.snapshot_board(session.enemy_board)}
+	var c: Vector2i = session.enemy_board.ships[0].cells()[0]
+	var shots := [MatchRecord.shot_entry(session.player_shoot(c)[0])]
+	var rep := MatchRecord.replay(MatchRecord.make(session, fleets, shots, 1, "2026-12-13"))
+	check(rep["sea"] == Seas.NORTH and (rep["enemy"] as BoardModel).size == 12, "powtórka odbudowuje plansze 12×12")
+	check((rep["enemy"] as BoardModel).ships.size() == 13, "powtórka odbudowuje całą flotę Morza Północnego")
+	check(GameSession.new(1, AiOpponent.Difficulty.NORMAL, true, Seas.ATLANTIC).sea == Seas.BALTIC, "gra sieciowa zawsze na Bałtyku")
+
+
 func test_ai_finishes_games_against_armored_fleets() -> void:
 	var rng := RandomNumberGenerator.new()
 	for difficulty in [AiOpponent.Difficulty.EASY, AiOpponent.Difficulty.NORMAL, AiOpponent.Difficulty.HARD]:

@@ -7,6 +7,10 @@ var _rows: Array[Dictionary] = []
 var _count_label: Label
 var _own := true
 var _last_hits: Dictionary = {}
+var _box: VBoxContainer
+var _fleet: Array[int] = []
+## Duże floty (wydanie 2.6) mają ciaśniejsze wiersze, żeby obie listy zmieściły się w kolumnie.
+var _compact := false
 
 
 func setup(title: String, own: bool) -> void:
@@ -25,8 +29,23 @@ func setup(title: String, own: bool) -> void:
 	count_row.add_theme_constant_override("margin_bottom", 4)
 	count_row.add_child(_count_label)
 	box.add_child(count_row)
-	for length in FleetRules.CLASSIC_FLEET:
-		box.add_child(_make_row(length))
+	_box = box
+	set_fleet(FleetRules.CLASSIC_FLEET)
+
+
+## Ustawia skład floty (akwen, wydanie 2.6) i buduje wiersze od nowa.
+func set_fleet(fleet: Array[int]) -> void:
+	if fleet == _fleet:
+		set_state({})
+		return
+	_fleet = fleet.duplicate()
+	_compact = fleet.size() > 10
+	for r in _rows:
+		(r.root as Control).queue_free()
+	_rows.clear()
+	_last_hits.clear()
+	for length in fleet:
+		_box.add_child(_make_row(length))
 	set_state({})
 
 
@@ -34,15 +53,15 @@ func _make_row(length: int) -> Control:
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 12)
 	margin.add_theme_constant_override("margin_right", 12)
-	margin.add_theme_constant_override("margin_top", 3)
-	margin.add_theme_constant_override("margin_bottom", 3)
+	margin.add_theme_constant_override("margin_top", 0 if _compact else 3)
+	margin.add_theme_constant_override("margin_bottom", 0 if _compact else 3)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	margin.add_child(row)
 	var name := Label.new()
 	name.text = ShipMeshFactory.CLASS_NAMES[length]
 	name.custom_minimum_size.x = 104
-	name.add_theme_font_size_override("font_size", 15)
+	name.add_theme_font_size_override("font_size", 13 if _compact else 15)
 	row.add_child(name)
 	# Przekreślenie nazwy zatopionego okrętu (wydanie 2.4): kreska rysuje się od lewej.
 	var strike := ColorRect.new()
@@ -110,7 +129,7 @@ func set_state(state: Dictionary) -> void:
 			strike.visible = true
 			var name_label: Label = r.name
 			var font := name_label.get_theme_font("font")
-			strike.offset_right = font.get_string_size(name_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 2.0
+			strike.offset_right = font.get_string_size(name_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13 if _compact else 15).x + 2.0
 			strike.pivot_offset = Vector2.ZERO
 			if is_visible_in_tree() and hits > int(_last_hits.get(i, 0)):
 				strike.scale.x = 0.0

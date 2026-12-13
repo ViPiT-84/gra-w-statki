@@ -5,12 +5,15 @@ extends Node3D
 
 enum State { MENU, PLACEMENT, WAITING, PLAYER_TURN, ENEMY_TURN, ANIMATING, OVER }
 
-const BOARD_OFFSET := 6.6
+const BOARD_OFFSET := 6.6  # środek planszy 10×10; większe akweny odsuwają plansze (wydanie 2.6)
 const DIFFICULTY_NAMES := {AiOpponent.Difficulty.EASY: "łatwy", AiOpponent.Difficulty.NORMAL: "normalny", AiOpponent.Difficulty.HARD: "trudny"}
 
 var _menu_cell := Vector2i(-1, -1)
 var state: State = State.MENU
 var session: GameSession
+## Wybrany akwen (wydanie 2.6). Kampania i gra sieciowa są zawsze na Bałtyku.
+var sea := Seas.BALTIC
+var _buoys: Array[Node3D] = []
 var rig: CameraRig
 var director: AttackDirector
 var sound: Sound
@@ -201,6 +204,7 @@ func _ready() -> void:
 	hud.coin_landed.connect(func(i: int): sound.play("coin", -9.0, 0.02, 1.0 + 0.05 * mini(i, 9)))
 	UiTheme.hover_callback = func(): sound.play("hover", -14.0, 0.08)
 	hud.difficulty_selected.connect(func(d: AiOpponent.Difficulty): _difficulty = d)
+	hud.sea_selected.connect(func(id: String): sea = id)
 	hud.rejs_selected.connect(func(on: bool): rejs = on)
 	hud.shipyard_requested.connect(func(): hud.shipyard.open(profile))
 	hud.shipyard.changed.connect(_on_profile_changed)
@@ -331,6 +335,7 @@ func _build_world() -> void:
 	for i in 7:
 		var buoy := Node3D.new()
 		buoy.position = Vector3(0, 0.02, -4.5 + i * 1.5)
+		_buoys.append(buoy)
 		ShipMeshFactory._cyl(buoy, 0.07, 0.12, 0.2, Vector3(0, 0.05, 0), buoy_red)
 		ShipMeshFactory._cyl(buoy, 0.03, 0.06, 0.12, Vector3(0, 0.21, 0), buoy_white)
 		add_child(buoy)
@@ -338,10 +343,12 @@ func _build_world() -> void:
 
 # ---------- przepływ gry ----------
 
-func _prepare_session() -> void:
+func _prepare_session(force_sea := "") -> void:
 	if online:
 		_contract = {}
-	session = GameSession.new(-1, int(_contract["difficulty"]) if not _contract.is_empty() else _difficulty, online)
+	var use_sea := force_sea if force_sea != "" else (sea if _contract.is_empty() and not online else Seas.BALTIC)
+	session = GameSession.new(-1, int(_contract["difficulty"]) if not _contract.is_empty() else _difficulty, online, use_sea)
+	_apply_sea(session.sea)
 	if not _contract.is_empty():
 		session.start_contract(_contract, profile.make_loadout())
 	elif rejs and not online:
@@ -371,6 +378,25 @@ func _prepare_session() -> void:
 	hud.clear_log()
 	hud.set_turn_number(0)
 	_refresh_cards()
+
+
+## Plansze, kamera, boje i listy flot dopasowane do akwenu (wydanie 2.6).
+func _apply_sea(id: String) -> void:
+	var size := Seas.size_of(id)
+	var offset := BOARD_OFFSET + (size - FleetRules.BOARD_SIZE) * 0.5
+	player_grid.size = size
+	enemy_grid.size = size
+	player_grid.position.x = -offset
+	enemy_grid.position.x = offset
+	RenderingServer.global_shader_parameter_set("sea_board_half", size * 0.5)
+	for i in _buoys.size():
+		_buoys[i].position.z = (-4.5 + i * 1.5) * size / float(FleetRules.BOARD_SIZE)
+	var scale := float(offset * 2.0 + size) / float(BOARD_OFFSET * 2.0 + FleetRules.BOARD_SIZE)
+	if not is_equal_approx(scale, rig.board_scale):
+		rig.board_scale = scale
+		rig.set_view(rig.view, false)
+	hud.player_card.set_fleet(session.fleet)
+	hud.enemy_card.set_fleet(session.fleet)
 
 
 ## Menu w trakcie bitwy: gra z komputerem jest wstrzymana, sieciowa toczy się dalej.
@@ -641,7 +667,7 @@ func _start_replay(record: Dictionary) -> void:
 	_is_replay = true
 	_replay_record = record
 	var rep := MatchRecord.replay(record)
-	_prepare_session()
+	_prepare_session(str(rep["sea"]))
 	session.player_board = rep["player"]
 	session.enemy_board = rep["enemy"]
 	session.mode = int(record.get("mode", 0)) as GameSession.Mode
@@ -773,7 +799,7 @@ func _count_turn(shooter: int) -> void:
 func _update_mood(change_weather: bool) -> void:
 	if weather == null or session == null:
 		return
-	var fleet := FleetRules.CLASSIC_FLEET.size()
+	var fleet := session.fleet.size()
 	var own := fleet - _own_sunk
 	var enemy := fleet - _enemy_sunk.size()
 	var t := Weather.tension(own, enemy, fleet)
@@ -792,7 +818,7 @@ func _update_mood(change_weather: bool) -> void:
 func _remaining_fleet() -> Array:
 	if session == null:
 		return []
-	return FleetRules.CLASSIC_FLEET.slice(session.player_board.ships.size())
+	return session.fleet.slice(session.player_board.ships.size())
 
 
 func _randomize_fleet() -> void:
@@ -1015,7 +1041,7 @@ func _on_event_presented(event: ShotEvent) -> void:
 			hud.flash_toast(("Pancerz wytrzymał · %s · ruch wroga" if mine else "Twój pancerz wytrzymał · %s · Twój ruch") % cell, Palette.ARMOR)
 		BoardModel.ShotResult.SUNK:
 			var cls: String = ShipMeshFactory.CLASS_NAMES.get(event.ship.length if event.ship else 1, "Okręt")
-			var total := FleetRules.CLASSIC_FLEET.size()
+			var total := session.fleet.size()
 			var lost := _enemy_sunk.size() if mine else _own_sunk  # stan pokazany, nie logiki
 			hud.show_sunk_banner(cls, mine, total - lost)
 
@@ -1118,8 +1144,8 @@ func _refresh_cards() -> void:
 	var enemy_state := {}
 	var used := {}
 	for length in _enemy_sunk:
-		for i in FleetRules.CLASSIC_FLEET.size():
-			if FleetRules.CLASSIC_FLEET[i] == length and not used.has(i):
+		for i in session.fleet.size():
+			if session.fleet[i] == length and not used.has(i):
 				used[i] = true
 				enemy_state[i] = length
 				break
@@ -1275,7 +1301,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 		if move != Vector2i.ZERO:
 			hud.hide_cell_tag()
-			_cursor = (_cursor + move).clamp(Vector2i.ZERO, Vector2i(FleetRules.BOARD_SIZE - 1, FleetRules.BOARD_SIZE - 1))
+			_cursor = (_cursor + move).clamp(Vector2i.ZERO, Vector2i(session.player_board.size - 1, session.player_board.size - 1))
 			_refresh_cursor()
 			get_viewport().set_input_as_handled()
 

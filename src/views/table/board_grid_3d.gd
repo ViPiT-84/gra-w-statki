@@ -3,7 +3,7 @@ extends Node3D
 ## Jedna plansza na stole operacyjnym. Rysuje to, co już zostało POKAZANE graczowi
 ## (stan prezentacji), a nie stan logiki, bo logika wyprzedza animacje.
 
-const COLUMNS := "ABCDEFGHIJ"
+const COLUMNS := "ABCDEFGHIJKLMN"
 
 var board: BoardModel
 ## Wspólne morze, na którym shader rysuje siatkę tej planszy.

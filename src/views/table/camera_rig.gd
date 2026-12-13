@@ -13,6 +13,8 @@ var view: View = View.DIORAMA
 var strategic: Camera3D
 var attack: Camera3D
 var focus := Vector3(0, 0, 0.3)
+## Większe akweny (wydanie 2.6): kadr rośnie razem z planszą (1.0 = 10×10).
+var board_scale := 1.0
 var _tween: Tween
 
 
@@ -42,7 +44,8 @@ func _pose(v: View) -> Dictionary:
 			basis = Basis.from_euler(Vector3(deg_to_rad(ISO_PITCH), deg_to_rad(ISO_YAW), 0), EULER_ORDER_YXZ)
 			size = 35.0
 	# Izometria: przesunięcie w prawo ekranu, bo lewa kolumna paneli jest wyższa od prawej.
-	var shift := 1.3 if v == View.DIORAMA else 0.0
+	size *= board_scale
+	var shift := 1.3 * board_scale if v == View.DIORAMA else 0.0
 	var origin := focus - basis.x * shift + basis.z * 60.0
 	return {"transform": Transform3D(basis, origin), "size": size}
 

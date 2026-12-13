@@ -21,6 +21,9 @@ var cells_hit := 0
 ## Gra sieciowa: flota przeciwnika jest nieznana, a plansza wroga to tylko „cień” wyników.
 var remote := false
 var mode: Mode = Mode.CLASSIC
+## Akwen (wydanie 2.6): rozmiar planszy i flota. Gra sieciowa jest zawsze na Bałtyku.
+var sea := Seas.BALTIC
+var fleet: Array[int] = FleetRules.CLASSIC_FLEET
 var loadout: Loadout = Loadout.classic()
 ## Pozostałe ładunki broni specjalnych w tej bitwie (id broni -> liczba).
 var charges: Dictionary = {}
@@ -42,10 +45,15 @@ var _player_armored := false
 var _volley_counter := 0
 
 
-func _init(p_seed: int = -1, difficulty: AiOpponent.Difficulty = AiOpponent.Difficulty.NORMAL, p_remote := false) -> void:
+func _init(p_seed: int = -1, difficulty: AiOpponent.Difficulty = AiOpponent.Difficulty.NORMAL, p_remote := false, p_sea := Seas.BALTIC) -> void:
 	remote = p_remote
 	if remote:
 		mode = Mode.ONLINE
+		p_sea = Seas.BALTIC
+	sea = p_sea
+	fleet = Seas.fleet_of(sea)
+	player_board = BoardModel.new(Seas.size_of(sea))
+	enemy_board = BoardModel.new(Seas.size_of(sea))
 	if p_seed < 0:
 		var seeder := RandomNumberGenerator.new()
 		seeder.randomize()
@@ -53,8 +61,9 @@ func _init(p_seed: int = -1, difficulty: AiOpponent.Difficulty = AiOpponent.Diff
 	seed_value = p_seed
 	rng.seed = p_seed
 	ai = AiOpponent.new(p_seed, difficulty)
+	ai.fleet = fleet
 	if not remote:
-		FleetPlacer.place_random(enemy_board, FleetRules.CLASSIC_FLEET, rng)
+		FleetPlacer.place_random(enemy_board, fleet, rng)
 
 
 ## Włącza tryb Rejs: wróg dostaje pancerz zależny od poziomu trudności,
@@ -126,7 +135,7 @@ func weapon_charges(weapon: String) -> int:
 
 
 func randomize_player_fleet() -> void:
-	FleetPlacer.place_random(player_board, FleetRules.CLASSIC_FLEET, rng)
+	FleetPlacer.place_random(player_board, fleet, rng)
 
 
 func is_over() -> bool:
@@ -134,7 +143,7 @@ func is_over() -> bool:
 
 
 func player_won() -> bool:
-	return enemy_board.sunk_count() == FleetRules.CLASSIC_FLEET.size()
+	return enemy_board.sunk_count() == fleet.size()
 
 
 ## Gra sieciowa: przeciwnik strzela w naszą planszę.
@@ -278,6 +287,7 @@ func make_summary() -> MatchSummary:
 	summary.cells_hit = cells_hit
 	summary.sunk = enemy_board.sunk_count()
 	summary.loot = loot
+	summary.sea = sea
 	summary.own_lost = player_board.sunk_count()
 	summary.difficulty = ai.difficulty
 	summary.mode = mode
