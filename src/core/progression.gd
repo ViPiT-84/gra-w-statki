@@ -32,6 +32,10 @@ static func finish_match(profile: PlayerProfile, summary: MatchSummary, today: S
 			profile.add_stat("comebacks")
 	for key in ["salvo_big_hits", "torpedo_sinks", "armor_absorbed", "airstrike_sinks", "sonar_scans"]:
 		profile.add_stat(key, int(summary.stats.get(key, 0)))
+	# Najdłuższa seria trafień (wydanie 2.4) to rekord, nie suma.
+	var streak := int(summary.stats.get("best_streak", 0))
+	if streak > profile.stat("best_streak"):
+		profile.add_stat("best_streak", streak - profile.stat("best_streak"))
 	reward.xp = Career.xp_for(summary)
 	_apply_missions(profile, summary, today, reward)
 	_apply_contract(profile, summary, reward)

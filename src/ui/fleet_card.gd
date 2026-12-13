@@ -44,6 +44,17 @@ func _make_row(length: int) -> Control:
 	name.custom_minimum_size.x = 104
 	name.add_theme_font_size_override("font_size", 15)
 	row.add_child(name)
+	# Przekreślenie nazwy zatopionego okrętu (wydanie 2.4): kreska rysuje się od lewej.
+	var strike := ColorRect.new()
+	strike.color = Palette.SUNK
+	strike.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strike.anchor_top = 0.5
+	strike.anchor_bottom = 0.5
+	strike.offset_top = -1
+	strike.offset_bottom = 1
+	strike.offset_left = -2
+	strike.visible = false
+	name.add_child(strike)
 	var pips := HBoxContainer.new()
 	pips.add_theme_constant_override("separation", 2)
 	pips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -60,7 +71,7 @@ func _make_row(length: int) -> Control:
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	status.custom_minimum_size.x = 64
 	row.add_child(status)
-	_rows.append({"root": margin, "name": name, "pips": pips, "status": status, "length": length})
+	_rows.append({"root": margin, "name": name, "pips": pips, "status": status, "length": length, "strike": strike})
 	return margin
 
 
@@ -94,6 +105,20 @@ func set_state(state: Dictionary) -> void:
 			status.text = "SPRAWNY" if _own else "NA WODZIE"
 			status.add_theme_color_override("font_color", Palette.TEXT_MUTED)
 		(r.name as Label).add_theme_color_override("font_color", Palette.TEXT_MUTED if sunk else Palette.TEXT)
+		var strike: ColorRect = r.strike
+		if sunk and not strike.visible:
+			strike.visible = true
+			var name_label: Label = r.name
+			var font := name_label.get_theme_font("font")
+			strike.offset_right = font.get_string_size(name_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 2.0
+			strike.pivot_offset = Vector2.ZERO
+			if is_visible_in_tree() and hits > int(_last_hits.get(i, 0)):
+				strike.scale.x = 0.0
+				strike.create_tween().tween_property(strike, "scale:x", 1.0, 0.45).set_delay(0.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			else:
+				strike.scale.x = 1.0
+		elif not sunk:
+			strike.visible = false
 		# Nowe trafienie: wiersz rozbłyska kolorem (żółty trafienie, czerwony zatopienie) i „drga”.
 		if hits > int(_last_hits.get(i, 0)) and is_visible_in_tree():
 			_flash(r.root as Control, Palette.SUNK if sunk else Palette.HIT)
@@ -115,6 +140,7 @@ func set_placing(index: int) -> void:
 	for i in _rows.size():
 		var r := _rows[i]
 		var placed := i < index
+		(r.strike as ColorRect).visible = false
 		(r.status as Label).text = "USTAWIONY" if placed else ("TERAZ" if i == index else "")
 		(r.status as Label).add_theme_color_override("font_color", Palette.ACCENT if i == index else Palette.TEXT_MUTED)
 		(r.name as Label).add_theme_color_override("font_color", Palette.ACCENT if i == index else (Palette.TEXT if placed else Palette.TEXT_MUTED))

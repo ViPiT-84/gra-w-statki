@@ -85,6 +85,9 @@ var _status_coin_icon: GameIcon
 var _status_base := 0  # monety z profilu na początku bitwy
 var _status_loot := 0.0  # łup, który już doleciał do paska
 var _status_pulse: Tween
+## Seria trafień (wydanie 2.4): plakietka „SERIA ×N” obok monet.
+var status_streak: Label
+var _streak_tween: Tween
 var _exit_armed := false
 var leave_button: Button
 var camera_note: Label
@@ -349,7 +352,45 @@ func _build_status_cluster() -> Control:
 	box.add_child(GameIcon.new(GameIcon.Kind.MEDAL, 22))
 	status_medals = _wallet_num(Color("#9cc9f0"))
 	box.add_child(status_medals)
+	box.add_child(_gap_w(6))
+	status_streak = Label.new()
+	status_streak.add_theme_font_override("font", UiTheme.display(true, 3))
+	status_streak.add_theme_font_size_override("font_size", 20)
+	status_streak.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	status_streak.custom_minimum_size.x = 150
+	status_streak.visible = false
+	box.add_child(status_streak)
 	return box
+
+
+const STREAK_COLORS := [Color("#ffb347"), Color("#ffd23f"), Color("#ff5e3a")]
+
+
+## Pokazuje serię trafień: od 2 trafień napis, od 3 premia. broken to długość serii, którą
+## właśnie przerwało pudło lub pancerz (0, gdy nic nie przerwano).
+func show_streak(streak: int, bonus: int, broken := 0) -> void:
+	if _streak_tween and _streak_tween.is_valid():
+		_streak_tween.kill()
+	status_streak.pivot_offset = Vector2(0, status_streak.size.y / 2.0)
+	if streak >= 2:
+		status_streak.visible = true
+		status_streak.modulate = Color.WHITE
+		status_streak.text = "SERIA ×%d" % streak + ("  +%d" % bonus if bonus > 0 else "")
+		status_streak.add_theme_color_override("font_color", STREAK_COLORS[clampi(bonus, 0, 2)])
+		status_streak.scale = Vector2(1.45, 1.45) if not UiTheme.calm else Vector2.ONE
+		_streak_tween = create_tween()
+		_streak_tween.tween_property(status_streak, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	elif broken >= 2:
+		status_streak.visible = true
+		status_streak.scale = Vector2.ONE
+		status_streak.text = "SERIA %d · KONIEC" % broken
+		status_streak.add_theme_color_override("font_color", Palette.TEXT_MUTED)
+		_streak_tween = create_tween()
+		_streak_tween.tween_interval(1.4)
+		_streak_tween.tween_property(status_streak, "modulate:a", 0.0, 0.5)
+		_streak_tween.tween_callback(func(): status_streak.visible = false)
+	else:
+		status_streak.visible = false
 
 
 ## Monety łupu lecą z trafionego pola do paska u góry i liczą się przy każdym „dzyń” (wydanie 2.3).
@@ -1863,6 +1904,7 @@ func refresh_wallet(profile: PlayerProfile) -> void:
 	status_medals.text = str(profile.medals)
 	status_rank.rank = rank
 	status_rank.tooltip_text = Career.rank_name(rank)
+	show_streak(0, 0)
 	rank_badge.rank = rank
 	rank_label.text = Career.rank_name(rank).to_upper()
 	var prog := Career.progress(profile.xp)

@@ -814,6 +814,8 @@ func _start_battle() -> void:
 	if not _remaining_fleet().is_empty():
 		return
 	_cursor = Vector2i(4, 4)
+	_shown_streak = 0
+	hud.show_streak(0, 0)
 	if online:
 		_enter(State.WAITING)
 		net.set_ready()
@@ -886,6 +888,7 @@ func _play(events: Array[ShotEvent]) -> void:
 func _apply_calm() -> void:
 	weather_fx.flash_scale = 0.15 if settings.calm_mode else 1.0
 	UiTheme.calm = settings.calm_mode
+	director.calm = settings.calm_mode
 
 
 ## Porada samouczka (wydanie 1.9): raz na gracza, przy pierwszej okazji. Nie w powtórce.
@@ -973,6 +976,8 @@ func _on_event_presented(event: ShotEvent) -> void:
 	_update_contract_label()
 	if event.loot > 0 and not _is_replay:
 		_fly_loot(event)
+	if event.shooter == ShotEvent.Shooter.PLAYER and not _is_replay:
+		_show_streak(event)
 	var mine := event.shooter == ShotEvent.Shooter.PLAYER
 	var cell := BoardGrid3D.cell_name(event.cell)
 	hud.add_log(maxi(_turn, 1), mine, cell, event.result)
@@ -1015,6 +1020,18 @@ func _fly_loot(event: ShotEvent) -> void:
 	if not cam.is_position_behind(world):
 		from = cam.unproject_position(world)
 	hud.fly_coins(from, event.loot, event.loot * RewardCalculator.daily_factor(_games_today()))
+
+
+## Seria trafień (wydanie 2.4): napis rośnie z każdym trafieniem, a próg premii brzmi wyżej.
+var _shown_streak := 0
+
+
+func _show_streak(event: ShotEvent) -> void:
+	var broken := _shown_streak if event.streak == 0 else 0
+	_shown_streak = event.streak
+	hud.show_streak(event.streak, BattleLoot.streak_bonus(event.streak), broken)
+	if event.streak >= BattleLoot.STREAK_STEP and event.streak % BattleLoot.STREAK_STEP == 0:
+		sound.play("coin", -4.0, 0.0, 0.75 + 0.25 * (event.streak / BattleLoot.STREAK_STEP))
 
 
 ## Partie rozegrane dziś (do mnożnika dziennego łupu na pasku).
