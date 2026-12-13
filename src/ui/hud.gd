@@ -35,6 +35,7 @@ signal weather_toggled(on: bool)
 signal again_requested
 signal campaign_requested
 signal log_requested
+signal captain_card_requested
 signal calm_toggled(on: bool)
 signal tips_toggled(on: bool)
 ## Moneta łupu wpadła do paska u góry (index: która z kolei w tym strzale, do wysokości dźwięku).
@@ -118,6 +119,7 @@ var weapon_bar: WeaponBar
 var shipyard: Shipyard
 var campaign: Campaign
 var captains_log: CaptainsLog
+var captain_card: CaptainCard
 var whats_new: WhatsNewPanel
 ## Port co dzień i zagadka floty (wydanie 2.5).
 var port: DailyPort
@@ -253,6 +255,8 @@ func _ready() -> void:
 	root.add_child(campaign)
 	captains_log = CaptainsLog.new()
 	root.add_child(captains_log)
+	captain_card = CaptainCard.new()
+	root.add_child(captain_card)
 	whats_new = WhatsNewPanel.new()
 	root.add_child(whats_new)
 	port = DailyPort.new()
@@ -1278,6 +1282,12 @@ func _build_career_tab(page: VBoxContainer) -> void:
 	page.add_child(_build_missions_box())
 	page.add_child(_build_weekly_box())
 	page.add_child(_menu_section("Historia"))
+	var card_button := _plain("KARTA KAPITANA  ·  OSIĄGNIĘCIA")
+	card_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	UiTheme.with_icon(card_button, GameIcon.Kind.STAR, 20)
+	card_button.tooltip_text = "Rekordy, galeria osiągnięć i trzy najbliższe cele."
+	card_button.pressed.connect(func(): captain_card_requested.emit())
+	page.add_child(card_button)
 	var log_button := _plain("DZIENNIK KAPITANA  ·  POWTÓRKI")
 	log_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	UiTheme.with_icon(log_button, GameIcon.Kind.SHIP, 20)
@@ -1914,7 +1924,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 ## Okno nad menu (Stocznia, Kampania, Dziennik, Nowości) przejmuje klawisze.
 func menu_overlay_open() -> bool:
-	for o in [shipyard, campaign, captains_log, whats_new, port, puzzle]:
+	for o in [shipyard, campaign, captains_log, captain_card, whats_new, port, puzzle]:
 		if o and (o as CanvasItem).visible:
 			return true
 	return false

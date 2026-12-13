@@ -102,3 +102,12 @@ Każdy wybierał po 5 pomysłów.
 - `GameSession.enemy_fleet` oddziela flotę wroga od naszej; wygrana liczy się po flocie wroga.
 - Przy okazji: opis trybu w pasku u góry ucina się wielokropkiem, żeby długie nazwy nie wypychały przycisku MENU.
 - Issue: #59.
+
+## 3.0 „Karta kapitana”: ustalenia
+
+- **Karta kapitana** w zakładce KARIERA: naszywka i stopień z paskiem XP, osiem rekordów (partie, wygrane, zatopione, najdłuższa seria, flagowce, zagadki, dni w porcie, akweny), **trzy najbliższe cele** z paskami i nagrodą oraz **galeria** wszystkich 25 osiągnięć (złote zdobyte, przygaszone do zdobycia, ukryte jako „???”).
+- Najbliższe cele wybiera logika (`Achievements.closest`): niezdobyte, jawne, z największym postępem. Ukrytych nie podpowiadamy.
+- **„Co nowego w 3.0”** opisuje całą drogę 2.3–3.0 w dziesięciu kartach i pokaże się raz każdemu, kto już grał.
+- Szlif i bilans: pełna symulacja `balance_sim` przed wydaniem, testy wydajności, sieci i fuzz.
+- Issue: #61.
+- To zamyka mapę 2.5–3.0. Następny krok to burza mózgów o silniku i grafice (decyzja 021).

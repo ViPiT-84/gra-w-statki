@@ -20,7 +20,7 @@
 - **Kariera:** 15 stopni, od marynarza do admirała floty, oraz trzy misje dnia.
 - **Kampania:** 10 kontraktów z warunkami i gwiazdkami.
 - **Dowódcy i malowania:** pięciu oficerów z umiejętnościami i sześć malowań floty, w tym kamuflaże z 1918 roku.
-- **Dziennik kapitana:** statystyki i kinowe powtórki 20 ostatnich bitew.
+- **Dziennik i karta kapitana:** statystyki i kinowe powtórki 20 ostatnich bitew, a na karcie rekordy, galeria 25 osiągnięć i trzy najbliższe cele.
 - **Notatki na planszy:** znaczniki „woda” i „tu może być okręt”, jak w saperze.
 - **Gra sieciowa:** po partii gra sprawdza, czy przeciwnik odpowiadał uczciwie.
 - **Dla każdego:** porady dla nowych graczy, tryb spokojny z łagodniejszymi błyskami i ruchem, trzy poziomy trudności komputera.
@@ -40,6 +40,7 @@
 | ![Atlantyk 14×14](docs/zrzuty/atlantyk.jpg) | ![Atlantyk na mapie 2D](docs/zrzuty/atlantyk_mapa.jpg) |
 | ![Własna bitwa: salwa, rafy i miny](docs/zrzuty/wlasna_bitwa.jpg) | ![Wyzwania tygodnia](docs/zrzuty/wyzwania.jpg) |
 | ![Okręt flagowy i pasek życia](docs/zrzuty/flagowiec.jpg) | ![Zatopienie okrętu flagowego](docs/zrzuty/flagowiec_zatopiony.jpg) |
+| ![Karta kapitana: rekordy, cele i galeria osiągnięć](docs/zrzuty/karta_kapitana.jpg) | ![Co nowego w 3.0](docs/zrzuty/co_nowego_3_0.jpg) |
 
 ![Bitwa o zachodzie słońca](docs/zrzuty/zachod.jpg)
 
