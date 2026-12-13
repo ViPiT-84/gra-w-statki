@@ -15,7 +15,7 @@ var show_log := true
 var show_hints := true
 var auto_exclude := true
 var sound_on := true
-var quality := 2  # Game.QUALITY: 0 niska, 1 średnia, 2 wysoka
+var quality := -1  # Game.QUALITY: 0 niska, 1 średnia, 2 wysoka, 3 Ultra; -1 = dobierz przy starcie (4.0)
 var time_of_day := 0  # Game.TIMES_OF_DAY: 0 dzień, 1 zachód słońca
 var player_name := "Dowódca"
 var music_on := true
@@ -39,7 +39,7 @@ static func load_or_default() -> GameSettings:
 		s.show_log = bool(cfg.get_value("view", "log", s.show_log))
 		s.show_hints = bool(cfg.get_value("view", "hints", s.show_hints))
 		s.auto_exclude = bool(cfg.get_value("game", "auto_exclude", s.auto_exclude))
-		s.quality = clampi(int(cfg.get_value("view", "quality", s.quality)), 0, 2)
+		s.quality = clampi(int(cfg.get_value("view", "quality", s.quality)), -1, 3)
 		s.time_of_day = clampi(int(cfg.get_value("view", "time_of_day", s.time_of_day)), 0, 1)
 		if int(cfg.get_value("meta", "format", 1)) < FORMAT:
 			# Zapis sprzed 0.3.0 trzymał stare domyślne; przechodzimy na nowe raz.

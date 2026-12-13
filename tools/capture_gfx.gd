@@ -1,11 +1,12 @@
 extends SceneTree
 ## Zrzuty porównawcze grafiki (droga do 4.0, decyzja 023): te same ujęcia przed i po każdej zmianie.
-##   xvfb-run -a godot --resolution 1600x900 --script res://tools/capture_gfx.gd -- <katalog> [ujęcie]
+##   xvfb-run -a godot --resolution 1600x900 --script res://tools/capture_gfx.gd -- <katalog> [ujęcie|wszystko] [jakość 0–3]
 ## Najlepiej z rendererem Forward+ (Vulkan, np. lavapipe: VK_ICD_FILENAMES=.../lvp_icd.json).
 ## Ujęcia: bitwa, zblizenie, horyzont, zachod, sztorm, mapa, efekty. Partia ma stałe ziarno.
 
 var out_dir := "user://shots_gfx"
 var only := ""
+var quality := 2
 
 
 func _init() -> void:
@@ -13,7 +14,9 @@ func _init() -> void:
 	if args.size() > 0:
 		out_dir = args[0]
 	if args.size() > 1:
-		only = args[1]
+		only = args[1] if args[1] != "wszystko" else ""
+	if args.size() > 2:
+		quality = int(args[2])
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	_run.call_deferred()
 
@@ -51,7 +54,7 @@ func _run() -> void:
 	root.add_child(game)
 	game.profile.news_seen = WhatsNew.VERSION
 	game.hud.whats_new.visible = false
-	game.apply_quality(2)
+	game.apply_quality(quality)
 	game.fixed_seed = 4242
 	game._new_game()
 	game._randomize_fleet()

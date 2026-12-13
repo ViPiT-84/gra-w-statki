@@ -1610,14 +1610,14 @@ func _build_settings_page(outer: VBoxContainer) -> void:
 	q_label.custom_minimum_size.x = 150
 	q_row.add_child(q_label)
 	var q_group := ButtonGroup.new()
-	for lv in [0, 1, 2]:
-		var b := _toggle(["NISKA", "ŚREDNIA", "WYSOKA"][lv], q_group)
+	for lv in [0, 1, 2, 3]:
+		var b := _toggle(QualityPick.NAMES[lv], q_group)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func(): quality_selected.emit(lv))
 		quality_buttons[lv] = b
 		q_row.add_child(b)
 	page.add_child(q_row)
-	page.add_child(_muted("Niska: dla słabszych komputerów (bez wygładzania, SSAO i poświaty, prostsze cienie i fale)."))
+	page.add_child(_muted("Niska: dla słabszych komputerów. Wysoka: odbicia w wodzie i mgła. Ultra: światło odbite i najlepsze cienie, dla mocnych kart."))
 
 	page = _option_pages[1]
 	page.add_child(_menu_section("Strzał i kamera"))

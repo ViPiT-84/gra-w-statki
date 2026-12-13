@@ -617,7 +617,19 @@ func test_captain_card_goals() -> void:
 	check(Achievements.earned(p) == 1 and Achievements.progress(Achievements.find("sunk_10"), p) == 1.0, "zdobyte liczy się jako 100%")
 	for g in Achievements.closest(p, 5):
 		check(g["id"] != "sunk_10", "zdobyte znika z celów")
-	check(WhatsNew.VERSION == "3.0" and WhatsNew.ITEMS.size() >= 10, "„Co nowego” opisuje drogę do 3.0")
+	check(WhatsNew.VERSION == "4.0" and WhatsNew.ITEMS.size() >= 8, "„Co nowego” opisuje drogę do 4.0")
+
+
+func test_quality_pick() -> void:
+	check(QualityPick.for_device(QualityPick.DEVICE_DISCRETE, true) == QualityPick.Level.HIGH, "karta dedykowana: wysoka")
+	check(QualityPick.for_device(QualityPick.DEVICE_INTEGRATED, true) == QualityPick.Level.MEDIUM, "zintegrowana: średnia")
+	check(QualityPick.for_device(QualityPick.DEVICE_CPU, true) == QualityPick.Level.LOW, "renderowanie na procesorze: niska")
+	check(QualityPick.for_device(QualityPick.DEVICE_DISCRETE, false) == QualityPick.Level.MEDIUM, "OpenGL: co najwyżej średnia")
+	check(QualityPick.for_device(QualityPick.DEVICE_VIRTUAL, false) == QualityPick.Level.LOW, "maszyna wirtualna na OpenGL: niska")
+	for d in 5:
+		for fp in [true, false]:
+			check(QualityPick.for_device(d, fp) != QualityPick.Level.ULTRA, "Ultra tylko z wyboru gracza")
+	check(QualityPick.NAMES.size() == 4, "cztery poziomy jakości")
 
 
 func test_flagship_event() -> void:
