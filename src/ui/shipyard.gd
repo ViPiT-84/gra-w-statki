@@ -3,6 +3,7 @@ extends ColorRect
 ## Stocznia (decyzje 010 i 012): ulepszenia pancerza i broni za monety i medale oraz osiągnięcia.
 ## Każda pozycja to karta z ikoną, poziomem w rombach i ceną z ikoną waluty.
 ## Ekran nakładka, zmiany działają od razu. Po każdym zakupie wysyła `changed` (zapis profilu).
+## Od wydania 4.2 w zakładkach: ulepszenia, dowódcy, malowania i osiągnięcia (Q / E przełącza).
 
 signal closed
 signal changed
@@ -19,6 +20,14 @@ var _wallet_row: Control
 var _body: VBoxContainer
 var _note: Label
 var _tween: Tween
+enum Tab { UPGRADES, COMMANDERS, SKINS, ACHIEVEMENTS }
+const TAB_NAMES := ["ULEPSZENIA", "DOWÓDCY", "MALOWANIA", "OSIĄGNIĘCIA"]
+const TAB_ICONS := [GameIcon.Kind.ARMOR, GameIcon.Kind.ANCHOR, GameIcon.Kind.SHIP, GameIcon.Kind.STAR]
+var _tab := Tab.UPGRADES
+var _tab_buttons: Array[Button] = []
+## Złote plakietki „ile do kupienia” na zakładkach (puste = nic).
+var _tab_badges: Array[Label] = []
+var _scroll: ScrollContainer
 
 
 func _init() -> void:
@@ -71,8 +80,10 @@ func _init() -> void:
 	_note.add_theme_color_override("font_color", GameIcon.GOLD)
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_note)
+	box.add_child(_build_tab_bar())
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(WIDTH, 440)
+	_scroll = scroll
+	scroll.custom_minimum_size = Vector2(WIDTH, 400)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(scroll)
 	var pad := MarginContainer.new()
@@ -90,6 +101,59 @@ func _init() -> void:
 	done.pressed.connect(close)
 	UiTheme.juice(done)
 	box.add_child(done)
+
+
+## Pasek zakładek (wydanie 4.2): każda kategoria osobno zamiast jednej długiej listy.
+func _build_tab_bar() -> Control:
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 6)
+	var group := ButtonGroup.new()
+	for t in TAB_NAMES.size():
+		var b := Button.new()
+		b.text = TAB_NAMES[t]
+		b.toggle_mode = true
+		b.button_group = group
+		b.focus_mode = Control.FOCUS_NONE
+		b.button_pressed = t == _tab
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 44
+		b.add_theme_font_size_override("font_size", 16)
+		UiTheme.with_icon(b, TAB_ICONS[t], 22)
+		b.pressed.connect(func(): select_tab(t))
+		UiTheme.juice(b)
+		var badge := Label.new()
+		badge.theme_type_variation = "Mono"
+		badge.add_theme_font_size_override("font_size", 12)
+		badge.add_theme_color_override("font_color", Color("#1a0d05"))
+		var bs := UiTheme.panel_box(GameIcon.GOLD, GameIcon.GOLD_DARK, 4)
+		bs.content_margin_left = 6
+		bs.content_margin_right = 6
+		bs.content_margin_top = 1
+		bs.content_margin_bottom = 1
+		badge.add_theme_stylebox_override("normal", bs)
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		badge.offset_left = -6
+		badge.offset_right = -6
+		badge.offset_top = -8
+		badge.offset_bottom = -8
+		badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		badge.visible = false
+		b.add_child(badge)
+		bar.add_child(b)
+		_tab_buttons.append(b)
+		_tab_badges.append(badge)
+	return bar
+
+
+func select_tab(t: int) -> void:
+	_tab = clampi(t, 0, TAB_NAMES.size() - 1)
+	for i in _tab_buttons.size():
+		_tab_buttons[i].set_pressed_no_signal(i == _tab)
+	if profile:
+		_rebuild()
+	if _scroll:
+		_scroll.scroll_vertical = 0
 
 
 func _build_wallet() -> Control:
@@ -149,9 +213,16 @@ func _animate_in() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if visible and event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_ESCAPE:
+	if not visible or not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	var key := (event as InputEventKey).keycode
+	if key == KEY_ESCAPE:
 		close()
-		get_viewport().set_input_as_handled()
+	elif key == KEY_Q or key == KEY_E:
+		select_tab(wrapi(_tab + (-1 if key == KEY_Q else 1), 0, TAB_NAMES.size()))
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 
 func _rebuild() -> void:
@@ -160,10 +231,38 @@ func _rebuild() -> void:
 		child.queue_free()
 	_coins_label.text = str(profile.coins)
 	_medals_label.text = str(profile.medals)
-	_section("Dowódca floty", GameIcon.Kind.ANCHOR, Color("#9cc9f0"))
-	_body.add_child(_muted("Dowódca daje jedną umiejętność w Rejsie i w kontraktach z ulepszeniami. Nowych dowódców odblokowują stopnie kariery."))
-	for c in Commanders.CATALOG:
-		_commander_card(c)
+	_refresh_badges()
+	match _tab:
+		Tab.UPGRADES:
+			_build_upgrades()
+		Tab.COMMANDERS:
+			_build_commanders()
+		Tab.SKINS:
+			_build_skins()
+		Tab.ACHIEVEMENTS:
+			_build_achievements()
+
+
+## Plakietki na zakładkach: ile rzeczy można kupić, a przy osiągnięciach licznik zdobytych.
+func _refresh_badges() -> void:
+	var counts := [profile.affordable_upgrades(), 0, profile.affordable_skins(), 0]
+	for t in _tab_badges.size():
+		var n: int = counts[t]
+		_tab_badges[t].visible = n > 0
+		_tab_badges[t].text = str(n)
+		_tab_badges[t].tooltip_text = "Do kupienia teraz: %d" % n
+	_tab_buttons[Tab.ACHIEVEMENTS].text = "OSIĄGNIĘCIA %d/%d" % [_earned(), Achievements.CATALOG.size()]
+
+
+func _earned() -> int:
+	var earned := 0
+	for a in Achievements.CATALOG:
+		if profile.achievements.has(a["id"]):
+			earned += 1
+	return earned
+
+
+func _build_upgrades() -> void:
 	_section("Pancerz okrętów", GameIcon.Kind.ARMOR, Palette.ARMOR)
 	_body.add_child(_muted("Płyta pancerza dodaje jeden punkt życia losowemu polu okrętu. Okręt tonie, gdy wszystkie pola mają 0. Wróg też ma pancerz, rosnący z poziomem trudności, a od poziomu normalnego także salwy krzyżowe."))
 	for length in [4, 3, 2]:
@@ -173,15 +272,25 @@ func _rebuild() -> void:
 	_body.add_child(_muted("Bronie działają tylko w Rejsie, mają ładunki na bitwę i kończą turę nawet po trafieniu."))
 	for weapon in Weapons.SPECIAL:
 		_weapon_card(weapon)
-	_section("Malowanie floty", GameIcon.Kind.SHIP, Color("#c9d2d8"))
+
+
+func _build_commanders() -> void:
+	_body.add_child(_spacer(4))
+	_body.add_child(_muted("Dowódca daje jedną umiejętność w Rejsie i w kontraktach z ulepszeniami. Nowych dowódców odblokowują stopnie kariery."))
+	for c in Commanders.CATALOG:
+		_commander_card(c)
+
+
+func _build_skins() -> void:
+	_body.add_child(_spacer(4))
 	_body.add_child(_muted("Malowania są tylko ozdobą: nie zmieniają zasad. Widać je na Twoich okrętach od następnego rozstawienia."))
 	for skin in Skins.CATALOG:
 		_skin_card(skin)
-	var earned := 0
-	for a in Achievements.CATALOG:
-		if profile.achievements.has(a["id"]):
-			earned += 1
-	_section("Osiągnięcia  %d/%d" % [earned, Achievements.CATALOG.size()], GameIcon.Kind.STAR, GameIcon.GOLD)
+
+
+func _build_achievements() -> void:
+	_body.add_child(_spacer(4))
+	_body.add_child(_muted("Za każde osiągnięcie dostajesz monety, za niektóre także medale."))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 8)

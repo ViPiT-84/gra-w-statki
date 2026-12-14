@@ -1441,3 +1441,34 @@ func test_weather_look_darkens_with_tension() -> void:
 	check(float(tense["dark"]) > float(calm["dark"]) and float(tense["lightning"]) > 0.0, "napięcie dodaje mroku i piorunów")
 	check(is_zero_approx(float(Weather.look(Weather.Kind.STORM, 0.0)["red"])), "sztorm bez napięcia nie jest czerwony")
 	check(float(Weather.look(Weather.Kind.STORM, 0.0)["rain"]) > float(Weather.look(Weather.Kind.RAIN, 0.0)["rain"]), "w sztormie pada mocniej")
+
+
+## Wydanie 4.2: licznik „do kupienia” na banerze i zakładkach Stoczni zgadza się z zakupami.
+func test_affordable_counts_match_purchases() -> void:
+	var p := PlayerProfile.new()
+	check(p.affordable_upgrades() == 0 and p.affordable_skins() == 0, "bez monet nic do kupienia")
+	p.coins = Upgrades.armor_cost(2, 1)
+	var n := p.affordable_upgrades()
+	check(n >= 1, "stać na pancerz dwumasztowca")
+	check(p.buy_armor(2), "zakup, który licznik obiecał, się udaje")
+	p.coins = 1000000
+	p.medals = 1000
+	var skins := p.affordable_skins()
+	var bought := 0
+	for s in Skins.CATALOG:
+		if p.buy_skin(s["id"]):
+			bought += 1
+	check(skins == bought, "licznik malowań = liczba udanych zakupów (%d/%d)" % [skins, bought])
+	check(p.affordable_skins() == 0, "po kupieniu wszystkich dostępnych nie ma nic więcej")
+	var upgrades := p.affordable_upgrades()
+	var ok := 0
+	for length in [4, 3, 2]:
+		if p.buy_armor(length):
+			ok += 1
+	for w in Weapons.SPECIAL:
+		if p.is_unlocked(w):
+			if p.buy_weapon_charge(w):
+				ok += 1
+		elif p.buy_weapon_unlock(w):
+			ok += 1
+	check(upgrades == ok, "licznik ulepszeń = liczba udanych zakupów (%d/%d)" % [upgrades, ok])

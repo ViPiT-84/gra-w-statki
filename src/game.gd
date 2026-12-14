@@ -1449,7 +1449,7 @@ func _describe_cell(cell: Vector2i) -> Array:
 		var length: int = remaining[0]
 		var valid := session.player_board.can_place(cell, length, _horizontal)
 		var cls: String = ShipMeshFactory.CLASS_NAMES.get(length, "Okręt")
-		return ["%s  ·  %s (%d)  ·  %s" % [name, cls, length, "R obraca" if valid else "tu się nie zmieści"], Palette.VALID if valid else Palette.INVALID]
+		return ["%s  ·  %s (%d)  ·  %s" % [name, cls, length, "R lub PPM obraca" if valid else "tu się nie zmieści, R lub PPM obraca"], Palette.VALID if valid else Palette.INVALID]
 	match session.enemy_board.cell_state(cell):
 		BoardModel.CellState.MISS:
 			return ["%s  ·  pudło" % name, Palette.MISS]

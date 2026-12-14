@@ -191,6 +191,36 @@ func buy_weapon_charge(weapon: String) -> bool:
 	return true
 
 
+## Ile ulepszeń (pancerz, odblokowanie broni, ładunek) można kupić teraz (wydanie 4.2).
+## Warunki jak w `buy_armor`, `buy_weapon_unlock` i `buy_weapon_charge`. Liczy po jednym
+## kolejnym poziomie każdej pozycji, bez sumowania cen.
+func affordable_upgrades() -> int:
+	var n := 0
+	for length in [4, 3, 2]:
+		var cost := Upgrades.armor_cost(length, armor_level(length) + 1)
+		if cost >= 0 and coins >= cost:
+			n += 1
+	for weapon in Weapons.SPECIAL:
+		if not is_unlocked(weapon):
+			var c := Upgrades.unlock_coins(weapon)
+			if c >= 0 and coins >= c and medals >= Upgrades.unlock_medals(weapon) and rank() >= Upgrades.unlock_rank(weapon):
+				n += 1
+		else:
+			var c := Upgrades.charge_cost(weapon, weapon_charges(weapon) + 1)
+			if c >= 0 and coins >= c:
+				n += 1
+	return n
+
+
+## Ile malowań można kupić teraz (warunki jak w `buy_skin`).
+func affordable_skins() -> int:
+	var n := 0
+	for s in Skins.CATALOG:
+		if not owns_skin(s["id"]) and rank() >= int(s["rank"]) and coins >= int(s["coins"]) and medals >= int(s["medals"]):
+			n += 1
+	return n
+
+
 func _after_purchase() -> void:
 	add_stat("upgrades_bought")
 	last_unlocked = Progression.award(self)
