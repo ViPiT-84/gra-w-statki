@@ -1472,3 +1472,24 @@ func test_affordable_counts_match_purchases() -> void:
 		elif p.buy_weapon_unlock(w):
 			ok += 1
 	check(upgrades == ok, "licznik ulepszeń = liczba udanych zakupów (%d/%d)" % [upgrades, ok])
+
+
+func test_scope_watches_from_nearest_afloat_ship() -> void:
+	var board := BoardModel.new()
+	var far_ship := board.place_ship(Vector2i(0, 0), 2, true)
+	var near_ship := board.place_ship(Vector2i(8, 5), 1, true)
+	# Cel 3 pola na prawo od planszy gracza (przesunięcie siatek o 10 pól).
+	var cell := AttackDirector.gun_cell(board, Vector2i(1, 5), Vector2(10, 0))
+	check(cell == Vector2i(8, 5), "lornetka na okręcie najbliżej celu")
+	board.shoot(Vector2i(8, 5))
+	check(near_ship.is_sunk(), "jednomasztowiec zatopiony")
+	cell = AttackDirector.gun_cell(board, Vector2i(1, 5), Vector2(10, 0))
+	check(cell == Vector2i(1, 0), "zatopiony okręt nie strzela; najbliższe pole następnego")
+	for c in far_ship.cells():
+		board.shoot(c)
+	check(AttackDirector.gun_cell(board, Vector2i(1, 5), Vector2(10, 0)) == Vector2i(-1, -1), "bez okrętów brak pola")
+
+
+func test_shot_view_setting_defaults_to_scope() -> void:
+	var s := GameSettings.new()
+	check(s.shot_view == AttackDirector.ShotView.SCOPE, "domyślnie lornetka")

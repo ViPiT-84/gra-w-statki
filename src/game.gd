@@ -99,6 +99,7 @@ func _ready() -> void:
 	director = AttackDirector.new()
 	director.sound = sound
 	director.rig = rig
+	director.scope_hidden = _buoys
 	director.player_grid = player_grid
 	director.enemy_grid = enemy_grid
 	add_child(director)
@@ -126,6 +127,10 @@ func _ready() -> void:
 	hud.speed_selected.connect(func(sp: float):
 		director.speed = sp
 		settings.anim_speed = sp
+		settings.save())
+	hud.shot_view_selected.connect(func(v: int):
+		director.shot_view = v as AttackDirector.ShotView
+		settings.shot_view = v
 		settings.save())
 	hud.camera_mode_selected.connect(func(m: int):
 		director.camera_mode = m as AttackDirector.CameraMode
@@ -250,6 +255,7 @@ func _ready() -> void:
 	auto_exclude = settings.auto_exclude
 	director.speed = settings.anim_speed
 	director.camera_mode = settings.camera_mode as AttackDirector.CameraMode
+	director.shot_view = settings.shot_view as AttackDirector.ShotView
 	# Pierwsze uruchomienie (4.0): jakość dobrana do karty graficznej i renderera.
 	# Przed hud.apply_settings, żeby w opcjach od razu był zaznaczony wybrany poziom.
 	if settings.quality < 0:
@@ -1113,10 +1119,16 @@ func _on_sequence_started(event: ShotEvent) -> void:
 	var mine := event.shooter == ShotEvent.Shooter.PLAYER
 	_count_turn(event.shooter)
 	hud.set_turn("Twoja salwa" if mine else "Przeciwnik prowadzi ostrzał", mine)
+	if director.uses_scope(event):
+		return  # lornetka pokazuje pole i status w wizjerze
 	hud.flash_toast(("Namierzam %s" if mine else "Wróg namierza %s") % BoardGrid3D.cell_name(event.cell), Palette.ACCENT if mine else Palette.TEXT_MUTED)
 
 
 func _on_camera_entered(event: ShotEvent) -> void:
+	if director.uses_scope(event):
+		# Lornetka ma własny wizjer i odczyty; z ujęcia zostaje tylko podpowiedź pomijania.
+		hud.show_feed(true, "", false)
+		return
 	var who := "SALWA WŁASNA" if event.shooter == ShotEvent.Shooter.PLAYER else "OSTRZAŁ WROGA"
 	hud.show_feed(true, "KAMERA DOWÓDCY  ·  %s  ·  CEL %s" % [who, BoardGrid3D.cell_name(event.cell)])
 

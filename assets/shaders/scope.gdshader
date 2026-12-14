@@ -1,0 +1,25 @@
+shader_type canvas_item;
+// Wizjer lornetki (widok strzału „Lornetka”): ostry obraz w okręgu, rozmyte
+// i przygaszone tło dookoła oraz krótki rozbłysk przy strzale.
+uniform sampler2D screen: hint_screen_texture, filter_linear_mipmap;
+// Promień okręgu jako ułamek wysokości ekranu (płótno i bufor mogą mieć różne rozmiary).
+uniform float radius = 0.44;
+uniform float flash = 0.0;
+
+void fragment() {
+	float aspect = SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
+	float d = length((SCREEN_UV - 0.5) * vec2(aspect, 1.0));
+	float m = smoothstep(radius - 0.002, radius + 0.007, d);
+	vec3 b = vec3(0.0);
+	for (int x = -2; x <= 2; x++) {
+		for (int y = -2; y <= 2; y++) {
+			b += textureLod(screen, SCREEN_UV + vec2(float(x), float(y)) * SCREEN_PIXEL_SIZE * 6.0, 2.5).rgb;
+		}
+	}
+	b /= 25.0;
+	b = mix(b, vec3(0.05, 0.07, 0.09), 0.2) * 0.85;
+	vec3 s = texture(screen, SCREEN_UV).rgb;
+	s *= 1.0 - smoothstep(radius * 0.72, radius, d) * 0.35;
+	s = mix(s, vec3(1.0, 0.9, 0.7), flash * 0.45);
+	COLOR = vec4(mix(s, b, m), 1.0);
+}
