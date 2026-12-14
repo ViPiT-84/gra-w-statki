@@ -25,4 +25,5 @@
 9d. Droga do 3.0 (decyzja 019): 2.3 łup na żywo, 2.4 seria i kulminacja; dalej według mapy pomysłów (decyzja 020): 2.5 port co dzień, 2.6 nowe akweny, 2.7 własna bitwa, 2.8 okręt flagowy, 3.0 karta kapitana, po 3.0 burza mózgów o silniku. **Gotowe: 2.3–3.0, burza mózgów o silniku (decyzja 021).**
 9e. Wydanie 3.1: zakończenie bitwy w menu i zakładki bez przewijania (decyzja 022). **Gotowe.**
 10. Droga „Grafika 4.0” (decyzja 023): 3.2 ocean, 3.3 światło i niebo, 3.4 efekty, 3.5 okręty, 4.0 szlif i presety. **Gotowe: 3.2, 3.3, 3.4, 3.5, 4.0.**
+10a. Wydanie 4.1: wersja przeglądarkowa, gra z komputerem (decyzja 024). **Gotowe.**
 10. Kolejka po 1.0 (pierwotna): XP i rangi, misje dzienne, nalot i rozpoznanie, kontrakty, dowódcy, skórki; zapis i kinowa powtórka, ręczne notatki na planszy (wariant C z decyzji 004), testy scen (GdUnit4), podpisywanie paczek.

@@ -3,9 +3,14 @@ extends Node
 ## Odtwarzacz muzyki (decyzja 014): trzy pętle z MusicBank grają równolegle,
 ## a słychać tę, którą wybiera klimat bitwy. Zmiana nastroju to płynne
 ## przenikanie (ok. 4 s). Utwory liczą się w osobnym wątku, żeby start gry nie stał.
+## W przeglądarce (eksport bez wątków) liczenie trwałoby minuty i zatrzymałoby grę,
+## więc tam grają gotowe nagrania tych samych utworów z `assets/music/` (decyzja 024).
 
 const FADE_SECONDS := 4.0
 const BASE_DB := -10.0
+## Gotowe nagrania w kolejności Weather.Music (CALM, SAD, THREAT): surowe 16 bit, mono, MusicBank.RATE.
+## Odświeża je `tools/bake_music.gd`, gdy zmienia się MusicBank.
+const BAKED := ["res://assets/music/calm.pcm", "res://assets/music/sad.pcm", "res://assets/music/threat.pcm"]
 
 ## Muzyka włączona w ustawieniach i dźwięk gry włączony.
 var enabled := true:
@@ -29,8 +34,32 @@ func _ready() -> void:
 		p.volume_db = -80.0
 		add_child(p)
 		_players.append(p)
+	if Platform.is_web():
+		_load_baked.call_deferred(0)
+		return
 	_thread = Thread.new()
 	_thread.start(_generate)
+
+
+## Jedno nagranie na klatkę, najpierw spokojne (to słychać w menu).
+func _load_baked(i: int) -> void:
+	if i >= BAKED.size() or not is_inside_tree():
+		return
+	var bytes := FileAccess.get_file_as_bytes(BAKED[i])
+	if not bytes.is_empty():
+		_attach(i, baked_stream(bytes))
+	_load_baked.call_deferred(i + 1)
+
+
+static func baked_stream(bytes: PackedByteArray) -> AudioStreamWAV:
+	var s := AudioStreamWAV.new()
+	s.format = AudioStreamWAV.FORMAT_16_BITS
+	s.mix_rate = MusicBank.RATE
+	s.stereo = false
+	s.data = bytes
+	s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	s.loop_end = bytes.size() / 2
+	return s
 
 
 func _generate() -> void:

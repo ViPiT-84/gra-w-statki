@@ -1,4 +1,4 @@
-GRA W STATKI 4.0.0
+GRA W STATKI 4.1.0
 
 Uruchomienie
   Windows: Statki.exe (przy pierwszym uruchomieniu SmartScreen może ostrzec,
@@ -6,6 +6,8 @@ Uruchomienie
   Linux:   ./statki.x86_64 (w razie potrzeby: chmod +x statki.x86_64)
   macOS:   rozpakuj Statki.zip, kliknij Statki.app prawym przyciskiem -> Otwórz
            (aplikacja nie jest notaryzowana przez Apple).
+  Przeglądarka: https://vipit-84.github.io/gra-w-statki/ (bez instalacji,
+           bez gry sieciowej; postęp zapisuje się w przeglądarce).
 
 Sterowanie
   Mysz: celowanie i strzał, prawy przycisk obraca okręt przy rozstawianiu

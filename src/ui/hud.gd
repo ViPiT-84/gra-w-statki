@@ -1111,9 +1111,15 @@ func _build_tab_bar() -> Control:
 		b.custom_minimum_size.y = 38
 		b.button_pressed = t == Tab.BATTLE
 		b.pressed.connect(func(): select_tab(t))
+		# W przeglądarce nie ma gry sieciowej (decyzja 024).
+		b.visible = _tab_available(t)
 		bar.add_child(b)
 		_tab_buttons.append(b)
 	return bar
+
+
+func _tab_available(t: int) -> bool:
+	return not (t == Tab.NET and Platform.is_web())
 
 
 func select_tab(t: int) -> void:
@@ -1188,6 +1194,8 @@ func _build_menu_actions() -> Control:
 	power.position = Vector2(16, -15)
 	exit_button.add_child(power)
 	exit_button.pressed.connect(_on_exit_pressed)
+	# Przeglądarka nie pozwala grze zamknąć karty (decyzja 024).
+	exit_button.visible = not Platform.is_web()
 	main_row.add_child(exit_button)
 	col.add_child(main_row)
 	# Główny przycisk delikatnie „oddycha”, żeby menu nie było martwe.
@@ -1615,9 +1623,14 @@ func _build_settings_page(outer: VBoxContainer) -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func(): quality_selected.emit(lv))
 		quality_buttons[lv] = b
+		# W przeglądarce (WebGL 2) nie ma odbić, mgły ani światła odbitego z Wysokiej i Ultra.
+		b.visible = lv <= QualityPick.Level.MEDIUM or not Platform.is_web()
 		q_row.add_child(b)
 	page.add_child(q_row)
-	page.add_child(_muted("Niska: dla słabszych komputerów. Wysoka: odbicia w wodzie i mgła. Ultra: światło odbite i najlepsze cienie, dla mocnych kart."))
+	if Platform.is_web():
+		page.add_child(_muted("Niska: dla słabszych komputerów. Odbicia w wodzie, mgła i najlepsze cienie są tylko w wersji na komputer."))
+	else:
+		page.add_child(_muted("Niska: dla słabszych komputerów. Wysoka: odbicia w wodzie i mgła. Ultra: światło odbite i najlepsze cienie, dla mocnych kart."))
 
 	page = _option_pages[1]
 	page.add_child(_menu_section("Strzał i kamera"))
@@ -1982,7 +1995,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == KEY_Q or key == KEY_E:
 		# Zakładki jak w grach na padzie: Q w lewo, E w prawo, w kółko.
 		var step := -1 if key == KEY_Q else 1
-		select_tab(wrapi(_tab + step, 0, TAB_NAMES.size()))
+		var next := wrapi(_tab + step, 0, TAB_NAMES.size())
+		while not _tab_available(next):
+			next = wrapi(next + step, 0, TAB_NAMES.size())
+		select_tab(next)
 		get_viewport().set_input_as_handled()
 		return
 	if key == KEY_ENTER or key == KEY_KP_ENTER:

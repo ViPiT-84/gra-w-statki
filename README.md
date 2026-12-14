@@ -4,6 +4,8 @@
 
 [**Pobierz najnowszą wersję**](https://github.com/ViPiT-84/gra-w-statki/releases/latest) · Windows · Linux · macOS
 
+[**Zagraj w przeglądarce**](https://vipit-84.github.io/gra-w-statki/) · bez instalacji, gra z komputerem (od wersji 4.1)
+
 ![Okręt w ogniu, widok z kamery dowódcy](docs/zrzuty/bitwa_zblizenie.jpg)
 
 ## Co jest w grze
@@ -15,6 +17,7 @@
 - **Ocean 2.0:** okręty i ogień odbijają się w wodzie, grzbiety fal prześwitują pod słońce, a w ciszy morze jest gładkie jak lustro.
 - **Światło i niebo:** chmury prześwietlone słońcem, mgła wolumetryczna w deszczu i płonące okręty, które oświetlają pokład i wodę.
 - **Grafika 4.0 i jakość Ultra:** cztery poziomy jakości (niska, średnia, wysoka, Ultra z globalnym oświetleniem SSIL i gęstszą mgłą). Przy pierwszym uruchomieniu gra sama dobiera jakość do karty graficznej.
+- **Wersja przeglądarkowa:** ta sama gra w Chrome, Firefoksie i Safari, bez instalacji. Grafika w jakości niskiej lub średniej (WebGL 2), bez gry sieciowej; postęp zapisuje się w przeglądarce.
 - **Pogoda i klimat bitwy:** cisza, wiatr, deszcz i sztorm z piorunami. Pod koniec bitwy niebo robi się czerwone, a muzyka groźna.
 - **Trzy akweny:** Bałtyk 10×10, Morze Północne 12×12 z 13 okrętami i Atlantyk 14×14 z 16 okrętami. Większe akweny odblokowujesz awansami.
 - **Własna bitwa:** salwa (tyle strzałów, ile masz okrętów), rafy i ukryte miny, do wyboru na każdym akwenie. Do tego wyzwania tygodnia.
@@ -87,6 +90,8 @@ Klasyczna plansza (Bałtyk) ma 10×10 pól. Flota to 1 czteromasztowiec, 2 trój
 2. Drugi gracz wpisuje ten adres i klika **Dołącz**.
 3. Przez internet gospodarz musi przekierować port UDP 24680 na routerze.
 
+Gra sieciowa działa tylko w wersji na komputer: przeglądarka nie obsługuje połączeń UDP (decyzja 024).
+
 ## Dla twórców
 
 Projekt jest napisany w Godot 4.7 (GDScript, renderer Forward+). Otwórz `project.godot` w edytorze i uruchom grę klawiszem F5.
@@ -95,6 +100,7 @@ Projekt jest napisany w Godot 4.7 (GDScript, renderer Forward+). Otwórz `projec
 godot --headless --script res://tests/run_tests.gd    # testy logiki
 godot --headless --script res://tools/playtest.gd     # cała partia bez okna
 godot --headless --script res://tools/perf_probe.gd   # pomiar przycięć
+godot --headless --script res://tools/menu_fit.gd -- --web   # menu wersji przeglądarkowej
 ```
 
 | Katalog | Zawartość |
