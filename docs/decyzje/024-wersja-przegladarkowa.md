@@ -42,3 +42,12 @@ Wykrywanie przeglądarki: `Platform.is_web()` (`src/platform.gd`). Argument `-- 
 - Preset „Web” w `export_presets.cfg`, eksport i paczka `Statki-<tag>-web.zip` w `build.yml`.
 - Strona gry na GitHub Pages: zadanie `pages` w `build.yml` publikuje `build/web` przy każdym tagu. Wymaga jednorazowego włączenia Pages w ustawieniach repozytorium (Settings → Pages → Source: GitHub Actions); bez tego wydanie i tak powstaje.
 - Do sprawdzenia po wydaniu: płynność na zwykłym komputerze w Chrome, Firefoksie i Safari.
+
+## Poprawka 4.1.1: zacięcia w przeglądarce
+
+**Zgłoszenie kierownika (14.12):** „Uruchomiłem grę pod tym adresem, ale zacina się… w losowych momentach, nawet przy strzale, gdy jest pudło, na kilka sekund potrafi się zaciąć.” (Chrome na laptopie)
+
+- **Przyczyna:** renderer Compatibility kompiluje wariant shadera przy pierwszym rysowaniu. Pierwsze światło (pocisk, pożar) zmienia wariant shaderów oceanu i okrętów, a każdy efekt ma własne shadery cząstek. W Chrome na Windows (ANGLE na Direct3D) taka kompilacja trwa najdłużej.
+- **Pomiar:** `tools/hitch_probe.gd` (dwie bitwy o stałym ziarnie, OpenGL bez pamięci shaderów Mesy). Bez rozgrzewki w pierwszej bitwie łącznie 6,8 s przycięć, trzy dłuższe niż 1 s; druga bitwa prawie czysta, więc to kompilacja, a nie logika.
+- **Poprawka:** `ShaderWarmup` (`src/views/shader_warmup.gd`). Przy starcie, gdy widać menu, dodaje po kolei pod lewym panelem menu światło, okręty, wszystkie efekty, planszę ze znacznikami i mały podgląd z kamery perspektywicznej, potem je usuwa. Działa tylko w rendererze Compatibility.
+- **Wynik:** łącznie około 1,5 s przycięć w pierwszej bitwie, najdłuższe 0,34 s; reszta to głównie pierwsze użycie elementów interfejsu i praca procesora. Chrome dodatkowo zapamiętuje skompilowane shadery między wizytami.

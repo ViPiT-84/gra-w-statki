@@ -268,6 +268,12 @@ func _ready() -> void:
 	# Efekty i okręty przygotowane przy starcie, nie przy pierwszym kliknięciu czy wybuchu (2.0.1).
 	AttackEffects.prewarm()
 	ShipMeshFactory.prewarm(Skins.livery(profile.skin))
+	# Renderer Compatibility (przeglądarka) kompiluje shadery przy pierwszym rysowaniu: bez rozgrzewki
+	# pierwsze strzały zatrzymywały grę na sekundy (poprawka 4.1.1).
+	if ShaderWarmup.needed():
+		var warmup := ShaderWarmup.new()
+		add_child(warmup)
+		warmup.global_position = ShaderWarmup.hidden_point(rig.strategic)
 	_prepare_session()
 	_enter(State.MENU)
 
@@ -498,6 +504,10 @@ func _abandon() -> void:
 
 
 func _new_game() -> void:
+	# Rozgrzewka stoi pod panelem menu; po jego zamknięciu byłaby widoczna.
+	var warmup := get_node_or_null("ShaderWarmup")
+	if warmup:
+		warmup.queue_free()
 	_contract = {}
 	_is_replay = false
 	_boss = false
