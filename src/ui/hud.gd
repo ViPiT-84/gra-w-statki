@@ -88,8 +88,7 @@ var _shipyard_badge: Label
 const MENU_BLUR_SHADER := preload("res://assets/shaders/menu_blur.gdshader")
 var _menu_blur: ShaderMaterial
 var _blur_tween: Tween
-## Czy była już bitwa (od tej chwili menu rozmywa planszę również poza bitwą).
-var _battle_seen := false
+var _menu_compass: MenuCompass
 var exit_button: Button
 ## Pasek statusu w bitwie (wydanie 2.3): stopień, monety i medale, zawsze u góry.
 var status_rank: RankBadge
@@ -1034,8 +1033,13 @@ func _build_menu() -> void:
 	shade.material = _menu_blur
 	root.add_child(shade)
 	menu = shade
+	# Animowana róża wiatrów nad rozmyciem, po prawej od panelu (wydanie 4.2.1).
+	_menu_compass = MenuCompass.new()
+	_menu_compass.modulate.a = 0.0
+	shade.add_child(_menu_compass)
 	var panel := PanelContainer.new()
 	_menu_panel = panel
+	_menu_compass.panel = panel
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0, 0, 0, 0)
 	style.border_color = Palette.ACCENT_DIM
@@ -2001,9 +2005,8 @@ func open_menu(in_game: bool, paused := true) -> void:
 	else:
 		_keys_label.text = "Gra sieciowa toczy się dalej · Esc wraca do bitwy · Q / E zakładki"
 	select_tab(Tab.BATTLE)
-	if in_game:
-		_battle_seen = true
-	_set_menu_blur(_battle_seen)
+	# Od 4.2.1 plansza pod menu jest rozmyta zawsze, także na pierwszym ekranie po uruchomieniu.
+	_set_menu_blur(true)
 	var was_visible := menu.visible
 	menu.visible = true
 	_refresh_layout()
@@ -2011,16 +2014,19 @@ func open_menu(in_game: bool, paused := true) -> void:
 		_animate_menu_in()
 
 
-## Rozmycie tła menu narasta płynnie; przed pierwszą bitwą tło zostaje ostre (widać plansze).
+## Rozmycie tła menu i róża wiatrów narastają płynnie.
 func _set_menu_blur(on: bool) -> void:
 	if _blur_tween and _blur_tween.is_valid():
 		_blur_tween.kill()
 	var target := 1.0 if on else 0.0
 	if not menu.visible:
 		_menu_blur.set_shader_parameter("amount", 0.0)
-	_blur_tween = create_tween()
+	if not menu.visible:
+		_menu_compass.modulate.a = 0.0
+	_blur_tween = create_tween().set_parallel(true)
 	_blur_tween.tween_method(func(v: float): _menu_blur.set_shader_parameter("amount", v),
 		float(_menu_blur.get_shader_parameter("amount")), target, 0.35).set_trans(Tween.TRANS_SINE)
+	_blur_tween.tween_property(_menu_compass, "modulate:a", target, 0.6).set_trans(Tween.TRANS_SINE)
 
 
 ## Wejście menu: panel wsuwa się z lewej, a pozycje pojawiają się po kolei.
@@ -2213,7 +2219,6 @@ func add_log(turn: int, mine: bool, cell: String, result: BoardModel.ShotResult)
 
 
 func show_end(won: bool, stats: String) -> void:
-	_battle_seen = true
 	var was_visible := end_screen.visible
 	end_screen.visible = true
 	end_title.text = "ZWYCIĘSTWO" if won else "PORAŻKA"
