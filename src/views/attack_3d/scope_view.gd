@@ -22,6 +22,11 @@ var flash := 0.0:
 		flash = v
 		_mat.set_shader_parameter("flash", v)
 
+## Widoczność podziałki i odczytów (0..1) przy przejściach z mapy i do mapy.
+var fade := 1.0:
+	set(v):
+		fade = v
+		_reticle.modulate.a = v
 var _mat: ShaderMaterial
 var _reticle: Reticle
 
@@ -51,6 +56,7 @@ func begin(cell_name: String, range_m: int, bearing: int) -> void:
 	_reticle.show_target = false
 	_reticle.pop = 0.0
 	flash = 0.0
+	fade = 1.0
 	visible = true
 
 

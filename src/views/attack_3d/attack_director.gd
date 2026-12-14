@@ -147,8 +147,7 @@ func _present(event: ShotEvent) -> void:
 		return
 
 	if uses_scope(event):
-		lock.visible = false
-		await _present_scope(event, grid, free_lock)
+		await _present_scope(event, grid, lock, free_lock)
 		return
 
 	var side := 1.0 if event.target_is_enemy_board() else -1.0
@@ -250,7 +249,35 @@ func _ensure_scope() -> void:
 	add_child(_scope_cam)
 
 
-func _present_scope(event: ShotEvent, grid: BoardGrid3D, free_lock: Callable) -> void:
+## Przelot między mapą a mostkiem (t = 0 ujęcie mapy, t = 1 oko lornetki patrzące na `look_end`).
+## Ten sam przepis co najazd kamery dowódcy (`CameraRig.approach`): punkt, na który patrzymy,
+## przesuwa się ze środka mapy, odległość maleje wykładniczo, a kąt widzenia rośnie, więc
+## pierwsza i ostatnia klatka są identyczne z widokiem mapy i nic nie skacze.
+func _scope_fly(t: float, eye: Vector3, look_end: Vector3, fov_end: float) -> void:
+	var e := _smooth(t)
+	var start := rig.establishing_pose()
+	var start_center := rig.strategic.global_transform.origin - rig.strategic.global_transform.basis.z * 60.0
+	var end_basis := Basis.looking_at(look_end - eye, Vector3.UP)
+	var look := start_center.lerp(look_end, e)
+	var d0 := start.origin.distance_to(start_center)
+	var d1 := eye.distance_to(look_end)
+	var dist := d0 * pow(d1 / d0, e)
+	var basis := Basis(start.basis.get_rotation_quaternion().slerp(end_basis.get_rotation_quaternion(), e))
+	_scope_cam.global_transform = Transform3D(basis, look + basis.z * dist)
+	# Kąt widzenia rośnie wykładniczo (8° → szeroko), tak jak zmienia się odległość.
+	_scope_cam.fov = CameraRig.ESTABLISH_FOV * pow(fov_end / CameraRig.ESTABLISH_FOV, e)
+	if rig.environment:
+		rig.environment.fog_depth_begin = lerpf(dist + 40.0, 70.0, e)
+		rig.environment.fog_depth_end = lerpf(dist + 200.0, 260.0, e)
+	# Boje między planszami zanurzają się pod wodę, zanim wejdą w kadr z mostka.
+	for n in scope_hidden:
+		if is_instance_valid(n):
+			if not n.has_meta("scope_y"):
+				n.set_meta("scope_y", n.position.y)
+			n.position.y = float(n.get_meta("scope_y")) - 0.6 * smoothstep(0.2, 0.7, t)
+
+
+func _present_scope(event: ShotEvent, grid: BoardGrid3D, lock: Node3D, free_lock: Callable) -> void:
 	_ensure_scope()
 	var ground := grid.cell_center(event.cell)
 	var target := ground + Vector3(0, SCOPE_AIM_LIFT, 0)
@@ -296,36 +323,42 @@ func _present_scope(event: ShotEvent, grid: BoardGrid3D, free_lock: Callable) ->
 
 	_tween = create_tween()
 	_tween.set_speed_scale(speed)
+	# 1. Namierzanie na mapie, jak przy kamerze dowódcy.
+	_tween.tween_callback(func(): _sfx("ping", -10.0))
+	_tween.tween_property(lock, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tween.tween_interval(0.15)
+	# 2. Przelot z mapy na mostek; w drugiej połowie lotu wizjer zaciska się do okręgu.
 	_tween.tween_callback(func():
 		scope.begin(BoardGrid3D.cell_name(event.cell), int(dist * METERS_PER_CELL), int(fposmod(rad_to_deg(atan2(dir.x, -dir.z)), 360.0)))
-		aim.call(aim_start, SCOPE_FOV_WIDE)
+		scope.radius = far_radius
+		scope.set_state(ScopeView.Phase.AIMING, 0.0, 0.0, 1.0, 0.0)
+		scope.fade = 0.0
+		_scope_fly(0.0, eye, aim_start, SCOPE_FOV_WIDE)
 		cam.make_current()
-		for n in scope_hidden:
-			if is_instance_valid(n):
-				n.visible = false
-		camera_entered.emit(event)
-		_sfx("ping", -10.0))
-	# 1. Lornetka „podnosi się”: rozmycie zaciska się z brzegów ekranu do okręgu.
+		camera_entered.emit(event))
 	_tween.tween_method(func(t: float):
-		var e := _smooth(t)
+		_scope_fly(t, eye, aim_start, SCOPE_FOV_WIDE)
+		var e := _smooth(smoothstep(0.45, 1.0, t))
 		scope.radius = lerpf(far_radius, SCOPE_RADIUS, e)
+		scope.fade = smoothstep(0.35, 0.8, t)
 		scope.set_state(ScopeView.Phase.AIMING, 0.0, 0.0, 1.0, e),
-		0.0, 1.0, 0.4)
-	# 2. Najazd i zoom na pole; kierunek dochodzi do celu szybciej niż przybliżenie.
+		0.0, 1.0, 1.5)
+	_tween.tween_callback(func(): lock.visible = false)
+	# 3. Zoom na pole; kierunek dochodzi do celu szybciej niż przybliżenie.
 	_tween.tween_method(func(t: float):
 		var fov := lerpf(SCOPE_FOV_WIDE, fov_zoom, _smooth(t))
 		aim.call(aim_start.lerp(target, _smooth(minf(1.0, t / 0.8))), fov)
 		scope.set_state(ScopeView.Phase.AIMING, _smooth(t) * 0.9, 0.0, zoom_of.call(fov), 1.0)
 		scope.set_target(cam.unproject_position(target), true),
 		0.0, 1.0, 1.4)
-	# 3. Blokada celu.
+	# 4. Blokada celu.
 	_tween.tween_callback(func(): _sfx("ping", -6.0))
 	_tween.tween_method(func(t: float):
 		aim.call(target, fov_zoom)
 		scope.set_state(ScopeView.Phase.LOCKED, lerpf(0.9, 1.0, minf(1.0, t * 2.0)), _smooth(t * 1.6), zoom_of.call(fov_zoom), 1.0)
 		scope.set_target(cam.unproject_position(target), true),
 		0.0, 1.0, 0.4)
-	# 4. Strzał: błysk, wstrząs i pocisk lecący w cel.
+	# 5. Strzał: błysk, wstrząs i pocisk lecący w cel.
 	_tween.tween_callback(func():
 		_sfx("launch", -4.0)
 		get_tree().root.add_child(flash_light)
@@ -346,7 +379,7 @@ func _present_scope(event: ShotEvent, grid: BoardGrid3D, free_lock: Callable) ->
 		scope.set_state(ScopeView.Phase.FIRE, 1.0, 1.0, zoom_of.call(fov_zoom), 1.0)
 		scope.set_target(cam.unproject_position(target), true),
 		0.0, 1.0, 0.9)
-	# 5. Wynik w wizjerze.
+	# 6. Wynik w wizjerze.
 	_tween.tween_callback(func():
 		scope.flash = 0.0
 		if is_instance_valid(flash_light):
@@ -360,8 +393,20 @@ func _present_scope(event: ShotEvent, grid: BoardGrid3D, free_lock: Callable) ->
 	_tween.tween_method(func(t: float): scope.set_pop(maxf(0.0, 1.0 - t * 4.0)), 0.0, 1.0, 1.0 if event.result != BoardModel.ShotResult.MISS else 0.8)
 	if event.result == BoardModel.ShotResult.SUNK:
 		_add_sinking(event, grid)
-	# 6. Lornetka opada: okrąg rozszerza się i wracamy do mapy.
-	_tween.tween_method(func(t: float): scope.radius = lerpf(SCOPE_RADIUS, far_radius, _smooth(t)), 0.0, 1.0, 0.35)
+	# 7. Lornetka opada i wracamy tą samą drogą do mapy: najpierw oddalenie przybliżenia,
+	# potem przelot wstecz; wizjer rozszerza się, a podziałka i odczyty gasną.
+	_tween.tween_method(func(t: float):
+		var fov := lerpf(fov_zoom, SCOPE_FOV_WIDE, _smooth(t))
+		aim.call(target, fov)
+		scope.set_state(result_phase, 1.0, 1.0, zoom_of.call(fov), 1.0),
+		0.0, 1.0, 0.45)
+	_tween.tween_method(func(t: float):
+		_scope_fly(1.0 - t, eye, target, SCOPE_FOV_WIDE)
+		var e := _smooth(smoothstep(0.0, 0.55, t))
+		scope.radius = lerpf(SCOPE_RADIUS, far_radius, e)
+		scope.fade = 1.0 - smoothstep(0.1, 0.5, t)
+		scope.set_state(result_phase, 1.0, 1.0, 1.0, 1.0 - e),
+		0.0, 1.0, 1.3)
 	_tween.tween_callback(func():
 		scope.finish()
 		rig.exit_attack()
@@ -373,8 +418,8 @@ func _present_scope(event: ShotEvent, grid: BoardGrid3D, free_lock: Callable) ->
 			n.queue_free()
 	scope.finish()
 	for n in scope_hidden:
-		if is_instance_valid(n):
-			n.visible = true
+		if is_instance_valid(n) and n.has_meta("scope_y"):
+			n.position.y = float(n.get_meta("scope_y"))
 	rig.exit_attack()
 	camera_left.emit()
 
