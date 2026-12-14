@@ -617,7 +617,8 @@ func test_captain_card_goals() -> void:
 	check(Achievements.earned(p) == 1 and Achievements.progress(Achievements.find("sunk_10"), p) == 1.0, "zdobyte liczy się jako 100%")
 	for g in Achievements.closest(p, 5):
 		check(g["id"] != "sunk_10", "zdobyte znika z celów")
-	check(WhatsNew.VERSION == "4.0" and WhatsNew.ITEMS.size() >= 8, "„Co nowego” opisuje drogę do 4.0")
+	check(WhatsNew.VERSION == "4.1" and WhatsNew.ITEMS.size() >= 8, "„Co nowego” opisuje drogę do 4.1")
+	check(WhatsNew.ITEMS[0]["since"] == "4.1", "„Co nowego” zaczyna się od wersji przeglądarkowej")
 
 
 func test_quality_pick() -> void:

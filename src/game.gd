@@ -250,15 +250,19 @@ func _ready() -> void:
 	auto_exclude = settings.auto_exclude
 	director.speed = settings.anim_speed
 	director.camera_mode = settings.camera_mode as AttackDirector.CameraMode
-	hud.apply_settings(settings)
-	hud.tips_check.set_pressed_no_signal(profile.tips_on)
-	_apply_calm()
-	apply_time_of_day(settings.time_of_day)
 	# Pierwsze uruchomienie (4.0): jakość dobrana do karty graficznej i renderera.
+	# Przed hud.apply_settings, żeby w opcjach od razu był zaznaczony wybrany poziom.
 	if settings.quality < 0:
 		var forward_plus := RenderingServer.get_current_rendering_method() != "gl_compatibility"
 		settings.quality = QualityPick.for_device(int(RenderingServer.get_video_adapter_type()), forward_plus)
 		settings.save()
+	# W przeglądarce (WebGL 2) Wysoka i Ultra nic nie dodają, a kosztują (decyzja 024).
+	if Platform.is_web():
+		settings.quality = mini(settings.quality, QualityPick.Level.MEDIUM)
+	hud.apply_settings(settings)
+	hud.tips_check.set_pressed_no_signal(profile.tips_on)
+	_apply_calm()
+	apply_time_of_day(settings.time_of_day)
 	apply_quality(settings.quality)
 	_apply_display()
 	# Efekty i okręty przygotowane przy starcie, nie przy pierwszym kliknięciu czy wybuchu (2.0.1).
