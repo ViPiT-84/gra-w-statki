@@ -51,3 +51,10 @@ Wykrywanie przeglądarki: `Platform.is_web()` (`src/platform.gd`). Argument `-- 
 - **Pomiar:** `tools/hitch_probe.gd` (dwie bitwy o stałym ziarnie, OpenGL bez pamięci shaderów Mesy). Bez rozgrzewki w pierwszej bitwie łącznie 6,8 s przycięć, trzy dłuższe niż 1 s; druga bitwa prawie czysta, więc to kompilacja, a nie logika.
 - **Poprawka:** `ShaderWarmup` (`src/views/shader_warmup.gd`). Przy starcie, gdy widać menu, dodaje po kolei pod lewym panelem menu światło, okręty, wszystkie efekty, planszę ze znacznikami i mały podgląd z kamery perspektywicznej, potem je usuwa. Działa tylko w rendererze Compatibility.
 - **Wynik:** łącznie około 1,5 s przycięć w pierwszej bitwie, najdłuższe 0,34 s; reszta to głównie pierwsze użycie elementów interfejsu i praca procesora. Chrome dodatkowo zapamiętuje skompilowane shadery między wizytami.
+
+## Poprawka 4.1.2: pierścień piany nie gasł
+
+**Zgłoszenie kierownika (14.12):** „Gra działa o niebo lepiej, ale po strzale pojawia się okrąg na wodzie i nie znika od razu jak zwykle, tylko pozostaje kilka sekund.”
+
+- **Przyczyna:** `AttackEffects.water_ring` gasi pierścień przez `GeometryInstance3D.transparency`, a renderer Compatibility tę właściwość ignoruje (dokumentacja Godota). Pierścień zostawał nieprzezroczysty do usunięcia po 2,6 s. W 4.1.0 zacięcie przy pierwszych pluskach dawało jedną długą klatkę, więc animacja przeskakiwała prawie do końca.
+- **Poprawka:** w rendererze Compatibility każdy pierścień dostaje kopię materiału (ten sam shader, bez nowej kompilacji) i gaśnie przez `albedo_color.a`. Ramka rafy dostała półprzezroczysty materiał. `Platform.compatibility_renderer()` wykrywa renderer.

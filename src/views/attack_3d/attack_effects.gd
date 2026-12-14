@@ -155,10 +155,20 @@ static func water_ring(color: Color, from_size: float, to_size: float, seconds: 
 	ring.material_override = mat
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ring.scale = Vector3.ONE * from_size
+	# Renderer Compatibility (przeglądarka) ignoruje `transparency` węzła: pierścień zostawał
+	# nieprzezroczysty aż do usunięcia (4.1.2). Tam wygaszamy kolor własnej kopii materiału
+	# (ten sam shader, więc bez nowej kompilacji).
+	var fade_mat: StandardMaterial3D = null
+	if Platform.compatibility_renderer():
+		fade_mat = mat.duplicate()
+		ring.material_override = fade_mat
 	ring.ready.connect(func():
 		var tw := ring.create_tween().set_parallel(true)
 		tw.tween_property(ring, "scale", Vector3.ONE * to_size, seconds).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tw.tween_property(ring, "transparency", 1.0, seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN))
+		if fade_mat:
+			tw.tween_property(fade_mat, "albedo_color:a", 0.0, seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		else:
+			tw.tween_property(ring, "transparency", 1.0, seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN))
 	return ring
 
 

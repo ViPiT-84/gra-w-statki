@@ -21,7 +21,7 @@ var _hold := -1
 
 ## Czy rozgrzewka jest potrzebna: tylko renderer Compatibility (Forward+ ma własną pamięć shaderów).
 static func needed() -> bool:
-	return RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	return Platform.compatibility_renderer()
 
 
 ## Punkt na wodzie pod lewym panelem menu, gdzie rozgrzewka jest zasłonięta.
