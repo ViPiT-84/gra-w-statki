@@ -58,3 +58,10 @@ Wykrywanie przeglądarki: `Platform.is_web()` (`src/platform.gd`). Argument `-- 
 
 - **Przyczyna:** `AttackEffects.water_ring` gasi pierścień przez `GeometryInstance3D.transparency`, a renderer Compatibility tę właściwość ignoruje (dokumentacja Godota). Pierścień zostawał nieprzezroczysty do usunięcia po 2,6 s. W 4.1.0 zacięcie przy pierwszych pluskach dawało jedną długą klatkę, więc animacja przeskakiwała prawie do końca.
 - **Poprawka:** w rendererze Compatibility każdy pierścień dostaje kopię materiału (ten sam shader, bez nowej kompilacji) i gaśnie przez `albedo_color.a`. Ramka rafy dostała półprzezroczysty materiał. `Platform.compatibility_renderer()` wykrywa renderer.
+
+## Poprawka 4.1.3: plusk bez „aury”
+
+**Uwaga kierownika (14.12):** „Po strzale tworzy się plusk i okrąg z piany, ale jeszcze mniejszy okrąg się tworzy, jakby aura, i nie znika od razu. Ma znikać od razu.”
+
+- „Aura” to pierścień piany z `AttackEffects.splash` (`water_ring`), który gasł przez 2,2 s. Kierownik zdecydował: ma znikać od razu. Teraz gaśnie w 0,7 s i rośnie do 2,0 zamiast 2,4, na komputerze i w przeglądarce.
+- Bez zmian: krąg fal w shaderze oceanu (`add_ripple`) i niebieski znacznik pudła na planszy.
