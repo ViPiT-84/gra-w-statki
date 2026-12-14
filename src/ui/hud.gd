@@ -83,6 +83,13 @@ var menu_in_game := false
 var resume_button: Button
 var resume_note: Label
 var new_game_button: Button
+var shipyard_banner: Button
+var _shipyard_badge: Label
+const MENU_BLUR_SHADER := preload("res://assets/shaders/menu_blur.gdshader")
+var _menu_blur: ShaderMaterial
+var _blur_tween: Tween
+## Czy była już bitwa (od tej chwili menu rozmywa planszę również poza bitwą).
+var _battle_seen := false
 var exit_button: Button
 ## Pasek statusu w bitwie (wydanie 2.3): stopień, monety i medale, zawsze u góry.
 var status_rank: RankBadge
@@ -102,7 +109,8 @@ var camera_note: Label
 var _main_page: VBoxContainer
 var _settings_page: VBoxContainer
 # Menu w zakładkach (wydanie 2.2, od 3.1 pięć zakładek bez przewijania):
-# BITWA (tryb, przeciwnik, akwen), WYPRAWY (port, kampania, flagowiec, stocznia), KARIERA, SIEĆ, OPCJE.
+# BITWA (tryb, przeciwnik, akwen), WYPRAWY (port, kampania, flagowiec), KARIERA, SIEĆ, OPCJE.
+# Stocznia (od 4.2) to baner nad „Nową bitwą”, widoczny niezależnie od zakładki.
 enum Tab { BATTLE, VOYAGES, CAREER, NET, OPTIONS }
 const TAB_NAMES := ["BITWA", "WYPRAWY", "KARIERA", "SIEĆ", "OPCJE"]
 const OPTION_PAGES := ["EKRAN I DŹWIĘK", "KAMERA I PANELE", "ROZGRYWKA"]
@@ -1018,6 +1026,12 @@ func _build_menu() -> void:
 	var shade := ColorRect.new()
 	shade.color = Color(0.03, 0.05, 0.06, 0.35)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Rozmycie planszy pod menu w trakcie bitwy i po niej (wydanie 4.2).
+	_menu_blur = ShaderMaterial.new()
+	_menu_blur.shader = MENU_BLUR_SHADER
+	_menu_blur.set_shader_parameter("tint", shade.color)
+	_menu_blur.set_shader_parameter("amount", 0.0)
+	shade.material = _menu_blur
 	root.add_child(shade)
 	menu = shade
 	var panel := PanelContainer.new()
@@ -1042,18 +1056,21 @@ func _build_menu() -> void:
 	panel.add_child(box)
 	var flags := SignalFlags.new("STATKI")
 	box.add_child(flags)
-	var cap_row := HBoxContainer.new()
-	var cap := Label.new()
-	cap.text = "BITWA MORSKA  ·  TRYB DOWÓDCY"
-	cap.theme_type_variation = "Caption"
-	cap.add_theme_color_override("font_color", Palette.ACCENT)
-	cap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cap_row.add_child(cap)
-	box.add_child(cap_row)
+	# Podtytuł obok napisu STATKI, a nie w osobnym wierszu (wydanie 4.2): zwolnione miejsce
+	# zajmuje baner Stoczni, a menu dalej się nie przewija.
+	var title_row := HBoxContainer.new()
+	title_row.add_theme_constant_override("separation", 18)
 	menu_title = Label.new()
 	menu_title.text = "STATKI"
 	menu_title.theme_type_variation = "Title"
-	box.add_child(menu_title)
+	title_row.add_child(menu_title)
+	var cap := Label.new()
+	cap.text = "BITWA MORSKA\nTRYB DOWÓDCY"
+	cap.theme_type_variation = "Caption"
+	cap.add_theme_color_override("font_color", Palette.ACCENT)
+	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	title_row.add_child(cap)
+	box.add_child(title_row)
 	# Nagłówek zawsze na wierzchu: stopień i portfel, niezależnie od zakładki.
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 14)
@@ -1154,6 +1171,7 @@ func _build_wallet_row() -> Control:
 func _build_menu_actions() -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
+	col.add_child(_build_shipyard_banner())
 	resume_button = Button.new()
 	resume_button.text = "WRÓĆ DO BITWY"
 	resume_button.theme_type_variation = "ActionButton"
@@ -1203,6 +1221,53 @@ func _build_menu_actions() -> Control:
 	breathe.tween_property(new_game_button, "self_modulate", Color(1.16, 1.12, 1.08), 1.1).set_trans(Tween.TRANS_SINE)
 	breathe.tween_property(new_game_button, "self_modulate", Color.WHITE, 1.1).set_trans(Tween.TRANS_SINE)
 	return col
+
+
+## Baner Stoczni (wydanie 4.2): duży złoty przycisk nad „Nową bitwą”, na każdej zakładce.
+## Wcześniej Stocznia była schowana na dole zakładki WYPRAWY. W trakcie bitwy go nie ma:
+## zakupy działają od następnej partii, a menu w bitwie ma już dwa rzędy przycisków.
+func _build_shipyard_banner() -> Button:
+	shipyard_banner = Button.new()
+	shipyard_banner.text = "STOCZNIA"
+	shipyard_banner.theme_type_variation = "ShipyardButton"
+	shipyard_banner.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	shipyard_banner.focus_mode = Control.FOCUS_NONE
+	shipyard_banner.custom_minimum_size.y = 52
+	UiTheme.with_icon(shipyard_banner, GameIcon.Kind.ANCHOR, 30)
+	shipyard_banner.pressed.connect(func(): shipyard_requested.emit())
+	# Co jest w środku: po prawej, drobnym pismem, żeby nazwa została czytelna.
+	var sub := Label.new()
+	sub.text = "ULEPSZENIA · DOWÓDCY\nMALOWANIA"
+	sub.theme_type_variation = "Caption"
+	sub.add_theme_color_override("font_color", Color("#c9a35a"))
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sub.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	sub.offset_left = -220
+	sub.offset_right = -22
+	shipyard_banner.add_child(sub)
+	# Złota plakietka „N DO KUPIENIA”, gdy stać gracza na ulepszenie albo malowanie.
+	_shipyard_badge = Label.new()
+	_shipyard_badge.theme_type_variation = "Mono"
+	_shipyard_badge.add_theme_font_size_override("font_size", 12)
+	_shipyard_badge.add_theme_color_override("font_color", Color("#1a0d05"))
+	var bs := UiTheme.panel_box(GameIcon.GOLD, GameIcon.GOLD_DARK, 4)
+	bs.content_margin_left = 8
+	bs.content_margin_right = 8
+	bs.content_margin_top = 1
+	bs.content_margin_bottom = 1
+	_shipyard_badge.add_theme_stylebox_override("normal", bs)
+	_shipyard_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shipyard_badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_shipyard_badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_shipyard_badge.offset_left = -14
+	_shipyard_badge.offset_right = -14
+	_shipyard_badge.offset_top = -14
+	_shipyard_badge.offset_bottom = -14
+	_shipyard_badge.visible = false
+	shipyard_banner.add_child(_shipyard_badge)
+	return shipyard_banner
 
 
 ## Zakończenie bitwy też wymaga drugiego kliknięcia, żeby nie przerwać partii przypadkiem.
@@ -1304,7 +1369,7 @@ func select_mode(m: int) -> void:
 
 
 ## Zakładka WYPRAWY (wydanie 3.1): wszystko poza zwykłą bitwą. Port co dzień, kampania,
-## okręt flagowy i Stocznia, każde z jednym zdaniem opisu.
+## okręt flagowy, każde z jednym zdaniem opisu. Stocznia ma baner nad głównymi przyciskami.
 func _build_voyages_tab(page: VBoxContainer) -> void:
 	page.add_child(_menu_section("Co dzień"))
 	port_button = _plain("PORT")
@@ -1330,14 +1395,7 @@ func _build_voyages_tab(page: VBoxContainer) -> void:
 	flagship_button.pressed.connect(func(): flagship_requested.emit())
 	page.add_child(flagship_button)
 	page.add_child(_muted("Pancerny okręt flagowy z eskortą i paskiem życia. Grasz z ulepszeniami Rejsu."))
-	page.add_child(_menu_section("Stocznia"))
-	var yard := _plain("STOCZNIA  ·  ULEPSZENIA, DOWÓDCY, MALOWANIA")
-	yard.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	UiTheme.with_icon(yard, GameIcon.Kind.ANCHOR, 20)
-	yard.tooltip_text = "Pancerz i bronie do Rejsu, dowódca floty i malowanie okrętów."
-	yard.pressed.connect(func(): shipyard_requested.emit())
-	page.add_child(yard)
-	page.add_child(_muted("Ulepszenia do Rejsu, dowódcy floty i malowania okrętów."))
+	# Stocznia od 4.2 ma własny baner nad „Nową bitwą”, widoczny na każdej zakładce.
 
 
 ## Zakładka KARIERA: misje dnia, dziennik kapitana z powtórkami i nowości.
@@ -1933,6 +1991,7 @@ func open_menu(in_game: bool, paused := true) -> void:
 	resume_button.visible = in_game
 	leave_button.visible = in_game
 	new_game_button.visible = not in_game
+	shipyard_banner.visible = not in_game
 	_leave_armed = false
 	leave_button.text = "ZAKOŃCZ BITWĘ"
 	if not in_game:
@@ -1942,11 +2001,26 @@ func open_menu(in_game: bool, paused := true) -> void:
 	else:
 		_keys_label.text = "Gra sieciowa toczy się dalej · Esc wraca do bitwy · Q / E zakładki"
 	select_tab(Tab.BATTLE)
+	if in_game:
+		_battle_seen = true
+	_set_menu_blur(_battle_seen)
 	var was_visible := menu.visible
 	menu.visible = true
 	_refresh_layout()
 	if not was_visible:
 		_animate_menu_in()
+
+
+## Rozmycie tła menu narasta płynnie; przed pierwszą bitwą tło zostaje ostre (widać plansze).
+func _set_menu_blur(on: bool) -> void:
+	if _blur_tween and _blur_tween.is_valid():
+		_blur_tween.kill()
+	var target := 1.0 if on else 0.0
+	if not menu.visible:
+		_menu_blur.set_shader_parameter("amount", 0.0)
+	_blur_tween = create_tween()
+	_blur_tween.tween_method(func(v: float): _menu_blur.set_shader_parameter("amount", v),
+		float(_menu_blur.get_shader_parameter("amount")), target, 0.35).set_trans(Tween.TRANS_SINE)
 
 
 ## Wejście menu: panel wsuwa się z lewej, a pozycje pojawiają się po kolei.
@@ -2139,6 +2213,7 @@ func add_log(turn: int, mine: bool, cell: String, result: BoardModel.ShotResult)
 
 
 func show_end(won: bool, stats: String) -> void:
+	_battle_seen = true
 	var was_visible := end_screen.visible
 	end_screen.visible = true
 	end_title.text = "ZWYCIĘSTWO" if won else "PORAŻKA"
@@ -2237,6 +2312,9 @@ func refresh_wallet(profile: PlayerProfile) -> void:
 	status_rank.rank = rank
 	status_rank.tooltip_text = Career.rank_name(rank)
 	_refresh_port_button(profile)
+	var to_buy := profile.affordable_upgrades() + profile.affordable_skins()
+	_shipyard_badge.visible = to_buy > 0
+	_shipyard_badge.text = "%d DO KUPIENIA" % to_buy
 	_describe_sea(rank)
 	var flag_open := rank >= FLAGSHIP_RANK
 	flagship_button.disabled = not flag_open

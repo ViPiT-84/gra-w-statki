@@ -155,6 +155,28 @@ static func build() -> Theme:
 	theme.set_color("font_hover_color", "ActionButton", Color("#1a0d05"))
 	theme.set_color("font_disabled_color", "ActionButton", Color("#6b5d50"))
 
+	# Baner Stoczni (wydanie 4.2): tak duży jak „Nowa bitwa”, ale w złocie monet,
+	# żeby od razu było widać, gdzie wydaje się łup. Stoi nad głównymi przyciskami.
+	theme.add_type("ShipyardButton")
+	theme.set_type_variation("ShipyardButton", "Button")
+	var yard := panel_box(Color("#2a2112"), GameIcon.GOLD_DARK, 10)
+	yard.content_margin_left = 24
+	yard.content_margin_right = 24
+	yard.content_margin_top = 10
+	yard.content_margin_bottom = 10
+	var yard_hover := yard.duplicate()
+	yard_hover.bg_color = Color("#3b2d14")
+	yard_hover.border_color = GameIcon.GOLD
+	theme.set_stylebox("normal", "ShipyardButton", yard)
+	theme.set_stylebox("hover", "ShipyardButton", yard_hover)
+	theme.set_stylebox("pressed", "ShipyardButton", yard_hover)
+	theme.set_stylebox("focus", "ShipyardButton", StyleBoxEmpty.new())
+	theme.set_font("font", "ShipyardButton", display(true, 3))
+	theme.set_font_size("font_size", "ShipyardButton", 24)
+	theme.set_color("font_color", "ShipyardButton", GameIcon.GOLD)
+	theme.set_color("font_hover_color", "ShipyardButton", Color("#ffd27a"))
+	theme.set_color("font_pressed_color", "ShipyardButton", Color("#ffd27a"))
+
 	# Wyjście z gry (wydanie 2.3): tak duże jak główny przycisk, ale ciemne, żeby nie kusiło.
 	theme.add_type("ExitButton")
 	theme.set_type_variation("ExitButton", "Button")

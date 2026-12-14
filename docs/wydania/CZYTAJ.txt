@@ -1,4 +1,4 @@
-GRA W STATKI 4.1.3
+GRA W STATKI 4.2.0
 
 Uruchomienie
   Windows: Statki.exe (przy pierwszym uruchomieniu SmartScreen może ostrzec,
@@ -23,6 +23,6 @@ Gra sieciowa
   Przez internet gospodarz musi przekierować port UDP 24680 na routerze.
   Po partii gra sprawdza, czy przeciwnik odpowiadał uczciwie.
 
-Ustawienia zapisują się automatycznie (menu, zakładka OPCJE). W menu Q i E przełączają zakładki.
+Ustawienia zapisują się automatycznie (menu, zakładka OPCJE). W menu i w Stoczni Q i E przełączają zakładki.
 
 Licencje: silnik Godot (MIT), fonty Barlow i IBM Plex Mono (SIL OFL 1.1, pliki OFL-*.txt).
