@@ -264,8 +264,9 @@ static func splash(at: Vector3) -> Node3D:
 	cm.radial_velocity_max = 1.4
 	cm.gravity = Vector3(0, -9.8, 0)
 	root.add_child(crown)
-	# Piana rozchodząca się po wodzie.
-	var foam := water_ring(Color(0.95, 0.97, 1.0, 0.85), 0.3, 2.4, 2.2)
+	# Piana rozchodząca się po wodzie: krótki błysk, który od razu gaśnie (4.1.3, uwaga kierownika:
+	# przy 2,2 s jasna „aura” zostawała wokół pola jeszcze po plusku).
+	var foam := water_ring(Color(0.95, 0.97, 1.0, 0.85), 0.3, 2.0, 0.7)
 	foam.position.y = 0.03
 	root.add_child(foam)
 	_auto_free(root, 2.6)
