@@ -305,9 +305,17 @@ func show_reef(cell: Vector2i) -> void:
 		_preview_quad = PlaneMesh.new()
 		_preview_quad.size = Vector2(0.9, 0.9)
 	frame.mesh = _preview_quad
-	frame.material_override = _glow_mat(Color("#7a6a4a"), 0.5)
 	frame.position.y = 0.12
-	frame.transparency = 0.55
+	if Platform.compatibility_renderer():
+		# Compatibility ignoruje `transparency` węzła (4.1.2): półprzezroczystość w materiale.
+		if _reef_frame_mat == null:
+			_reef_frame_mat = _new_glow_mat(Color("#7a6a4a"), 0.5)
+			_reef_frame_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_reef_frame_mat.albedo_color.a = 0.45
+		frame.material_override = _reef_frame_mat
+	else:
+		frame.material_override = _glow_mat(Color("#7a6a4a"), 0.5)
+		frame.transparency = 0.55
 	marker.add_child(frame)
 	_markers_root.add_child(marker)
 	_markers[cell] = marker
@@ -475,6 +483,7 @@ static func _box(box_size: Vector3) -> BoxMesh:
 static var _cross_cache: BoxMesh
 static var _glow_cache: Dictionary = {}
 static var _tile_mat: StandardMaterial3D
+static var _reef_frame_mat: StandardMaterial3D
 
 
 ## Wspólna siatka pierścienia pudła: domyślny torus miał ponad 8000 trójkątów na znacznik.

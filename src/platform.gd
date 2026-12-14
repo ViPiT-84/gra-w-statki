@@ -7,3 +7,9 @@ extends RefCounted
 
 static func is_web() -> bool:
 	return OS.has_feature("web") or "--web" in OS.get_cmdline_user_args()
+
+
+## Renderer Compatibility (OpenGL, WebGL 2): bez GeometryInstance3D.transparency, shadery
+## kompilowane przy pierwszym rysowaniu.
+static func compatibility_renderer() -> bool:
+	return RenderingServer.get_current_rendering_method() == "gl_compatibility"
