@@ -22,6 +22,7 @@ signal volume_changed(value: float)
 signal fullscreen_toggled(on: bool)
 signal speed_selected(speed: float)
 signal camera_mode_selected(mode: int)
+signal shot_view_selected(view: int)
 signal panels_changed
 signal auto_exclude_toggled(on: bool)
 signal time_of_day_selected(mode: int)
@@ -197,6 +198,8 @@ var fullscreen_check: CheckButton
 var exclude_check: CheckButton
 var speed_buttons := {}
 var camera_buttons := {}
+var shot_view_buttons := {}
+var _feed_chrome: Array[Control] = []
 var time_buttons := {}
 var quality_buttons := {}
 var fleets_check: CheckButton
@@ -1002,10 +1005,12 @@ func _build_feed() -> void:
 	mat.set_shader_parameter("strength", 0.6)
 	scan.material = mat
 	feed.add_child(scan)
+	_feed_chrome.append(scan)
 	var frame := FeedFrame.new()
 	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	feed.add_child(frame)
+	_feed_chrome.append(frame)
 	feed_label = Label.new()
 	feed_label.theme_type_variation = "Mono"
 	feed_label.add_theme_color_override("font_color", Palette.HOLO)
@@ -1710,6 +1715,19 @@ func _build_settings_page(outer: VBoxContainer) -> void:
 	page.add_child(cam_row)
 	camera_note = _muted("")
 	page.add_child(camera_note)
+	var view_label := Label.new()
+	view_label.text = "Widok własnego strzału"
+	page.add_child(view_label)
+	var view_row := HBoxContainer.new()
+	view_row.add_theme_constant_override("separation", 4)
+	var view_group := ButtonGroup.new()
+	for v in [AttackDirector.ShotView.SCOPE, AttackDirector.ShotView.COMMANDER]:
+		var b := _toggle("LORNETKA" if v == AttackDirector.ShotView.SCOPE else "KAMERA DOWÓDCY", view_group)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func(): shot_view_selected.emit(v))
+		shot_view_buttons[v] = b
+		view_row.add_child(b)
+	page.add_child(view_row)
 
 	page.add_child(_menu_section("Panele w bitwie"))
 	fleets_check = _panel_check("Stan obu flot", func(on: bool): show_fleets = on)
@@ -2456,6 +2474,8 @@ func apply_settings(settings: GameSettings) -> void:
 	for m in camera_buttons:
 		(camera_buttons[m] as Button).set_pressed_no_signal(m == settings.camera_mode)
 	_describe_camera(settings.camera_mode)
+	for v in shot_view_buttons:
+		(shot_view_buttons[v] as Button).set_pressed_no_signal(v == settings.shot_view)
 	for m in time_buttons:
 		(time_buttons[m] as Button).set_pressed_no_signal(m == settings.time_of_day)
 	for lv in quality_buttons:
@@ -2481,9 +2501,12 @@ func hide_end() -> void:
 	end_screen.visible = false
 
 
-func show_feed(on: bool, text := "") -> void:
+## chrome = false: bez ramki i szumu kamery (lornetka rysuje własny wizjer).
+func show_feed(on: bool, text := "", chrome := true) -> void:
 	feed.visible = on
 	feed_label.text = text
+	for n in _feed_chrome:
+		n.visible = chrome
 	_refresh_layout()
 
 
