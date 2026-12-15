@@ -139,6 +139,10 @@ func _present(event: ShotEvent) -> void:
 		_tween.tween_callback(func():
 			free_lock.call()
 			_apply_result(event, grid, target, not _skip_all))
+		# Bez ujęcia kamery zatopienie też musi odsłonić wrak i postawić krzyżyki na wszystkich
+		# polach okrętu (przy pominięciu robi to od razu `_apply_result`).
+		if event.result == BoardModel.ShotResult.SUNK and not _skip_all:
+			_add_sinking(event, grid)
 		_tween.tween_interval(0.0 if _skip_all else (0.18 if chained else 0.45))
 		await _tween.finished
 		free_lock.call()
