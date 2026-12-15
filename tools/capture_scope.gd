@@ -1,7 +1,7 @@
 extends SceneTree
 ## Nagranie widoku strzału „Lornetka” w prawdziwej bitwie (wydanie 4.3): klatki JPG do katalogu.
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a godot --resolution 1280x720 --fixed-fps 25 \
-##     --script res://tools/capture_scope.gd -- <katalog> [trafienie|pudlo]
+##     --script res://tools/capture_scope.gd -- <katalog> [trafienie|pudlo|zatopienie]
 ## Potem: ffmpeg -framerate 25 -i <katalog>/f%03d.jpg -pix_fmt yuv420p lornetka.mp4
 
 var out_dir := "/tmp/scope"
@@ -40,6 +40,13 @@ func _run() -> void:
 	var ships: Array = game.session.enemy_board.ships
 	if kind == "trafienie":
 		cell = ships[0].cells()[0]
+	elif kind == "zatopienie":
+		# Najmniejszy okręt: jeden strzał go zatapia.
+		var small: Ship = ships[0]
+		for s: Ship in ships:
+			if s.length < small.length:
+				small = s
+		cell = small.cells()[0]
 	else:
 		for y in 10:
 			for x in 10:

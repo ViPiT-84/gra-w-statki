@@ -99,7 +99,6 @@ func _ready() -> void:
 	director = AttackDirector.new()
 	director.sound = sound
 	director.rig = rig
-	director.scope_hidden = _buoys
 	director.player_grid = player_grid
 	director.enemy_grid = enemy_grid
 	add_child(director)
@@ -123,6 +122,7 @@ func _ready() -> void:
 
 	hud = Hud.new()
 	add_child(hud)
+	director.shake_layers = [hud] as Array[CanvasLayer]
 	hud.view_selected.connect(_set_view)
 	hud.speed_selected.connect(func(sp: float):
 		director.speed = sp

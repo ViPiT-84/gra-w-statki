@@ -5,10 +5,12 @@ uniform sampler2D screen: hint_screen_texture, filter_linear_mipmap;
 // Promień okręgu jako ułamek wysokości ekranu (płótno i bufor mogą mieć różne rozmiary).
 uniform float radius = 0.44;
 uniform float flash = 0.0;
+// Przesunięcie wizjera przy wstrząsie, w ułamkach ekranu.
+uniform vec2 shift = vec2(0.0);
 
 void fragment() {
 	float aspect = SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
-	float d = length((SCREEN_UV - 0.5) * vec2(aspect, 1.0));
+	float d = length((SCREEN_UV - 0.5 - shift) * vec2(aspect, 1.0));
 	float m = smoothstep(radius - 0.002, radius + 0.007, d);
 	vec3 b = vec3(0.0);
 	for (int x = -2; x <= 2; x++) {

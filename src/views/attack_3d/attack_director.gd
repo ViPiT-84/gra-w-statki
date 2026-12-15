@@ -78,8 +78,6 @@ func _grid_for(event: ShotEvent) -> BoardGrid3D:
 ## Widok własnego strzału: lornetka z pierwszej osoby albo kamera dowódcy (zakładka Widok).
 enum ShotView { COMMANDER, SCOPE }
 var shot_view: ShotView = ShotView.SCOPE
-## Węzły chowane na czas ujęcia z lornetki (boje między planszami zasłaniałyby kadr).
-var scope_hidden: Array[Node3D] = []
 var _scope: ScopeView
 var _scope_cam: Camera3D
 
@@ -207,10 +205,10 @@ func _present(event: ShotEvent) -> void:
 	camera_left.emit()
 
 
-## Widok „Lornetka” (wariant A z makiet): wizjer podnosi się, kamera z mostka najeżdża
-## i przybliża pole, narożniki blokują cel, strzał z błyskiem i wstrząsem, wynik w wizjerze.
-const SCOPE_EYE := 1.4          # wysokość oka nad wodą
-const SCOPE_FOV_WIDE := 50.0
+## Widok „Lornetka” (wariant A z makiet): kamera najeżdża z mapy prosto na pole, rozmycie
+## zaciska się w wizjer, narożniki blokują cel, strzał z błyskiem i wstrząsem, wynik w wizjerze.
+const SCOPE_FOV_END := 24.0     # kąt widzenia w wizjerze na końcu najazdu
+const SCOPE_ZOOM := 4.0         # przybliżenie pokazywane w odczycie po najeździe
 const SCOPE_CELL_HALF := 1.1    # w pełnym przybliżeniu pół wysokości kadru to tyle pól
 const SCOPE_RADIUS := 0.44
 const SCOPE_AIM_LIFT := 0.25    # celujemy w środek wybuchu, nie w taflę wody
@@ -249,68 +247,49 @@ func _ensure_scope() -> void:
 	add_child(_scope_cam)
 
 
-## Przelot między mapą a mostkiem (t = 0 ujęcie mapy, t = 1 oko lornetki patrzące na `look_end`).
-## Ten sam przepis co najazd kamery dowódcy (`CameraRig.approach`): punkt, na który patrzymy,
-## przesuwa się ze środka mapy, odległość maleje wykładniczo, a kąt widzenia rośnie, więc
-## pierwsza i ostatnia klatka są identyczne z widokiem mapy i nic nie skacze.
-func _scope_fly(t: float, eye: Vector3, look_end: Vector3, fov_end: float) -> void:
+## Najazd z mapy na pole najkrótszą drogą (t = 0 ujęcie mapy, t = 1 wizjer nad celem).
+## Kamera nie skręca: zachowuje kierunek widoku mapy, tylko zbliża się do celu. Punkt, na który
+## patrzymy, przesuwa się ze środka mapy na cel, odległość maleje wykładniczo, a kąt widzenia
+## rośnie, więc pierwsza i ostatnia klatka są identyczne z widokiem mapy i nic nie skacze.
+func _scope_fly(t: float, look_end: Vector3, d_end: float, fov_end: float) -> void:
 	var e := _smooth(t)
 	var start := rig.establishing_pose()
 	var start_center := rig.strategic.global_transform.origin - rig.strategic.global_transform.basis.z * 60.0
-	var end_basis := Basis.looking_at(look_end - eye, Vector3.UP)
 	var look := start_center.lerp(look_end, e)
 	var d0 := start.origin.distance_to(start_center)
-	var d1 := eye.distance_to(look_end)
-	var dist := d0 * pow(d1 / d0, e)
-	var basis := Basis(start.basis.get_rotation_quaternion().slerp(end_basis.get_rotation_quaternion(), e))
-	_scope_cam.global_transform = Transform3D(basis, look + basis.z * dist)
-	# Kąt widzenia rośnie wykładniczo (8° → szeroko), tak jak zmienia się odległość.
+	var dist := d0 * pow(d_end / d0, e)
+	_scope_cam.global_transform = Transform3D(start.basis, look + start.basis.z * dist)
 	_scope_cam.fov = CameraRig.ESTABLISH_FOV * pow(fov_end / CameraRig.ESTABLISH_FOV, e)
 	if rig.environment:
 		rig.environment.fog_depth_begin = lerpf(dist + 40.0, 70.0, e)
 		rig.environment.fog_depth_end = lerpf(dist + 200.0, 260.0, e)
-	# Boje między planszami zanurzają się pod wodę, zanim wejdą w kadr z mostka.
-	for n in scope_hidden:
-		if is_instance_valid(n):
-			if not n.has_meta("scope_y"):
-				n.set_meta("scope_y", n.position.y)
-			n.position.y = float(n.get_meta("scope_y")) - 0.6 * smoothstep(0.2, 0.7, t)
 
 
 func _present_scope(event: ShotEvent, grid: BoardGrid3D, lock: Node3D, free_lock: Callable) -> void:
 	_ensure_scope()
 	var ground := grid.cell_center(event.cell)
 	var target := ground + Vector3(0, SCOPE_AIM_LIFT, 0)
-	# Plansza gracza leży po lewej: przesunięcie siatek w polach liczymy z ich pozycji.
+	# Odczyty odległości i namiaru liczymy od najbliższego okrętu gracza.
 	var grid_gap := Vector2(grid.global_position.x - player_grid.global_position.x, grid.global_position.z - player_grid.global_position.z)
 	var gc := gun_cell(player_grid.board, event.cell, grid_gap)
 	var gun := player_grid.cell_center(gc) if gc.x >= 0 else player_grid.global_position
-	var eye := gun + Vector3(0, SCOPE_EYE, 0)
-	var dir := target - eye
+	var dir := target - gun
 	dir.y = 0.0
 	dir = dir.normalized()
-	var side := dir.cross(Vector3.UP).normalized()
-	var dist := eye.distance_to(target)
-	var fov_zoom := rad_to_deg(2.0 * atan(SCOPE_CELL_HALF / dist))
-	var aim_start := target + side * 2.6 + dir * 3.0
+	var range_m := int(gun.distance_to(ground) * METERS_PER_CELL)
+	var bearing := int(fposmod(rad_to_deg(atan2(dir.x, -dir.z)), 360.0))
+	# Kadr końcowy: pole w środku wizjera, SCOPE_CELL_HALF pola nad i pod nim.
+	var d_end := SCOPE_CELL_HALF / tan(deg_to_rad(SCOPE_FOV_END * 0.5))
 	var cam := _scope_cam
 	var scope := _scope
-	var zoom_of := func(fov: float) -> float:
-		return tan(deg_to_rad(SCOPE_FOV_WIDE * 0.5)) / tan(deg_to_rad(fov * 0.5))
-	var aim := func(at: Vector3, fov: float) -> void:
-		cam.global_position = eye
-		cam.fov = fov
-		cam.look_at(at)
+	var zoom := func(t: float) -> float:
+		return lerpf(1.0, SCOPE_ZOOM, _smooth(t))
 	var vp_size := get_viewport().get_visible_rect().size
 	var far_radius := vp_size.length() / maxf(vp_size.y, 1.0) * 0.55
 	var projectile := _make_projectile()
-	# Pocisk startuje kawałek przed okiem, żeby nie przesłonił kadru w pełnym przybliżeniu.
-	var muzzle := eye + dir * 3.0 + Vector3(0, -0.9, 0)
-	var mid := (muzzle + target) * 0.5 + Vector3(0, 2.2, 0)
-	var flash_light := OmniLight3D.new()
-	flash_light.light_color = Color(1, 0.7, 0.35)
-	flash_light.omni_range = 8.0
-	flash_light.light_energy = 0.0
+	# Pocisk leci z wód gracza, jak przy kamerze dowódcy.
+	var launch := player_grid.global_position + Vector3(-2.0, 7.0, 4.0)
+	var mid := (launch + target) * 0.5 + Vector3(0, 3.0, 0)
 	var calm_k := 0.0 if calm else 1.0
 	var result_phase := ScopeView.Phase.HIT
 	match event.result:
@@ -325,101 +304,81 @@ func _present_scope(event: ShotEvent, grid: BoardGrid3D, lock: Node3D, free_lock
 	_tween.set_speed_scale(speed)
 	# 1. Namierzanie na mapie, jak przy kamerze dowódcy.
 	_tween.tween_callback(func(): _sfx("ping", -10.0))
-	_tween.tween_property(lock, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_tween.tween_interval(0.15)
-	# 2. Przelot z mapy na mostek; w drugiej połowie lotu wizjer zaciska się do okręgu.
+	_tween.tween_property(lock, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# 2. Najazd prosto na pole; w drugiej połowie wizjer zaciska się do okręgu.
 	_tween.tween_callback(func():
-		scope.begin(BoardGrid3D.cell_name(event.cell), int(dist * METERS_PER_CELL), int(fposmod(rad_to_deg(atan2(dir.x, -dir.z)), 360.0)))
+		scope.begin(BoardGrid3D.cell_name(event.cell), range_m, bearing)
 		scope.radius = far_radius
 		scope.set_state(ScopeView.Phase.AIMING, 0.0, 0.0, 1.0, 0.0)
 		scope.fade = 0.0
-		_scope_fly(0.0, eye, aim_start, SCOPE_FOV_WIDE)
+		_scope_fly(0.0, target, d_end, SCOPE_FOV_END)
 		cam.make_current()
 		camera_entered.emit(event))
 	_tween.tween_method(func(t: float):
-		_scope_fly(t, eye, aim_start, SCOPE_FOV_WIDE)
-		var e := _smooth(smoothstep(0.45, 1.0, t))
+		_scope_fly(t, target, d_end, SCOPE_FOV_END)
+		var e := _smooth(smoothstep(0.4, 1.0, t))
 		scope.radius = lerpf(far_radius, SCOPE_RADIUS, e)
-		scope.fade = smoothstep(0.35, 0.8, t)
-		scope.set_state(ScopeView.Phase.AIMING, 0.0, 0.0, 1.0, e),
-		0.0, 1.0, 1.5)
-	_tween.tween_callback(func(): lock.visible = false)
-	# 3. Zoom na pole; kierunek dochodzi do celu szybciej niż przybliżenie.
-	_tween.tween_method(func(t: float):
-		var fov := lerpf(SCOPE_FOV_WIDE, fov_zoom, _smooth(t))
-		aim.call(aim_start.lerp(target, _smooth(minf(1.0, t / 0.8))), fov)
-		scope.set_state(ScopeView.Phase.AIMING, _smooth(t) * 0.9, 0.0, zoom_of.call(fov), 1.0)
-		scope.set_target(cam.unproject_position(target), true),
-		0.0, 1.0, 1.4)
-	# 4. Blokada celu.
+		scope.fade = smoothstep(0.3, 0.75, t)
+		scope.set_state(ScopeView.Phase.AIMING, t * 0.9, 0.0, zoom.call(t), e)
+		scope.set_target(cam.unproject_position(target), t > 0.55)
+		# Znacznik z mapy gaśnie, gdy zaciska się wizjer (w zbliżeniu byłby za duży).
+		lock.visible = t < 0.45,
+		0.0, 1.0, 1.0)
+	# 3. Blokada celu.
 	_tween.tween_callback(func(): _sfx("ping", -6.0))
 	_tween.tween_method(func(t: float):
-		aim.call(target, fov_zoom)
-		scope.set_state(ScopeView.Phase.LOCKED, lerpf(0.9, 1.0, minf(1.0, t * 2.0)), _smooth(t * 1.6), zoom_of.call(fov_zoom), 1.0)
+		scope.set_state(ScopeView.Phase.LOCKED, lerpf(0.9, 1.0, minf(1.0, t * 2.0)), _smooth(t * 1.6), SCOPE_ZOOM, 1.0)
 		scope.set_target(cam.unproject_position(target), true),
-		0.0, 1.0, 0.4)
-	# 5. Strzał: błysk, wstrząs i pocisk lecący w cel.
+		0.0, 1.0, 0.35)
+	# 4. Strzał: błysk, wstrząs i pocisk lecący w cel.
 	_tween.tween_callback(func():
 		_sfx("launch", -4.0)
-		get_tree().root.add_child(flash_light)
-		flash_light.global_position = muzzle
 		get_tree().root.add_child(projectile)
-		# W przybliżeniu kula leci wprost od oka i zasłoniłaby kadr: widać tylko smugę i blask.
-		(projectile.get_child(0) as Node3D).visible = false
-		projectile.global_position = muzzle)
+		projectile.global_position = launch)
 	_tween.tween_method(func(t: float):
 		var shake := maxf(0.0, 1.0 - t * 3.5) * calm_k
 		var i := t * 30.0
-		aim.call(target + Vector3(sin(i * 7.1), cos(i * 5.3) * 0.8, 0) * 0.12 * shake, fov_zoom)
+		cam.h_offset = sin(i * 7.1) * 0.06 * shake
+		cam.v_offset = cos(i * 5.3) * 0.05 * shake
 		scope.flash = maxf(0.0, 1.0 - t * 6.0) * (0.4 if calm else 1.0)
-		flash_light.light_energy = 14.0 * maxf(0.0, 1.0 - t * 5.0)
-		var tt := t * t * 0.4 + t * 0.6
 		if is_instance_valid(projectile):
-			projectile.global_position = muzzle.lerp(mid, tt).lerp(mid.lerp(target, tt), tt)
-		scope.set_state(ScopeView.Phase.FIRE, 1.0, 1.0, zoom_of.call(fov_zoom), 1.0)
+			projectile.global_position = launch.lerp(mid, t).lerp(mid.lerp(target, t), t)
+		scope.set_state(ScopeView.Phase.FIRE, 1.0, 1.0, SCOPE_ZOOM, 1.0)
 		scope.set_target(cam.unproject_position(target), true),
-		0.0, 1.0, 0.9)
-	# 6. Wynik w wizjerze.
+		0.0, 1.0, 0.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	# 5. Wynik w wizjerze.
 	_tween.tween_callback(func():
+		cam.h_offset = 0.0
+		cam.v_offset = 0.0
 		scope.flash = 0.0
-		if is_instance_valid(flash_light):
-			flash_light.queue_free()
 		if is_instance_valid(projectile):
 			projectile.queue_free()
 		free_lock.call()
 		scope.set_target(Vector2.ZERO, false)
-		scope.set_state(result_phase, 1.0, 1.0, zoom_of.call(fov_zoom), 1.0)
+		scope.set_state(result_phase, 1.0, 1.0, SCOPE_ZOOM, 1.0)
 		_apply_result(event, grid, ground, true))
 	_tween.tween_method(func(t: float): scope.set_pop(maxf(0.0, 1.0 - t * 4.0)), 0.0, 1.0, 1.0 if event.result != BoardModel.ShotResult.MISS else 0.8)
 	if event.result == BoardModel.ShotResult.SUNK:
 		_add_sinking(event, grid)
-	# 7. Lornetka opada i wracamy tą samą drogą do mapy: najpierw oddalenie przybliżenia,
-	# potem przelot wstecz; wizjer rozszerza się, a podziałka i odczyty gasną.
+	# 6. Powrót tą samą prostą drogą; wizjer rozszerza się, a podziałka i odczyty gasną.
 	_tween.tween_method(func(t: float):
-		var fov := lerpf(fov_zoom, SCOPE_FOV_WIDE, _smooth(t))
-		aim.call(target, fov)
-		scope.set_state(result_phase, 1.0, 1.0, zoom_of.call(fov), 1.0),
-		0.0, 1.0, 0.45)
-	_tween.tween_method(func(t: float):
-		_scope_fly(1.0 - t, eye, target, SCOPE_FOV_WIDE)
-		var e := _smooth(smoothstep(0.0, 0.55, t))
+		_scope_fly(1.0 - t, target, d_end, SCOPE_FOV_END)
+		var e := _smooth(smoothstep(0.0, 0.5, t))
 		scope.radius = lerpf(SCOPE_RADIUS, far_radius, e)
-		scope.fade = 1.0 - smoothstep(0.1, 0.5, t)
-		scope.set_state(result_phase, 1.0, 1.0, 1.0, 1.0 - e),
-		0.0, 1.0, 1.3)
+		scope.fade = 1.0 - smoothstep(0.1, 0.45, t)
+		scope.set_state(result_phase, 1.0, 1.0, zoom.call(1.0 - t), 1.0 - e),
+		0.0, 1.0, 0.9)
 	_tween.tween_callback(func():
 		scope.finish()
 		rig.exit_attack()
 		camera_left.emit())
 	await _tween.finished
 	free_lock.call()
-	for n in [projectile, flash_light]:
-		if is_instance_valid(n):
-			n.queue_free()
+	if is_instance_valid(projectile):
+		projectile.queue_free()
+	cam.h_offset = 0.0
+	cam.v_offset = 0.0
 	scope.finish()
-	for n in scope_hidden:
-		if is_instance_valid(n) and n.has_meta("scope_y"):
-			n.position.y = float(n.get_meta("scope_y"))
 	rig.exit_attack()
 	camera_left.emit()
 
@@ -507,7 +466,7 @@ func _apply_result(event: ShotEvent, grid: BoardGrid3D, target: Vector3, with_ef
 					grid.show_marker(cell, BoardModel.CellState.SUNK)
 			if with_effects:
 				grid.add_child(AttackEffects.explosion(grid.to_local(target) + Vector3(0, 0.25, 0), true))
-				_shake(1.0 if event.ends_game else 0.6)
+				_shake(1.4 if event.ends_game else 1.0)
 				if event.ends_game:
 					_slow_motion()
 			else:
@@ -519,8 +478,13 @@ func _apply_result(event: ShotEvent, grid: BoardGrid3D, target: Vector3, with_ef
 				grid.mark_wreck(event.ship, true)
 
 
-## Wstrząs kamery przy zatopieniu (wydanie 2.4): przesunięcie obrazu gasnące w pół sekundy.
+## Warstwy interfejsu, które trzęsą się razem z obrazem przy zatopieniu (cały ekran, wydanie 4.2.2).
+var shake_layers: Array[CanvasLayer] = []
+
+
+## Wstrząs przy zatopieniu (wydanie 2.4): przesunięcie obrazu gasnące w pół sekundy.
 ## Kamera ortogonalna potrzebuje większego przesunięcia niż bliska kamera dowódcy.
+## Od 4.2.2 trzęsie się cały ekran: kamera, wizjer lornetki i interfejs.
 func _shake(strength: float) -> void:
 	if calm or _skip_all:
 		return
@@ -528,17 +492,33 @@ func _shake(strength: float) -> void:
 	if cam == null:
 		return
 	var amp := strength * (0.45 if cam.projection == Camera3D.PROJECTION_ORTHOGONAL else 0.07)
+	if cam == _scope_cam:
+		amp = strength * 0.12
+	var layers: Array[CanvasLayer] = shake_layers.duplicate()
+	var scope := _scope if _scope and _scope.visible else null
+	var px := strength * 16.0
+	var seconds := 0.5 + strength * 0.25
 	var t := create_tween()
 	t.tween_method(func(k: float):
+		var fall := (1.0 - k) * (1.0 - k)
 		if is_instance_valid(cam):
-			var a := amp * (1.0 - k)
-			cam.h_offset = sin(k * 71.0) * a
-			cam.v_offset = cos(k * 53.0) * a * 0.8,
-		0.0, 1.0, 0.5)
+			cam.h_offset = sin(k * 71.0) * amp * fall
+			cam.v_offset = cos(k * 53.0) * amp * fall * 0.8
+		for l in layers:
+			if is_instance_valid(l):
+				l.offset = Vector2(sin(k * 67.0 + 1.3), cos(k * 59.0)) * px * fall
+		if scope and is_instance_valid(scope):
+			scope.set_shake(Vector2(sin(k * 67.0 + 1.3), cos(k * 59.0)) * px * fall),
+		0.0, 1.0, seconds)
 	t.tween_callback(func():
 		if is_instance_valid(cam):
 			cam.h_offset = 0.0
-			cam.v_offset = 0.0)
+			cam.v_offset = 0.0
+		for l in layers:
+			if is_instance_valid(l):
+				l.offset = Vector2.ZERO
+		if scope and is_instance_valid(scope):
+			scope.set_shake(Vector2.ZERO))
 
 
 ## Ostatni okręt bitwy idzie na dno w zwolnionym tempie (wydanie 2.4). Licznik czasu

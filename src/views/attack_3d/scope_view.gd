@@ -57,6 +57,7 @@ func begin(cell_name: String, range_m: int, bearing: int) -> void:
 	_reticle.pop = 0.0
 	flash = 0.0
 	fade = 1.0
+	set_shake(Vector2.ZERO)
 	visible = true
 
 
@@ -85,6 +86,14 @@ func set_pop(pop: float) -> void:
 	_reticle.queue_redraw()
 
 
+## Wstrząs: wizjer (okrąg rozmycia, podziałka i odczyty) przesuwa się o `px` pikseli.
+func set_shake(px: Vector2) -> void:
+	_reticle.shake = px
+	_reticle.queue_redraw()
+	var vs := _reticle.get_viewport_rect().size
+	_mat.set_shader_parameter("shift", px / vs if vs.x > 0 else Vector2.ZERO)
+
+
 func phase() -> Phase:
 	return _reticle.phase
 
@@ -101,6 +110,7 @@ class Reticle extends Control:
 	var range_m := 0
 	var bearing := 0
 	var pop := 0.0
+	var shake := Vector2.ZERO
 	var _font: Font
 	var _font_bold: Font
 	var _k := 1.0
@@ -126,7 +136,7 @@ class Reticle extends Control:
 		var vs := get_viewport_rect().size
 		_k = vs.y / 900.0
 		var k := _k
-		var c := vs * 0.5
+		var c := vs * 0.5 + shake
 		var r: float = (get_parent() as ScopeView).radius * vs.y
 		# Oprawa soczewki.
 		draw_arc(c, r + 3 * k, 0, TAU, 160, Color(0.08, 0.09, 0.1, 0.9), 6 * k, true)
