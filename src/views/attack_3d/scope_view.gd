@@ -3,6 +3,9 @@ extends CanvasLayer
 ## Wizjer lornetki dla widoku strzału „Lornetka”: rozmyte tło wokół okręgu (shader
 ## `scope.gdshader`), podziałka, znacznik celu i odczyty po bokach. Tylko rysuje;
 ## o stanie decyduje AttackDirector.
+## Od 4.2.3 przybliża się tylko obraz w okręgu: tło wokół rysuje osobna kamera `wide_cam`
+## w małym podglądzie (ćwierć rozdzielczości, i tak jest rozmyte), która zostaje w miejscu,
+## gdy kamera główna dalej najeżdża na cel.
 
 enum Phase { AIMING, LOCKED, FIRE, HIT, MISS, SUNK, ARMOR }
 
@@ -29,6 +32,9 @@ var fade := 1.0:
 		_reticle.modulate.a = v
 var _mat: ShaderMaterial
 var _reticle: Reticle
+var _wide: SubViewport
+## Kamera tła wokół wizjera (świat 3D wspólny z główną).
+var wide_cam: Camera3D
 
 
 func _init() -> void:
@@ -41,6 +47,15 @@ func _init() -> void:
 	_mat.shader = load("res://assets/shaders/scope.gdshader")
 	blur.material = _mat
 	add_child(blur)
+	_wide = SubViewport.new()
+	_wide.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_wide.size = Vector2i(320, 180)
+	add_child(_wide)
+	wide_cam = Camera3D.new()
+	wide_cam.near = 0.05
+	wide_cam.far = 4000.0
+	_wide.add_child(wide_cam)
+	_mat.set_shader_parameter("wide", _wide.get_texture())
 	_reticle = Reticle.new()
 	add_child(_reticle)
 
@@ -58,12 +73,17 @@ func begin(cell_name: String, range_m: int, bearing: int) -> void:
 	flash = 0.0
 	fade = 1.0
 	set_shake(Vector2.ZERO)
+	var vs := get_viewport().get_visible_rect().size
+	_wide.size = Vector2i(maxi(64, int(vs.x / 4.0)), maxi(36, int(vs.y / 4.0)))
+	_wide.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	visible = true
 
 
 func finish() -> void:
 	visible = false
 	flash = 0.0
+	if _wide:
+		_wide.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
 func set_state(phase: Phase, progress: float, lock: float, zoom: float, reticle: float) -> void:
