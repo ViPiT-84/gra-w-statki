@@ -28,3 +28,7 @@ Wariant **A** z poprawkami kierownika:
 Wdrożenie: `ScopeView` (`src/views/attack_3d/scope_view.gd`) i shader `assets/shaders/scope.gdshader`; sekwencję prowadzi `AttackDirector._present_scope`. Lornetka pokazuje tylko własne strzały, ostrzał wroga zostaje przy kamerze dowódcy. Domyślnie włączona; w Opcjach → Kamera i panele → „Widok własnego strzału” można wrócić do kamery dowódcy. Kiedy pokazywać ujęcie (zawsze, przy trafieniu, nigdy), decyduje dalej „Zbliżenie kamery przy strzale”.
 
 Nagranie z bitwy: `tools/capture_scope.gd`.
+
+## Poprawka 4.2.2
+
+Uwaga kierownika: „ten najazd kamery przy celowaniu jest za długi, zrób go krócej bez obrotu (...), tylko najazd najkrótszą drogą”. Kamera lornetki zachowuje kierunek widoku mapy i zbliża się prosto do pola (`AttackDirector._scope_fly`); znika przelot na mostek i osobny zoom. Przy zatopieniu trzęsie się cały ekran (kamera, wizjer i interfejs, `AttackDirector.shake_layers`).
