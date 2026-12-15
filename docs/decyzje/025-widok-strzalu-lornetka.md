@@ -32,3 +32,11 @@ Nagranie z bitwy: `tools/capture_scope.gd`.
 ## Poprawka 4.2.2
 
 Uwaga kierownika: „ten najazd kamery przy celowaniu jest za długi, zrób go krócej bez obrotu (...), tylko najazd najkrótszą drogą”. Kamera lornetki zachowuje kierunek widoku mapy i zbliża się prosto do pola (`AttackDirector._scope_fly`); znika przelot na mostek i osobny zoom. Przy zatopieniu trzęsie się cały ekran (kamera, wizjer i interfejs, `AttackDirector.shake_layers`).
+
+## Poprawka 4.2.3
+
+Uwaga kierownika: „uprość tryb namierzania i przybliżania lunety, ma być lekki najazd i dopiero wtedy zoom, ale nie całego ekranu, tylko tej części nie zblurowanej; kiedy to ostatni strzał zatapiający statek, widok musi się lekko oddalić, żeby było widać, że statek tonie w całości”.
+- Obie kamery (wizjer i tło) przelatują tylko `SCOPE_APPROACH` (30%) drogi z mapy; w tym czasie rozmycie zaciska się w okrąg.
+- Dalej przybliża się tylko obraz w okręgu. Rozmyte tło rysuje osobna kamera `ScopeView.wide_cam` w podglądzie o ćwierci rozdzielczości, która zostaje w miejscu.
+- Blokada celu jest końcówką przybliżenia, bez osobnego kroku.
+- Przy zatopieniu obraz w okręgu oddala się na środek okrętu, aż cały mieści się w wizjerze (`AttackDirector.sunk_distance`), równolegle z przechyłem tonącego okrętu.

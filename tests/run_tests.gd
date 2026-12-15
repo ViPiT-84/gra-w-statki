@@ -1490,6 +1490,18 @@ func test_scope_watches_from_nearest_afloat_ship() -> void:
 	check(AttackDirector.gun_cell(board, Vector2i(1, 5), Vector2(10, 0)) == Vector2i(-1, -1), "bez okrętów brak pola")
 
 
+func test_scope_pulls_back_to_show_whole_sinking_ship() -> void:
+	var d_end := AttackDirector.SCOPE_CELL_HALF / tan(deg_to_rad(AttackDirector.SCOPE_FOV_END * 0.5))
+	var fov := AttackDirector.SCOPE_FOV_END
+	for length in [1, 2, 3, 4, 5]:
+		var d := AttackDirector.sunk_distance(length, d_end)
+		check(d >= d_end, "zatopienie nigdy nie przybliża (%d pól)" % length)
+		# Promień okręgu wizjera w świecie na odległości d mieści cały okręt z zapasem.
+		var circle := d * tan(deg_to_rad(fov * 0.5)) * AttackDirector.SCOPE_RADIUS * 2.0
+		check(circle >= length * 0.5 + 0.5, "cały okręt w wizjerze (%d pól)" % length)
+	check(AttackDirector.sunk_distance(5, d_end) > AttackDirector.sunk_distance(2, d_end), "dłuższy okręt, dalsze ujęcie")
+
+
 func test_shot_view_setting_defaults_to_scope() -> void:
 	var s := GameSettings.new()
 	check(s.shot_view == AttackDirector.ShotView.SCOPE, "domyślnie lornetka")
